@@ -3795,6 +3795,22 @@ local function RouteLines(plan, page, opts)
       if tl.skill < st.to then toolAt[tl.item] = i break end
     end
   end
+  -- Hasta qué nivel hace falta cada herramienta: la siguiente de su familia en la ruta, o
+  -- el final. La ruta la apunta solo en su nivel; pasado ese nivel sin ella (subiendo con
+  -- otra receta), la fila "Fabrica" y la de aprender su receta desaparecían
+  local toolUntil = {}
+  local function ToolFamily(itemID)
+    for _, tool in pairs(ES.Data.Tools or {}) do
+      if tool.item == itemID then return tool.family or "rod" end
+    end
+  end
+  for _, tl in ipairs(plan.tools) do
+    local fam, untilSkill = ToolFamily(tl.item), plan.reached or plan.to
+    for _, other in ipairs(plan.tools) do
+      if other.skill > tl.skill and ToolFamily(other.item) == fam and other.skill < untilSkill then untilSkill = other.skill end
+    end
+    toolUntil[tl.item] = untilSkill
+  end
   -- Paso donde va cada uno y cuántos fabricados hay entre él y ese paso (depth)
   local placed = {}
   local function Place(c, seen)
@@ -3944,6 +3960,8 @@ local function RouteLines(plan, page, opts)
         end
         local made = ES.Planner.MadeNeed(plan, math.max(page.from or 0, plan.from or 0), to)[c0.itemID] or 0
         c.quantity = c.quantity + math.ceil(made - 0.001)
+        local untilSkill = toolUntil[c0.itemID]
+        if untilSkill and c.quantity < 1 and (page.from or 0) < untilSkill then c.quantity = 1 end
       end
       -- (lo de un paso anterior, solo si falta: si no, es el paso que ya lo fabricó)
       if c.quantity > 0 and not (c0.made and c.quantity <= ES:ItemCount(c.itemID)) then

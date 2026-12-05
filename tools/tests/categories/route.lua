@@ -884,6 +884,38 @@ test("herramientas: la vara que llevas cuenta aunque la ruta no use lo de las bo
   expect(not Has(page.plan, GOLDEN), "la ruta de la página sigue pidiendo la vara de oro")
 end, { state = "scan" })
 
+-- Discord: Encantamiento 53-150, la ruta fabrica la Runed Silver Rod a 130. Subiendo de
+-- 130 con otra receta sin fabricarla, desaparecían la fila de fabricarla y la de aprender
+-- su receta: solo quedaba "Herramienta:"
+test("herramientas: pasado su nivel sin la vara, la ruta sigue pidiendo fabricarla", function()
+  local GOLDEN = 11130
+  ES.db.scans[ES:RealmKey()].items[GOLDEN] = nil -- (sin ella en la AH, la ruta la fabrica)
+  local page = StartRoute("Enchanting", 140, 220)
+  local plan = LearnRouteRecipes("Enchanting")
+  local rod
+  for _, tl in ipairs(plan.tools or {}) do if tl.item == GOLDEN then rod = tl end end
+  expect(rod, "la ruta de Encantamiento 140-220 no pide la vara de oro: la prueba no prueba nada")
+  local function CraftRow()
+    for _, l in ipairs(page.lines or {}) do
+      if l.item == GOLDEN and l.stepRecipe then return l end
+    end
+  end
+  expect(CraftRow(), "la ruta no fabrica la vara de oro: la prueba no prueba nada")
+  -- (pasado el paso donde la pide, no solo su nivel)
+  local past
+  for _, st in ipairs(plan.steps) do
+    if rod.skill < st.to then past = st.to + 1 break end
+  end
+  expect(past and past < 220, "la vara de oro se pide en el último paso: la prueba no prueba nada")
+  SKILLS[ES.Data.Enchanting.skillLine] = { past, 225 }
+  FireEvent("SKILL_LINES_CHANGED")
+  RunTimers()
+  expect_eq(page.from, past, "nivel de la página")
+  ES:SelectProfessionView(page, "route")
+  RunTimers()
+  expect(CraftRow(), "a %d sin la vara de oro (la pide a %d), la ruta no tiene la fila de fabricarla", past, rod.skill)
+end, { state = "scan" })
+
 test("bolsas: la ruta guardada no vale si al entrar llevas otra cantidad de un material suyo", function()
   local _, plan, cap = BagRoute("Tailoring", 50, 75)
   local saved = expect(ES.db.prof.Tailoring.lastRoute, "no se guardó la ruta")
