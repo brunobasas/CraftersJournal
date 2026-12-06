@@ -400,6 +400,166 @@ function ES:RouteLock(profKey)
   return settings and settings.lock
 end
 
+-- El instructor de cada fila "Entrenar" de la ruta, fijo (openspec fewer-route-trips,
+-- D5): de los instructores `ids` (los de un rango, o los que enseñan una receta), el más
+-- cercano la primera vez que la ruta lo necesita (al ordenar los recados o al ser el
+-- paso actual: desde donde estás entonces), guardado en la ruta (lock.trainers, por
+-- `what`). Desde entonces no cambia aunque te muevas: antes, a mitad de camino, la
+-- flecha saltaba al que te quedara más cerca. Elegirlos todos al empezar, desde la
+-- capital, salía peor: la ruta te lleva a otras ciudades (la AH más cercana) y el de
+-- la capital quedaba lejos. Si el guardado ya no vale (del otro bando, datos cambiados),
+-- otro, y se guarda. Sin ruta empezada, el más cercano. Con `peek`, el que toca sin
+-- guardarlo: mirar una fila que aún no toca (su tooltip) no la fija
+function ES:RouteTrainer(profKey, ids, what, peek)
+  local WP = ES.Waypoints
+  local usable = WP.Usable(ids)
+  local lock = self:RouteLock(profKey)
+  if not lock then return WP.Nearest(usable) end
+  local key = what
+  if not key then
+    local sorted = {}
+    for i, id in ipairs(ids or {}) do sorted[i] = id end
+    table.sort(sorted)
+    key = table.concat(sorted, ",")
+  end
+  lock.trainers = lock.trainers or {}
+  local saved = lock.trainers[key]
+  local pick = WP.Nearest(usable)
+  if saved then
+    for _, id in ipairs(usable) do
+      if id == saved then
+        -- Salvo si estás ya junto a otro que lo enseña (en su sitio, PLACE_YARDS) y no
+        -- junto al guardado: ese, que ya estás allí (se fijó cuando estabas en otra parte)
+        local near = WP.PLACE_YARDS * WP.PLACE_YARDS
+        if pick and pick ~= saved and WP.DistanceTo(pick) <= near and WP.DistanceTo(saved) > near then break end
+        return saved
+      end
+    end
+  end
+  if not peek then lock.trainers[key] = pick end
+  return pick
+end
+
+-- Para una fila "Entrenar": elige (o lee) el instructor de la ruta al pulsar. `what`:
+-- qué se aprende ("rank:300", "learn:<receta>"), la clave con la que se guarda.
+-- go(true): solo mirar, sin fijarlo (ver ES:RouteTrainer)
+local function TrainerPick(profKey, ids, what)
+  return function(peek) return ES:RouteTrainer(profKey, ids, what, peek) end
+end
+ES.TrainerPick = TrainerPick
+
+-- La fila «Entrenar» de la receta `r` (la del paso `stepID`, que se aprende desde
+-- `learnAt`): go, su etiqueta, la misión que pide antes (o nil) y si es el instructor
+-- del rango siguiente. También dice a qué instructor irá la ruta (TrainerEvents)
+local function StepTrainerGo(profKey, r, stepID, learnAt)
+  local WP = ES.Waypoints
+  local seenAt = ES.Planner.SeenTrainer(r)
+  -- El instructor de su rango no la tiene (ver Ledger:ReadTrainer): en Forever la
+  -- enseña el del rango siguiente
+  -- Su instructor solo la enseña tras una misión que no has hecho (Discolored; spec
+  -- recipe-requirements): el paso lo dice y lleva a quien da la misión
+  local questFirst = ES.Planner.QuestFirst(r, stepID)
+  local upRank = not seenAt and not r.unlock and ES.db.trainerMissing and ES.db.trainerMissing[stepID] == "rank" or false
+  local what = "learn:" .. tostring(stepID)
+  -- (los dos últimos: entre qué instructores elige la ruta y con qué clave lo guarda;
+  -- nil si va a uno fijo. Para TrainerEvents)
+  if questFirst then
+    return function() return questFirst.npc end, L["Da la misión"], questFirst, upRank
+  elseif seenAt then
+    return function() return seenAt end, L["Instructor donde la viste"], nil, upRank
+  elseif r.tr then
+    -- Los datos dicen quién la enseña (no el del rango por nivel: Green Iron
+    -- Leggings, de 130, la enseñan los de Experto); de ellos, los del rango que pide
+    -- (rankTr, ver Planner RankGate: a Bengus o Saru, no a Brikk en Booty Bay)
+    local ids = r.rankTr or r.tr
+    return TrainerPick(profKey, ids, what), L["Instructor más cercano"], nil, upRank, ids, what
+  elseif upRank then
+    local nextRank = (math.floor(math.max(0, learnAt - 1) / 75) + 1) * 75 + 1
+    local ids = WP.Trainers(profKey, nextRank)
+    return TrainerPick(profKey, ids, what), L["Instructor del rango siguiente"], nil, upRank, ids, what
+  end
+  local ids = WP.Trainers(profKey, learnAt + 1)
+  return TrainerPick(profKey, ids, what), L["Instructor más cercano"], nil, upRank, ids, what
+end
+
+-- Lo que la ruta entrena desde `level` (rangos y recetas de instructor aún sin aprender):
+-- { { level = cuándo hace falta, npc = el instructor de la ruta, ids = los de tu bando
+-- que lo enseñan } }. Para comprar por viajes (Planner.Phase, openspec fewer-route-trips,
+-- D7). `npc`: el decidido (guardado en la ruta, donde la viste, el de la misión); si aún
+-- no lo está, el más cercano a ti en línea recta, como la fila al tocar. Sin Shortest
+-- Path ni la fila entera (go): se pide en cada tramo, y el asistente pide muchos al pintar
+local profOfData = setmetatable({}, { __mode = "k" })
+function ES.Planner.TrainerEvents(plan, level)
+  local WP = ES.Waypoints
+  local data = plan and plan.ctx and plan.ctx.data
+  if not (data and WP and WP.Trainers) then return nil end
+  local profKey = profOfData[data]
+  if not profKey then
+    for k, d in pairs(ES.Data) do if d == data then profKey = k break end end
+    if not profKey then return nil end
+    profOfData[data] = profKey
+  end
+  -- (las secundarias: Experto es un libro y Artesano una misión, no un instructor)
+  if profKey == "Cooking" or profKey == "FirstAid" then return nil end
+  local max = data.skillLine and ES.GetProfessionSkill and select(2, ES:GetProfessionSkill(data.skillLine))
+  local out = {}
+  local lock = ES:RouteLock(profKey)
+  local saved = lock and lock.trainers or {}
+  -- `key`: con la que la ruta guarda el instructor (ES:RouteTrainer); sin ella, `go` lleva
+  -- a uno fijo
+  local function Add(at, go, ids, key)
+    local usable, npc = WP.Usable(ids or {}), nil
+    if key then
+      local s = saved[key]
+      for _, id in ipairs(usable) do if id == s then npc = s break end end
+      if not npc then
+        local best = math.huge
+        for _, id in ipairs(usable) do
+          local d = WP.DistanceTo(id)
+          if d < best then npc, best = id, d end
+        end
+      end
+    else
+      local ok, id = pcall(go, true)
+      npc = ok and id or nil
+      usable = npc and { npc } or usable
+    end
+    out[#out + 1] = { level = at, npc = npc, ids = usable }
+  end
+  -- (lo que aún no tienes, aunque te tocara antes de `level`: hace falta ya)
+  for _, rk in ipairs(plan.ranks or {}) do
+    -- (hace falta al llegar al tope del rango anterior)
+    local at = math.max(rk.skill or 0, rk.cap - 75, level)
+    if not (max and max >= rk.cap) then
+      local ids, key = WP.Trainers(profKey, rk.cap), "rank:" .. rk.cap
+      Add(at, TrainerPick(profKey, ids, key), ids, key)
+    end
+  end
+  for _, st in ipairs(plan.steps or {}) do
+    local r = st.recipe
+    if r and st.learnSource == "trainer" and st.to > level and not ES:IsRecipeKnown(st.id) then
+      local _, train = ES.Planner.Fee(r)
+      local learnAt = train or st.from
+      local go, _, _, _, ids, key = StepTrainerGo(profKey, r, st.id, learnAt)
+      Add(math.max(st.from, level), go, ids, key)
+    end
+  end
+  -- (y las de los intermedios: Stonescale Oil, de Shurome, para Elixir of Greater Defense)
+  local seen = {}
+  for _, c in ipairs(plan.crafted or {}) do
+    local pr = c.recipe
+    local prep = pr and pr.id and plan.prepLearn and plan.prepLearn[pr.id]
+    if prep and prep.source == "trainer" and not seen[pr.id] and not ES:IsRecipeKnown(pr.id) then
+      seen[pr.id] = true
+      local learnAt = pr.train or (pr.t and pr.t[1]) or c.from or level
+      local ids, key = pr.rankTr or pr.tr or WP.Trainers(profKey, learnAt + 1), "learn:" .. tostring(pr.id)
+      Add(math.max(c.from or level, level), TrainerPick(profKey, ids, key), ids, key)
+    end
+  end
+  table.sort(out, function(a, b) return a.level < b.level end)
+  return out
+end
+
 -- Precios del escaneo de los objetos que usa una ruta: materiales, lo que se
 -- fabrica antes, lo que sale de cada paso, los pergaminos y las herramientas.
 -- Con ellos la ruta fijada se rehace igual aunque haya escaneos nuevos.
@@ -1270,22 +1430,28 @@ local function DestinationTooltip(d, name, signals)
   end
 end
 
--- El margen de la compra por tramos: lo que se pide de más sobre lo que hace falta de
--- media (CurseForge: el paso decía 288 barras y la compra pedía 312). nil sin margen
-local function MarginText(need, expected)
+-- El margen de la compra: lo que se pide de más sobre lo que hace falta de media
+-- (CurseForge: el paso decía 288 barras y la compra pedía 312). nil sin margen. `whole`:
+-- comprando la ruta entera (no hay tramo siguiente: el margen es para no volver)
+local function MarginText(need, expected, whole)
   if not (need and expected) then return nil end
   local avg = math.ceil(expected - 0.001)
   if need - avg < 1 then return nil end
+  if whole then
+    return string.format(L["De media hacen falta %d y se piden %d (%d de margen), por si los puntos tardan en subir: así no hay que volver a comprar a mitad de ruta."],
+      avg, need, need - avg)
+  end
   return string.format(L["De media hacen falta %d y se piden %d (%d de margen), por si los puntos tardan en subir. Si te sobran, sirven para el tramo siguiente."],
     avg, need, need - avg)
 end
 
--- `need`, `expected`: lo que pide la compra y lo que hace falta de media (RouteBuy)
-local function ShopTooltip(it, plan, need, expected)
+-- `need`, `expected`: lo que pide la compra y lo que hace falta de media (RouteBuy);
+-- `whole`: comprando la ruta entera
+local function ShopTooltip(it, plan, need, expected, whole)
   return function(row)
     GameTooltip:SetOwner(row, "ANCHOR_RIGHT")
     GameTooltip:SetHyperlink("item:" .. it.itemID)
-    local margin = MarginText(need, expected)
+    local margin = MarginText(need, expected, whole)
     if margin then
       GameTooltip:AddLine(" ")
       GameTooltip:AddLine(margin, 1, 0.82, 0, true)
@@ -2443,9 +2609,12 @@ end
 
 -- Al subir un punto: si llegas al tope de tu rango (75 sin Oficial, 150 sin Experto...)
 -- o al final de la ruta empezada, seguir fabricando gasta materiales sin subir nada
--- más: se para la fabricación en serie y se dice por qué
+-- más: se para la fabricación en serie y se dice por qué. Se quita en las opciones
+-- (Profesiones: ES.db.noCraftStop); los niveles se siguen apuntando igual, para que al
+-- volver a activarla no pare por una subida de antes
 ES.lastRanks = {}
 function ES:CheckCraftStop()
+  local off = self.db and self.db.noCraftStop
   for _, p in ipairs(self.PROFESSIONS or {}) do
     local data = self.Data[p.key]
     local rank, cap
@@ -2454,7 +2623,7 @@ function ES:CheckCraftStop()
       local before = self.lastRanks[p.key]
       self.lastRanks[p.key] = rank
       local lock = self:RouteLock(p.key)
-      if before and rank > before then
+      if before and rank > before and not off then
         local atCap = cap and rank >= cap
         local atEnd = lock and rank >= lock.to
         if (atCap or atEnd) and StopCraftRepeat() then
@@ -2790,11 +2959,18 @@ local function SourcedLearnLine(r, st, profName, plan)
       .. (best.unpriced and L[" · algo sin precio"] or "")
       .. ((q.chain or 0) > 0 and string.format(L[" · cadena de %d misiones"], q.chain + 1) or "")
     sub = L["Misión: "] .. q.name .. (cost ~= "" and (ORANGE .. cost .. "|r") or also)
-    pick = function() return WP.Nearest(best.quest.starters) end
+    pick = function() return WP.QuestStarter(best.quest) end
   elseif best.kind == "vendor" then
     icon, label = RECIPE_ICON, L["Vendedor más cercano"]
     sub = L["Vendedor de recetas"] .. (limited and (ORANGE .. L[" · stock limitado"] .. "|r") or "") .. also
-    pick = function() return WP.Nearest(src.vendors) end
+    -- (sin los que, al abrirlos, no la tenían: stock limitado; ver RecipeLacks)
+    pick = function()
+      local has = {}
+      for _, v in ipairs(src.vendors) do
+        if not (r.scroll and WP.vendorLacks[v] and WP.vendorLacks[v][r.scroll]) then has[#has + 1] = v end
+      end
+      return WP.Nearest(has[1] and has or src.vendors)
+    end
   else
     -- En la AH: clic al subastador más cercano; con la AH abierta, la busca
     icon, label = AH_ICON, L["Subastador más cercano"]
@@ -2832,7 +3008,7 @@ local function SourcedLearnLine(r, st, profName, plan)
           or ((q.asks or (q.chain or 0) > 0) and "" or L[" · gratis"])
         GameTooltip:AddDoubleLine(Mark("quest") .. L["Misión"], q.name .. price, 1, 0.82, 0, 1, 1, 1)
       end
-      local starter = WP.Nearest(q.starters)
+      local starter = WP.QuestStarter(q)
       local npc = starter and WP.NPC(starter)
       if npc then GameTooltip:AddDoubleLine(" ", npc.name .. ES.SEP .. WP.LocationText(npc), 1, 1, 1, 0.6, 0.6, 0.6) end
       if q.level > 0 then GameTooltip:AddDoubleLine(" ", L["nivel "] .. q.level, 1, 1, 1, 0.6, 0.6, 0.6) end
@@ -2914,7 +3090,11 @@ local function SourcedLearnLine(r, st, profName, plan)
 
   return { icon = icon, title = title, sub = sub, value = CostOrFree(st.fee), go = pick, tooltip = Tooltip,
     ahItem = not bought and best.kind == "ah" and r.scroll or nil, useItem = useItem, recipeName = r.name,
-    scrollName = scrollPlain, waitItem = waitItem, bought = bought or nil }
+    scrollName = scrollPlain, waitItem = waitItem, bought = bought or nil,
+    -- (qué receta y de dónde sale: los recados de la ruta la compran al salir si su
+    -- vendedor está en la ciudad, ver ArrangeTrip; y el simulador de viajes)
+    learnID = st and st.id or r.id, sourceKind = best.kind, scroll = r.scroll,
+    scrollVendors = best.kind == "vendor" and src.vendors or nil }
 end
 ES.SourcedLearnLine = SourcedLearnLine -- para pruebas
 
@@ -3214,8 +3394,8 @@ local function BuyLine(source, items, buy, level, visited, profKey)
         -- Si se puede fabricar: por qué se compra (Bolt of Linen Cloth y no Linen Cloth)
         local cmp = not bank and (it.unit or 0) > 0 and CraftCompareText(buy.plan, it.itemID, it.unit)
         if cmp then GameTooltip:AddLine("   " .. cmp, 0.6, 0.6, 0.6, true) end
-        -- Por qué pide más de lo que hace falta de media (el margen de por tramos)
-        local margin = not bank and MarginText(it.need, it.expected)
+        -- Por qué pide más de lo que hace falta de media (el margen)
+        local margin = not bank and MarginText(it.need, it.expected, not buy.phase)
         if margin then GameTooltip:AddLine("   " .. margin, 1, 0.82, 0, true) end
       end
       if bank then
@@ -3376,6 +3556,7 @@ local function AddBuyLines(lines, plan, page, level)
       local line = BuyLine(source, items, buy, level, visited, profKey)
       if source ~= "bank" then line.markHave = function() SetHad(true) end end
       if refillOnly and not hasMissing[gi] then line.notNow = true end
+      line.needNow = hasMissing[gi] -- (lo que te falta para fabricar ya; ver ArrangeTrip)
       -- Con la lista de la ruta entera, la compra es la de toda la ruta: se dice
       if not buy.phase and source ~= "bank" then
         line.wholeRoute = true
@@ -3523,16 +3704,49 @@ ES.buyTried.bought = ES.buyTried.bought or {}
 ES.buyTried.limited = ES.buyTried.limited or {}
 -- Lo que vende el vendedor abierto (al abrirlo, al cerrarlo si aún se sabe, y cada vez
 -- que se pinta una fila de compra con él abierto: a veces llega después de MERCHANT_SHOW)
+-- (y qué casillas de su lista se han leído en esta visita: ES.buyTried.unread, alguna aún
+-- sin cargar; al cerrarlo el juego puede decir que no tiene ninguna, así que se suma)
 local function NoteMerchantSells()
-  for i = 1, (GetMerchantNumItems and GetMerchantNumItems()) or 0 do
+  local t = ES.buyTried
+  t.read = t.read or {}
+  local n = (GetMerchantNumItems and GetMerchantNumItems()) or 0
+  t.slots = math.max(t.slots or 0, n)
+  for i = 1, n do
     local id = ES.Ledger and ES.Ledger.MerchantItemID and ES.Ledger.MerchantItemID(i)
     if id then
-      ES.buyTried.sells[id] = true
+      t.sells[id] = true
+      t.read[i] = true
       local _, _, avail = ES.Ledger.MerchantInfo(i)
-      if avail and avail >= 0 then ES.buyTried.limited[id] = true end
+      if avail and avail >= 0 then t.limited[id] = true end
+    end
+  end
+  t.unread = false
+  for i = 1, t.slots do if not t.read[i] then t.unread = true break end end
+end
+-- Al cerrar un vendedor de recetas de una ruta empezada: las recetas de la ruta que no
+-- tenía (stock limitado, ya vendida) se apuntan (WP.MarkVendorLacks) y su fila deja de
+-- llevar a él. Si no, con la ruta entera la receta de la ciudad (ArrangeTrip,
+-- CityRecipes) seguía siendo el paso actual. Solo con su lista cargada entera: con algún
+-- objeto que el juego aún no había cargado (ES.buyTried.unread), la receta podía ser ese
+-- y se daba por agotada sin estarlo
+local function RecipeLacks()
+  local npc, sells = ES.buyTried.npc, ES.buyTried.sells
+  if not (npc and next(sells)) or ES.buyTried.unread then return end
+  for _, p in ipairs(ES.PROFESSIONS or {}) do
+    local plan = ES:RouteLock(p.key) and ES:LockedPlan(p.key)
+    for _, st in ipairs(plan and plan.steps or {}) do
+      local scroll = st.recipe and st.recipe.scroll
+      if scroll and not sells[scroll] and ES.Planner.RecipePending(plan, st) then
+        local src = ES.Planner.RecipeSource(plan.ctx, st.recipe)
+        for _, v in ipairs(src and src.vendors or {}) do
+          if v == npc then WP.MarkVendorLacks(npc, scroll) end
+        end
+      end
     end
   end
 end
+ES.UI.RecipeLacks = RecipeLacks -- (pruebas)
+
 local buyHooked = false
 local function HookBuys()
   if buyHooked or not (BuyMerchantItem and hooksecurefunc) then return end
@@ -3568,10 +3782,16 @@ do
     if event == "MERCHANT_SHOW" then
       HookBuys()
       ES.buyTried.sells, ES.buyTried.bought, ES.buyTried.limited = {}, {}, {}
+      ES.buyTried.read, ES.buyTried.slots, ES.buyTried.unread = {}, 0, false
+      local guid = UnitGUID and UnitGUID("npc")
+      ES.buyTried.npc = guid and tonumber(guid:match("^%a+%-%d+%-%d+%-%d+%-%d+%-(%d+)%-")) or nil
       NoteMerchantSells()
       return
     end
-    if event == "MERCHANT_CLOSED" then NoteMerchantSells() end
+    if event == "MERCHANT_CLOSED" then
+      NoteMerchantSells()
+      RecipeLacks()
+    end
     -- (solo sirve al asistente: sin él, no hay filas de compra)
     if not (ES.Assistant and ES.db and ES.db.prof) then return end
     local source = event == "AUCTION_HOUSE_CLOSED" and "ah" or event == "BANKFRAME_CLOSED" and "bank" or "vendor"
@@ -3645,10 +3865,10 @@ end
 ES.UI.ArrangeRecipeErrands = ArrangeRecipeErrands -- (para pruebas)
 
 -- Vendedor e instructor en el mismo viaje: si toca pasar por el instructor (un rango o
--- una receta que ya puedes aprender, `from` = tu nivel), lo del vendedor se compra al de
--- al lado del instructor (no al más cercano a ti ahora, que podía estar junto a la AH)
--- y va justo detrás de él. El paso actual es el primer recado pendiente en ese orden:
--- AH -> buzón -> instructor -> vendedor de al lado -> fabricar
+-- una receta que ya puedes aprender, `from` = tu nivel) y tiene al lado (WP.NEAR_YARDS)
+-- un vendedor de lo que hay que comprar, se compra a ese y va justo detrás de él; si no,
+-- es un recado de la ciudad, antes del instructor. El paso actual sale del orden de los
+-- sitios (FirstSite) y de no irte con algo pendiente (StayHere); ver docs/ASISTENTE.md
 -- Lo lejos que está un recado (al cuadrado): 0 si ya lo tienes abierto (el vendedor o el
 -- buzón: estás ahí); si no, hasta su PNJ (WP.DistanceTo)
 local function ErrandDistance(l)
@@ -3669,7 +3889,247 @@ local function ErrandDistance(l)
   return WP.DistanceTo(ok and id or nil)
 end
 
-local function ArrangeTrip(lines, from)
+-- Los recados pendientes antes de fabricar, por sitios (PNJ a menos de WP.PLACE_YARDS:
+-- la AH, su buzón y el vendedor de al lado; un instructor y lo que tenga cerca). Devuelve
+-- los del sitio al que toca ir primero, en el orden de las filas: el del orden de sitios
+-- que menos yardas suma desde donde estás (WP.Yards: cruzar de continente cuenta
+-- CROSS_YARDS), con el buzón después de la AH; con dos órdenes iguales, el de las filas.
+-- Así no te vas de un sitio con un recado de ahí pendiente (en él ya estás: ir a otro y
+-- volver suma más) ni vas al instructor lejano a por lo que luego te devolvería a la
+-- ciudad. (El rango y las recetas de su instructor son un mismo sitio: en su orden)
+local MAX_SITES = 6 -- (más, y se quedan en el orden de las filas: 720 órdenes como mucho)
+local function ErrandTo(l)
+  if not l.go then return nil end
+  local ok, id = pcall(l.go, true) -- (true: sin fijar el instructor; ver ES:RouteTrainer)
+  return ok and id or nil
+end
+
+-- ¿La receta de la fila `l` ya se vio que no la tiene `to` (stock limitado; ver
+-- RecipeLacks)? Entonces no es un recado que adelantar: la fila sigue en su paso
+local function Lacks(l, to)
+  return l.scroll and to and WP.vendorLacks[to] and WP.vendorLacks[to][l.scroll] and true or false
+end
+
+-- El buzón y el vendedor de la ciudad no tienen sitio fijo (el más cercano a ti cambia
+-- según andas): van al de otro recado si tienen uno a su lado; la fila lleva entonces a
+-- ese buzón o vendedor
+local function Flexible(l)
+  return l.mailRow or (l.buyRow == "vendor" and not l.nearTrainer and l.go and l.buyItems and l.buyItems[1])
+end
+
+local function NextTo(l, s)
+  if not s.npc then return nil end
+  local id
+  if l.mailRow then
+    id = WP.NearestTo(ES.Data.Mailboxes or {}, s.npc)
+  else
+    local ids = {}
+    for _, it in ipairs(l.buyItems) do ids[#ids + 1] = it.itemID end
+    id = WP.VendorFor(ids, s.npc, true)
+  end
+  return id and WP.Between(id, s.npc) <= WP.PLACE_YARDS and id or nil
+end
+
+-- `nextAt`: dónde está el siguiente recado de la ruta después de estos (el instructor de
+-- la receta de 230), o nil: el orden acaba mejor cerca de él (fabricas donde acabas y
+-- luego vas allí). Con Alquimia 225-275 de la Alianza: primero la receta de Booty Bay y
+-- luego Shurome, donde fabricas y aprendes lo de 230 y 253; al revés, volvías a Shurome
+local function FirstSite(errands, nextAt)
+  if #errands < 2 then return errands end
+  local here = WP.PlayerWorld()
+  if not here then return errands end
+  local sites, siteOf, index = {}, {}, {}
+  local function Put(l, w, npc)
+    local s
+    for _, o in ipairs(sites) do
+      if WP.Yards(o.at, w) <= WP.PLACE_YARDS then s = o break end
+    end
+    if not s then
+      s = { at = w, npc = npc, list = {} }
+      sites[#sites + 1] = s
+    end
+    s.list[#s.list + 1] = l
+    siteOf[l] = s
+  end
+  -- Un rango que aún no hace falta (estás por debajo de tu tope: l.early) va solo si
+  -- queda en el sitio de otro recado; si no, se deja para cuando haga falta. Ingeniería
+  -- de la Horda a 207: ir a Gadgetzan a por Artesano y volver a Orgrimmar a por las
+  -- recetas de 205 a 222, cuando Artesano no hace falta hasta 225
+  local early = {}
+  for _, l in ipairs(errands) do if l.early then early[#early + 1] = l end end
+  if early[1] and #early < #errands then
+    local rest = {}
+    for _, l in ipairs(errands) do if not l.early then rest[#rest + 1] = l end end
+    local out = FirstSite(rest, nextAt)
+    -- (los de ese sitio: van con él)
+    local at = out[1] and WP.WorldOf(ErrandTo(out[1]))
+    if at then
+      for _, l in ipairs(early) do
+        local w = WP.WorldOf(ErrandTo(l))
+        if w and WP.Yards(at, w) <= WP.PLACE_YARDS then out[#out + 1] = l end
+      end
+    end
+    return out
+  end
+  for i, l in ipairs(errands) do
+    index[l] = i
+    if not Flexible(l) then
+      -- (sin sitio conocido, o sin camino porque ya lo tienes abierto: donde estás)
+      local to = ErrandTo(l)
+      local w = WP.WorldOf(to)
+      if w then Put(l, w, to) else Put(l, here) end
+    end
+  end
+  for _, l in ipairs(errands) do
+    if Flexible(l) then
+      local s, id
+      -- (el buzón, primero al lado de la AH: lo que compras llega ahí)
+      -- (luego, si hay un buzón donde estás, ese: lo comprado ya está ahí; no ir al de otro
+      -- sitio a 9000 yd. Peletería de la Alianza, ruta entera, a 203 en Booty Bay)
+      local mine = ErrandTo(l)
+      local w = WP.WorldOf(mine)
+      local nearMe = l.mailRow and w and here and WP.Yards(here, w) <= WP.PLACE_YARDS
+      for pass = l.mailRow and 1 or 2, 2 do
+        if pass == 2 and nearMe then break end
+        for _, o in ipairs(sites) do
+          local ah = false
+          for _, e in ipairs(o.list) do if e.buyRow == "ah" then ah = true break end end
+          if pass == 2 or ah then
+            id = NextTo(l, o)
+            if id then s = o break end
+          end
+        end
+        if s then break end
+      end
+      if s then
+        local to = id
+        l.go = function() return to end
+        s.list[#s.list + 1] = l
+        siteOf[l] = s
+      else
+        local to = ErrandTo(l)
+        local w = WP.WorldOf(to)
+        if w then Put(l, w, to) else Put(l, here) end
+      end
+    end
+  end
+  for _, s in ipairs(sites) do
+    table.sort(s.list, function(a, b) return index[a] < index[b] end)
+  end
+  table.sort(sites, function(a, b) return index[a.list[1]] < index[b.list[1]] end)
+  if #sites < 2 or #sites > MAX_SITES then
+    return sites[1].list
+  end
+  -- Lo que va antes que qué: la AH antes del buzón
+  local before = {}
+  for _, a in ipairs(errands) do
+    for _, b in ipairs(errands) do
+      local sa, sb = siteOf[a], siteOf[b]
+      if sa ~= sb and a.buyRow == "ah" and b.mailRow then
+        before[sb] = before[sb] or {}
+        before[sb][sa] = true
+      end
+    end
+  end
+  local best, bestCost
+  local order, used = {}, {}
+  local function Walk(n, from, cost)
+    if bestCost and cost >= bestCost - 1 then return end -- (empate: el primero, el de las filas)
+    if n > #sites then
+      if nextAt then cost = cost + WP.Yards(from, nextAt) end
+      if bestCost and cost >= bestCost - 1 then return end
+      best, bestCost = { unpack(order) }, cost
+      return
+    end
+    for _, s in ipairs(sites) do
+      if not used[s] then
+        local ok = true
+        for need in pairs(before[s] or {}) do if not used[need] then ok = false break end end
+        if ok then
+          used[s] = true
+          order[n] = s
+          Walk(n + 1, s.at, cost + WP.Yards(from, s.at))
+          used[s] = nil
+          order[n] = nil
+        end
+      end
+    end
+  end
+  Walk(1, here, 0)
+  return best and best[1].list or sites[1].list, sites
+end
+ES.UI.FirstSite = FirstSite -- (para pruebas)
+
+-- Antes de irte del sitio donde estás (el recado que toca está a más de WP.PLACE_YARDS):
+-- si aquí queda otro recado que ya se puede hacer, aunque sea de un paso de más adelante
+-- (el manual de 180 que vende el instructor con el que entrenas a 150), ese primero. Así
+-- no hay que volver a por él. `byPhase`: comprando por tramos, las recetas de la AH de
+-- pasos de más adelante no (cada tramo compra solo lo suyo; con la ruta entera sí, como
+-- el «compra también» de la AH)
+local function StayHere(lines, pick, from, Errand, byPhase)
+  local here = WP.PlayerWorld()
+  if not here then return nil end
+  local function At(l)
+    local w = WP.WorldOf(ErrandTo(l))
+    return w and WP.Yards(here, w) <= WP.PLACE_YARDS
+  end
+  if not pick.go or At(pick) then return nil end
+  for _, l in ipairs(lines) do
+    local later = byPhase and l.sourceKind == "ah" and (tonumber(tostring(l.level):match("^(%d+)")) or 0) > from
+    if l ~= pick and not later and Errand(l) and not l.done and not l.notNow and l.go and not Lacks(l, ErrandTo(l)) then
+      local at = (l.trainerLearn or l.rankCap) and (l.learnAt or tonumber(tostring(l.level):match("^(%d+)")) or math.huge)
+      if (not at or at <= from) and At(l) then return l end
+    end
+  end
+  return nil
+end
+
+-- Con la ruta empezada (los dos modos de compra), las recetas de vendedor de pasos de más adelante que se venden en
+-- un sitio de los recados de ahora (o donde estás): la de Elixir of Superior Defense de
+-- 265, que vende Kor'geld al lado de la AH de Orgrimmar. Pasan a recados de ahora, antes
+-- que la AH: comprada la receta, la compra pide ya los materiales de sus pasos
+-- (Planner.RecipeStop) y no hay que volver a la ciudad a por ella (openspec
+-- fewer-route-trips, D9). Las de otra ciudad, no: siguen en su paso. `pending` y `lines`
+-- se cambian aquí
+local function CityRecipes(lines, pending, Errand)
+  local here = WP.PlayerWorld()
+  local anchors, inPending = { here }, {}
+  for _, l in ipairs(pending) do
+    inPending[l] = true
+    anchors[#anchors + 1] = WP.WorldOf(ErrandTo(l))
+  end
+  local city = {}
+  for _, l in ipairs(lines) do
+    local to = not inPending[l] and l.sourceKind == "vendor" and l.recipeName and not l.done and Errand(l) and ErrandTo(l)
+    if to and not Lacks(l, to) then
+      local w = WP.WorldOf(to)
+      for _, a in pairs(anchors) do
+        if w and WP.Yards(a, w) <= WP.PLACE_YARDS then city[#city + 1] = l break end
+      end
+    end
+  end
+  if not city[1] then return end
+  -- (en la lista, justo antes del primer recado de ahora)
+  local isCity = {}
+  for _, l in ipairs(city) do isCity[l] = true end
+  for k = #lines, 1, -1 do if isCity[lines[k]] then table.remove(lines, k) end end
+  local at = #lines + 1
+  for k, l in ipairs(lines) do if l == pending[1] then at = k break end end
+  for k, l in ipairs(city) do
+    table.insert(lines, at + k - 1, l)
+    table.insert(pending, k, l)
+    l.cityRecipe = true -- (para pruebas)
+  end
+end
+
+-- Profesiones en las que no se sugiere fabricar junto al instructor lejano (D10): no se
+-- sabe qué recetas piden yunque, forja o fuego
+local STAY_UNKNOWN_SITE = { Blacksmithing = true, Mining = true, Cooking = true }
+ES.UI.STAY_UNKNOWN_SITE = STAY_UNKNOWN_SITE -- (para pruebas)
+
+-- `started`: con la ruta empezada (ver CityRecipes); `byPhase`: comprando por tramos
+-- (ver StayHere)
+local function ArrangeTrip(lines, from, started, byPhase)
   local trainerLine
   for _, l in ipairs(lines) do
     if (l.rankCap or l.trainerLearn) and not l.done and l.go
@@ -3679,23 +4139,45 @@ local function ArrangeTrip(lines, from)
     end
   end
   if trainerLine then
-    local moved = {}
+    -- Solo si hay un vendedor de esos materiales al lado del instructor (NEAR_YARDS); si
+    -- no (Shurome, en Felwood), es un recado de la ciudad: al vendedor más cercano a la
+    -- AH, antes de irte al instructor (no volver de Felwood a por los viales)
+    local ok, trainerID = pcall(trainerLine.go, true)
+    trainerID = ok and trainerID or nil
+    -- (un rango que aún no hace falta, ver l.early: lo que te falta para fabricar ya no
+    -- espera a ese viaje. Alquimia de la Alianza a 130, los Empty Vial de Fire Oil: de
+    -- Maria Lumere, en Stormwind, no de Ulthir, al lado de Ainethil en Darnassus)
+    -- (si está lejos: en la ciudad, mejor a su lado, y entrenas de paso)
+    local tEarly = trainerLine.rankCap and trainerLine.rankCap > 75 and from < trainerLine.rankCap - 75
+    if tEarly then
+      local here, tw = WP.PlayerWorld(), trainerID and WP.WorldOf(trainerID)
+      tEarly = not (here and tw and WP.Yards(here, tw) <= WP.FAR_YARDS)
+    end
+    local moved, city, tIndex = {}, {}, nil
+    for i, l in ipairs(lines) do if l == trainerLine then tIndex = i break end end
     for i = #lines, 1, -1 do
       local l = lines[i]
       if l.buyRow == "vendor" and not l.done and l.buyItems and l.buyItems[1] then
-        -- (el que vende más de la fila, al lado del instructor si lo hay; ver WP.VendorFor)
         local ids, at = {}, trainerLine.go
         for _, it in ipairs(l.buyItems) do ids[#ids + 1] = it.itemID end
-        l.go = function() return WP.VendorFor(ids, at()) end
-        l.nearTrainer = true
-        table.insert(moved, 1, table.remove(lines, i))
+        local near = trainerID and WP.VendorFor(ids, trainerID)
+        if not (tEarly and l.needNow) and (not trainerID or (near and WP.Between(near, trainerID) <= WP.NEAR_YARDS)) then
+          -- (el que vende más de la fila, al lado del instructor; ver WP.VendorFor)
+          l.go = function(peek) return WP.VendorFor(ids, at(peek)) end
+          l.nearTrainer = true
+          table.insert(moved, 1, table.remove(lines, i))
+        else
+          -- (recado de la ciudad: FirstSite lo junta con la AH si tiene un vendedor al
+          -- lado; donde estaba si iba antes del instructor y, si no, justo antes de él)
+          if i > tIndex then table.insert(city, 1, table.remove(lines, i)) end
+        end
       end
     end
-    if #moved > 0 then
-      local tAt
-      for i, l in ipairs(lines) do if l == trainerLine then tAt = i break end end
-      for k, l in ipairs(moved) do table.insert(lines, (tAt or #lines) + k, l) end
-    end
+    local tAt
+    for i, l in ipairs(lines) do if l == trainerLine then tAt = i break end end
+    tAt = tAt or #lines + 1
+    for k = #city, 1, -1 do table.insert(lines, tAt, city[k]) end
+    for k, l in ipairs(moved) do table.insert(lines, tAt + #city + k, l) end
   end
   local function Errand(l)
     return l.level and (l.buyRow or l.mailRow or l.rankCap or l.trainerLearn or l.recipeName) and true or false
@@ -3703,31 +4185,99 @@ local function ArrangeTrip(lines, from)
   local cur
   for _, l in ipairs(lines) do if l.current then cur = l break end end
   if cur and Errand(cur) then
+    local pending, stop = {}, #lines + 1
     for i, l in ipairs(lines) do
-      if l.stepRecipe and not l.done then break end -- (solo los recados de antes de fabricar)
+      if l.stepRecipe and not l.done then stop = i break end -- (solo los recados de antes de fabricar)
       -- (notNow: a mitad de tramo, una compra que no hace falta para seguir fabricando)
       if Errand(l) and not l.done and not l.notNow then
-        -- Buzón y vendedor (no el de al lado del instructor), los dos pendientes: al más
-        -- cercano primero (Discord: con el buzón delante, te mandaba al vendedor)
-        local pick = l
-        if l.mailRow or (l.buyRow == "vendor" and not l.nearTrainer) then
-          for j = i + 1, #lines do
-            local o = lines[j]
-            if o.stepRecipe and not o.done then break end
-            if not o.done and not o.notNow and o ~= l and (o.mailRow or (o.buyRow == "vendor" and not o.nearTrainer)) then
-              local dl, d2 = ErrandDistance(l), ErrandDistance(o)
-              if d2 < dl then pick = o end
-              break
-            end
-          end
-        end
-        if pick ~= cur then cur.current = nil pick.current = true end
-        break
+        pending[#pending + 1] = l
+        -- (un rango por debajo de tu tope: aún no hace falta; ver FirstSite)
+        l.early = l.rankCap and l.rankCap > 75 and from < l.rankCap - 75 or nil
       end
     end
+    -- (y la compra al lado de ese instructor, si no te falta para fabricar ya: va en el
+    -- mismo viaje. Peletería de la Alianza a 203, el Silken Thread de Nioma, al lado de
+    -- Drakk Stonehand, con Artesano a 225)
+    if trainerLine and trainerLine.early then
+      for _, l in ipairs(pending) do
+        if l.nearTrainer and not l.needNow then l.early = true end
+      end
+    end
+    if started and pending[1] then CityRecipes(lines, pending, Errand) end
+    -- El siguiente recado con sitio fijo después de fabricar (instructor, receta, AH)
+    local nextAt
+    for i = stop, #lines do
+      local l = lines[i]
+      if Errand(l) and not l.done and not l.notNow and not l.cityRecipe and not Flexible(l) then
+        nextAt = WP.WorldOf(ErrandTo(l))
+        if nextAt then break end
+      end
+    end
+    -- (los del sitio al que toca ir primero; ver FirstSite)
+    pending = ES.UI.FirstSite(pending, nextAt) -- (por ES.UI: las pruebas cuentan las veces)
+    local l = pending[1]
+    local pick = cur
+    -- Solo quedan rangos que aún no hacen falta (Artesano a 203, con el tope de Experto en
+    -- 225) y lejos: a fabricar. Se entrena en el viaje que haga falta de todos modos (a
+    -- 225, con Cured Rugged Hide), no en uno solo para eso
+    -- (lo que se fabrica ya: el paso o un intermedio que te falta, con lo que llevas; no
+    -- «Ya tienes 66× Heavy Blasting Powder». Si no hay, el rango, como siempre)
+    local craftNow
+    for i = stop, #lines do
+      local s = lines[i]
+      if s.stepRecipe and not s.done and s.craftCount then craftNow = s break end
+    end
+    local allEarly = l and craftNow and true or false
+    for _, e in ipairs(pending) do if not e.early then allEarly = false break end end
+    if allEarly then
+      local here, w = WP.PlayerWorld(), WP.WorldOf(ErrandTo(l))
+      if not (here and w and WP.Yards(here, w) <= WP.PLACE_YARDS) then l = nil pick = craftNow end
+    end
+    if l then
+      -- Buzón y vendedor (no el de al lado del instructor), los dos pendientes: al más
+      -- cercano primero (Discord: con el buzón delante, te mandaba al vendedor)
+      pick = l
+      if l.mailRow or (l.buyRow == "vendor" and not l.nearTrainer) then
+        for j = 2, #pending do
+          local o = pending[j]
+          if o.mailRow or (o.buyRow == "vendor" and not o.nearTrainer) then
+            local dl, d2 = ErrandDistance(l), ErrandDistance(o)
+            if d2 < dl then pick = o end
+            break
+          end
+        end
+      end
+    end
+    pick = StayHere(lines, pick, from, Errand, byPhase) or pick
+    if pick ~= cur then cur.current = nil pick.current = true end
   end
 end
 ES.UI.ArrangeTrip = ArrangeTrip -- (para pruebas)
+
+-- Red de seguridad del orden de los recados (openspec fewer-route-trips): si ArrangeTrip
+-- falla con un caso que no se ha visto, se deshace lo que hubiera tocado (el orden de las
+-- filas, el destino, el paso actual...) y la ruta sigue con las filas como venían, por
+-- nivel: como mucho un paseo de más, no el asistente roto. El error, en /cj errores
+local ARRANGE_FIELDS = { "go", "current", "early", "nearTrainer", "cityRecipe" }
+local function SafeArrangeTrip(lines, from, started, byPhase)
+  local order, saved = {}, {}
+  for i, l in ipairs(lines) do
+    order[i] = l
+    local s = {}
+    for k, f in ipairs(ARRANGE_FIELDS) do s[k] = l[f] end
+    saved[i] = s
+  end
+  local ok, err = pcall(ES.UI.ArrangeTrip, lines, from, started, byPhase)
+  if ok then return true end
+  for i = #lines, 1, -1 do lines[i] = nil end
+  for i, l in ipairs(order) do
+    lines[i] = l
+    for k, f in ipairs(ARRANGE_FIELDS) do l[f] = saved[i][k] end
+  end
+  if ES.RecordError then ES:RecordError("orden de los recados", err) end
+  return false
+end
+ES.UI.SafeArrangeTrip = SafeArrangeTrip -- (para pruebas)
 
 -- opts.buy: con las filas de compra (solo el asistente; ver AddBuyLines)
 local function RouteLines(plan, page, opts)
@@ -3768,7 +4318,9 @@ local function RouteLines(plan, page, opts)
   for _, c in ipairs(plan.crafted) do crafted[#crafted + 1] = c inCrafted[c.itemID] = true end
   if locked then
     for i, st in ipairs(plan.steps) do
-      for _, rg in ipairs(st.reagents) do
+      -- (delante del primer paso que aún te queda: no de uno ya hecho, donde no sería
+      -- nunca el paso actual)
+      for _, rg in ipairs(st.to > (page.from or 0) and st.reagents or {}) do
         local maker = (rg.kinds.stock or rg.kinds.ahead) and not inCrafted[rg.item] and ES.Planner.MadeStep(plan, rg.item)
         if maker and maker ~= st then
           inCrafted[rg.item] = true
@@ -3778,14 +4330,23 @@ local function RouteLines(plan, page, opts)
       end
     end
   end
-  for _, c in ipairs(crafted) do
-    for i, st in ipairs(plan.steps) do
-      local uses = false
-      for _, rg in ipairs(st.reagents) do
-        if rg.item == c.itemID and (rg.kinds.craft or (c.made and (rg.kinds.stock or rg.kinds.ahead))) then uses = true break end
-      end
-      if uses then direct[c.itemID] = direct[c.itemID] or i break end
+  -- Con la ruta empezada, delante del primer paso que aún te queda y lo usa: si el que
+  -- lo usaba primero ya está hecho, su fila se quedaba allí, sin ser nunca el paso
+  -- actual (los Bolt de la Red Woolen Bag, en el paso acabado de la Woolen Reagent Bag)
+  -- (y aquí vale cualquier paso que lo gaste: la Mithril Gyro-Shot gasta la Solid Blasting
+  -- Powder que hizo de más un paso anterior, "stock", y la fila se quedaba en el paso hecho)
+  local function Uses(st, c, any)
+    for _, rg in ipairs(st.reagents) do
+      if rg.item == c.itemID and (any or rg.kinds.craft or (c.made and (rg.kinds.stock or rg.kinds.ahead))) then return true end
     end
+  end
+  for _, c in ipairs(crafted) do
+    local first, left
+    for i, st in ipairs(plan.steps) do
+      if Uses(st, c) then first = first or i end
+      if first and locked and st.to > (page.from or 0) and Uses(st, c, true) then left = i break end
+    end
+    if first then direct[c.itemID] = direct[c.itemID] or left or first end
   end
   -- Herramientas que se fabrican (Runed Golden Rod): van en el paso donde hacen
   -- falta (el nivel de su fila "Herramienta:"), no al principio de la ruta
@@ -3832,6 +4393,29 @@ local function RouteLines(plan, page, opts)
   table.sort(events, function(a, b) return a.skill < b.skill end)
 
   local ev = 1
+  -- Las filas "Herramienta:" que aún no tienes ([objeto] = fila) y la receta de esta
+  -- profesión con la que la ruta fabrica una (nil si la compra), con la misma regla que
+  -- la compra: hasta su nivel, lo que diga la ruta (pointNeed: la herramienta hecha o sus
+  -- materiales); pasado su nivel sin tenerla, Planner.AddMissingTools pide sus
+  -- materiales si no la vende un vendedor
+  local toolLines = {}
+  local function ToolCraft(tl)
+    if ES.Data.VendorPrices and ES.Data.VendorPrices[tl.item] then return nil end
+    local need = (page.from or 0) <= tl.skill and plan.pointNeed and plan.pointNeed[tl.skill]
+    if need and need[tl.item] then return nil end
+    -- (si la fabrican varias, siempre la misma: la que sabes; si no, la de id menor. Con
+    -- pairs salía una u otra según la sesión)
+    local best
+    for id, rc in pairs(page.data.recipes or {}) do
+      if rc.out and rc.out[1] == tl.item and rc.r then
+        local known = ES:IsRecipeKnown(id)
+        if not best or (known and not best.known) or (known == best.known and id < best.id) then
+          best = { id = id, recipe = rc, known = known }
+        end
+      end
+    end
+    return best
+  end
   -- Rango sin aprender y ya en el tope del tuyo: es lo que toca (sin él no sube nada más)
   local rankPending = false
   local rankDue -- rango que ya puedes entrenar, antes de llegar a tu tope (aviso)
@@ -3847,7 +4431,7 @@ local function RouteLines(plan, page, opts)
       if book then
         pick, label = WP.Target("vendor", book), L["Vendedor más cercano"]
       elseif not secondary then
-        pick, label = WP.Target("trainer", page.profKey, rk.cap), L["Instructor más cercano"]
+        pick, label = TrainerPick(page.profKey, WP.Trainers(page.profKey, rk.cap), "rank:" .. rk.cap), L["Instructor más cercano"]
       end
       local line = {
         level = tostring(rk.skill),
@@ -3901,10 +4485,61 @@ local function RouteLines(plan, page, opts)
         line.sub = GREY .. L["Ya la tienes"] .. "|r"
         line.value = line.value and (GREY .. Plain(line.value) .. "|r") or nil
         line.done = true
+      else
+        -- La ruta la fabrica (compra sus materiales: no la vende un vendedor ni la pide
+        -- hecha): la fila es fabricarla, una vez. Antes solo lo decía y el asistente
+        -- pasaba al paso que la necesita sin ella (Encantamiento desde 200: la Runed
+        -- Truesilver Rod de 220, con sus materiales ya en las bolsas)
+        -- (toolCraft: la fila pasa a "Fabrica 1×" solo cuando toca, en el paso que la
+        -- necesita; antes, con stepRecipe, ArrangeTrip la tomaba por el sitio donde se
+        -- empieza a fabricar y dejaba detrás la receta del paso por conseguir)
+        local tr = ToolCraft(tl)
+        local cost, source
+        if tr then cost, source = ES.Planner.LearnCost(plan.ctx, tr.recipe) end
+        -- (solo si sabes su receta o te la enseña el instructor: la de un vendedor, un
+        -- pergamino o un botín no tiene aquí fila de conseguirla, y "Fabrica 1×" sin saberla
+        -- dejaba el paso atascado. Entonces, como antes: la fila solo lo dice)
+        if tr and not tr.known and source ~= "trainer" then tr = nil end
+        if tr then
+          local known = ES:IsRecipeKnown(tr.id)
+          line.toolCraft = tr
+          line.toolName = name
+          line.onClick = function()
+            if ES:IsRecipeKnown(tr.id) then ES:CraftRecipe(tr.id, 1) else ES:OpenRecipe(tr.id) end
+          end
+          -- Su receta, si aún no la sabes y la enseña el instructor (la Runed Truesilver Rod,
+          -- a 200): antes, aprenderla. Es la fila que toca en vez de la de fabricarla
+          if not known and source == "trainer" then
+            local learnAt = tr.recipe.train or tl.skill
+            local pick, label = StepTrainerGo(page.profKey, tr.recipe, tr.id, learnAt)
+            local ltitle = string.format("%s %s", L["Entrenar"], tr.recipe.name)
+            line.learnLine = {
+              level = tostring(tl.skill), icon = TRAIN_ICON, title = ltitle,
+              sub = (LEARN_WHERE.trainer or "?") .. ES.SEP .. string.format(L["para fabricar %s"], name),
+              value = (cost or 0) > 0 and Signed(cost) or (GREY .. "?|r"), go = pick,
+              prepLearn = tr.id, trainerLearn = true, learnName = tr.recipe.name, learnAt = learnAt, learnID = tr.id,
+              tooltip = pick and TravelTooltip(ltitle, string.format(L["%s · requiere %s (%d) · cuesta %s"], LEARN_WHERE.trainer or "?",
+                profName, learnAt, (cost or 0) > 0 and ES.Money(cost) or L["precio desconocido"]), label, pick) or nil,
+            }
+            lines[#lines + 1] = line.learnLine
+          end
+        end
+        toolLines[tl.item] = line
       end
       lines[#lines + 1] = line
     end
   end
+  -- Ruta entera: la compra llega hasta el primer paso cuya receta hay que ir a buscar
+  -- (Planner.RouteNeed, RecipeStop); lo que se fabrica antes pide lo mismo
+  local wholeTo, wholeStop
+  local wholeRoute = locked and not ES.Shopping.ByPhase(page.profKey)
+  if wholeRoute then
+    local lvl = math.max(page.from or 0, plan.from or 0)
+    local stop = ES.Planner.WholeStop(plan, lvl, plan.reached or plan.to or lvl + 1, page.profKey)
+    wholeTo, wholeStop = stop and math.max(lvl, stop.from) or nil, stop
+  end
+  local prepShown = {} -- (la fila de aprender la receta de un intermedio, una vez)
+  local learnLeft = {} -- [receta] = paso ya pasado que llevaba la fila de aprenderla
   local routeSecs = 0 -- lo que queda de fabricar en toda la ruta (fila del total)
   for i, st in ipairs(plan.steps) do
     while events[ev] and events[ev].skill <= st.from do AddEvent(events[ev]) ev = ev + 1 end
@@ -3934,10 +4569,19 @@ local function RouteLines(plan, page, opts)
         local inPhase = ES.Planner.PhaseCraftedNeed(plan, c0.itemID, math.max(page.from or 0, st.from))
         if inPhase then c.quantity = math.min(c.quantity, inPhase) end
       end
+      -- Ruta entera: lo que gasta hasta la receta que hay que ir a buscar, como la compra
+      -- (Planner.RouteNeed se para ahí). Si no, pedía fabricar 76 Heavy Blasting Powder con
+      -- la Heavy Stone de 58: las de la Flash Bomb no se compran hasta tener el plano. Con
+      -- el colchón de la compra: los Bolt que da el paño comprado
+      if wholeRoute then
+        local lvl = math.max(page.from or 0, plan.from or 0)
+        local upTo = ES.Planner.WholeCraftedNeed(plan, c0.itemID, lvl, wholeTo or plan.reached or plan.to or st.to)
+        if upTo then c.quantity = upTo end
+      end
       -- Y lo que la ruta da por hecho en pasos ya pasados (Planner.MadeNeed, lo mismo que
       -- pide la compra): también hay que llevarlo y, si falta, se fabrica otra vez
       if locked then
-        local to = plan.reached or plan.to or st.to
+        local to = wholeTo or plan.reached or plan.to or st.to
         if ES.Shopping.ByPhase(page.profKey) then
           local _, ph = ES.Planner.PhaseNeed(plan, math.max(page.from or 0, st.from))
           if ph then to = ph.batchTo or ph.to end
@@ -3971,8 +4615,19 @@ local function RouteLines(plan, page, opts)
         if current and not conversion and recipeID and ES.CraftableFromBags then
           local canMake = ES.CraftableFromBags(recipeID)
           local canStep = ES.CraftableFromBags(st.id)
-          if canMake == 0 and canStep and canStep >= 1 then current, prepLater = false, true end
+          if canMake == 0 and canStep and canStep >= 1 then
+            current, prepLater = false, true
+          elseif canMake == 0 and ES.Planner.RecipePending(plan, st) then
+            -- Sin materiales y aún sin la receta del paso: primero conseguirla. La compra
+            -- se para en la receta que falta (Planner.RecipeStop), así que si no, ni
+            -- comprabas ni fabricabas (ruta entera de Tailoring: "Fabrica 38× Bolt of
+            -- Linen Cloth" delante de "Conseguir Pattern: Blue Linen Robe")
+            current = false
+          end
         end
+        -- Convertir esencias sin tener ni las de una vez: primero comprarlas (su fila de
+        -- compra iba detrás y la de convertir era el paso actual, sin nada que convertir)
+        if current and conversion and ES:ItemCount(c.recipe.r[1][1]) < c.recipe.r[1][2] then current = false end
         if current then prepPending = true end
       end
       -- Obligatorio: no se puede comprar hecho (se liga al recogerlo, o no está en la
@@ -4049,6 +4704,8 @@ local function RouteLines(plan, page, opts)
         item = c.itemID, current = current, craftProf = c.prof,
         stepRecipe = not conversion and recipeID or nil,
         craftCount = craftNow and crafts or nil, -- (para pruebas)
+        convert = conversion and c.recipe or nil, -- (para pruebas: la conversión de esencias)
+        convertNeed = conversion and c.quantity or nil,
         onClick = not conversion and recipeID and function()
           if craftNow then ES:CraftRecipe(recipeID, crafts) else ES:OpenRecipe(recipeID) end
         end or nil,
@@ -4077,9 +4734,9 @@ local function RouteLines(plan, page, opts)
         local pick, plabel
         if trainer and pr.tr then
           local who = pr.rankTr or pr.tr
-          pick, plabel = function() return WP.Nearest(who) end, L["Instructor más cercano"]
+          pick, plabel = TrainerPick(page.profKey, who, "learn:" .. tostring(recipeID)), L["Instructor más cercano"]
         elseif trainer then
-          pick, plabel = WP.Target("trainer", page.profKey, learnAt + 1), L["Instructor más cercano"]
+          pick, plabel = TrainerPick(page.profKey, WP.Trainers(page.profKey, learnAt + 1), "learn:" .. tostring(recipeID)), L["Instructor más cercano"]
         elseif pr.scroll then
           pick, plabel = WP.Target("vendor", pr.scroll), L["Vendedor más cercano"]
         end
@@ -4103,18 +4760,52 @@ local function RouteLines(plan, page, opts)
         if later then afterStep[#afterStep + 1] = learnLine else lines[#lines + 1] = learnLine end
       end
       if later then afterStep[#afterStep + 1] = line else lines[#lines + 1] = line end
+      elseif wholeStop and st.from >= wholeStop.from and not done and c.recipe and c.recipe.id and plan.prepLearn
+          and plan.prepLearn[c.recipe.id] and plan.prepLearn[c.recipe.id].source == "trainer"
+          and not ES:IsRecipeKnown(c.recipe.id) and not prepShown[c.recipe.id] then
+        -- Ruta entera parada antes de este paso (una receta por conseguir): el intermedio
+        -- aún no se fabrica, pero su receta de instructor ya se puede aprender si pasas por
+        -- él (StayHere). Alquimia de la Alianza: Stonescale Oil al dejar a Shurome a 265,
+        -- antes de ir a Ironforge a por la de Elixir of Superior Defense; si no, había que
+        -- volver a Felwood a por ella
+        local pr, prep = c.recipe, plan.prepLearn[c.recipe.id]
+        prepShown[pr.id] = true
+        local learnAt = pr.train or (pr.t and pr.t[1]) or st.from
+        local pick = TrainerPick(page.profKey, pr.rankTr or pr.tr or WP.Trainers(page.profKey, learnAt + 1), "learn:" .. tostring(pr.id))
+        local cname = ItemLabel(c.itemID, L["Objeto "] .. c.itemID)
+        local ltitle = string.format("%s %s", L["Entrenar"], pr.name)
+        lines[#lines + 1] = {
+          level = tostring(st.from), icon = TRAIN_ICON, title = ltitle,
+          sub = (LEARN_WHERE.trainer or "?") .. ES.SEP .. string.format(L["para fabricar %s"], cname),
+          value = prep.cost > 0 and Signed(prep.cost) or (GREY .. "?|r"), go = pick,
+          prepLearn = pr.id, trainerLearn = true, learnName = pr.name, learnAt = learnAt, learnID = pr.id,
+          tooltip = TravelTooltip(ltitle, string.format(L["%s · requiere %s (%d) · cuesta %s"], LEARN_WHERE.trainer or "?",
+            profName, learnAt, prep.cost > 0 and ES.Money(prep.cost) or L["precio desconocido"]), L["Instructor más cercano"], pick),
+        }
       end -- (c.quantity > 0)
     end
     local r = st.recipe
     local name, texture = ItemLabel(r.out and r.out[1] or 0, r.name)
     -- Aprender la receta: fila propia (como en el instructor), con su coste
     -- Ya la sabes ("known"): sin fila de aprender
-    local learnSource = not done and st.learnSource ~= "known" and st.learnSource or nil
+    -- La fila de aprender va con el primer paso que usa la receta. Si ese paso queda atrás
+    -- sin haberla aprendido (lo que sobraba de otro paso te subió por encima), pasa al
+    -- siguiente paso con la misma receta: si no, se mandaba fabricarla sin saberla
+    -- (Ingeniería 200-300 con la ruta entera: la Mithril Gyro-Shot de 246-250, saltado con
+    -- las Hi-Explosive Bomb de más, y la de 256-260, sin fila de aprender)
+    local own = st.learnSource ~= "known" and st.learnSource or nil
+    if done and own and not learnLeft[st.id] then learnLeft[st.id] = st end
+    local carried = not own and not done and learnLeft[st.id]
+    if carried then learnLeft[st.id] = nil end
+    -- (lst: el paso con la fuente y el precio de aprenderla; del primero, si viene de él)
+    local lst = carried and setmetatable({ learnSource = carried.learnSource, fee = carried.fee,
+      questCost = carried.questCost }, { __index = st }) or st
+    local learnSource = not done and (own or (carried and carried.learnSource)) or nil
     local learnLines = #lines -- (para marcar la fila de aprender si ya la sabes)
     -- Precio y nivel del instructor: lo visto en el juego, si no, los datos
     local fee, train = ES.Planner.Fee(r)
     local sourcedLine = learnSource and learnSource ~= "favor" and r.scroll and not fee and WP.SOURCED_PROFESSIONS[page.profKey]
-      and SourcedLearnLine(r, st, profName, plan)
+      and SourcedLearnLine(r, lst, profName, plan)
     if learnSource == "favor" then
       -- Merchant's Favor: en el campamento de tu bando, con fichas (no oro)
       local fName, fPlain, fWait = ScrollName(r)
@@ -4135,35 +4826,16 @@ local function RouteLines(plan, page, opts)
       sourcedLine.level = tostring(st.from) -- cuándo toca en la ruta (la columna va en orden)
       lines[#lines + 1] = sourcedLine
     elseif learnSource then
-      local trainer = st.learnSource == "trainer"
+      local trainer = lst.learnSource == "trainer"
       local learnAt = train or st.from
       -- Al pulsar: el instructor que enseña hasta ese nivel, o quien vende la receta
       local pick, label
       -- Visto en un instructor concreto: a ese (Forever enseña algunas solo en ciertos
       -- sitios), si es de un rango que te la enseña (ver Planner.SeenTrainer: no a
       -- Georgio Bolero, de Experto, a por una de 120); si no, el más cercano del rango
-      local seenAt = ES.Planner.SeenTrainer(r)
-      -- El instructor de su rango no la tiene (ver Ledger:ReadTrainer): en Forever la
-      -- enseña el del rango siguiente
-      -- Su instructor solo la enseña tras una misión que no has hecho (Discolored; spec
-      -- recipe-requirements): el paso lo dice y lleva a quien da la misión
-      local questFirst = trainer and ES.Planner.QuestFirst(r, st.id)
-      local upRank = trainer and not seenAt and not r.unlock and ES.db.trainerMissing and ES.db.trainerMissing[st.id] == "rank"
-      if questFirst then
-        pick, label = function() return questFirst.npc end, L["Da la misión"]
-      elseif trainer and seenAt then
-        pick, label = function() return seenAt end, L["Instructor donde la viste"]
-      elseif trainer and r.tr then
-        -- Los datos dicen quién la enseña (no el del rango por nivel: Green Iron
-        -- Leggings, de 130, la enseñan los de Experto); de ellos, los del rango que pide
-        -- (rankTr, ver Planner RankGate: a Bengus o Saru, no a Brikk en Booty Bay)
-        local who = r.rankTr or r.tr
-        pick, label = function() return WP.Nearest(who) end, L["Instructor más cercano"]
-      elseif upRank then
-        local nextRank = (math.floor(math.max(0, learnAt - 1) / 75) + 1) * 75 + 1
-        pick, label = WP.Target("trainer", page.profKey, nextRank), L["Instructor del rango siguiente"]
-      elseif trainer then
-        pick, label = WP.Target("trainer", page.profKey, learnAt + 1), L["Instructor más cercano"]
+      local questFirst, upRank
+      if trainer then
+        pick, label, questFirst, upRank = StepTrainerGo(page.profKey, r, st.id, learnAt)
       elseif r.scroll then
         pick, label = WP.Target("vendor", r.scroll), L["Vendedor más cercano"]
       end
@@ -4180,14 +4852,14 @@ local function RouteLines(plan, page, opts)
         title = title, waitItem = sWait,
         sub = questText and (ORANGE .. questText .. "|r")
           or upRank and L["Instructor del rango siguiente (el de su rango no la tiene)"]
-          or ((sTeaches and (sTeaches .. ES.SEP) or "") .. (LEARN_WHERE[st.learnSource] or "?")),
+          or ((sTeaches and (sTeaches .. ES.SEP) or "") .. (LEARN_WHERE[lst.learnSource] or "?")),
         questFirst = questFirst or nil, -- (para pruebas y el asistente)
         -- "?": fuente desconocida, o instructor de una receta nueva de Forever (precio sin datos)
-        value = (st.learnSource == "unknown" or (r.trainer and not fee)) and (GREY .. "?|r") or Signed(st.fee),
+        value = (lst.learnSource == "unknown" or (r.trainer and not fee)) and (GREY .. "?|r") or Signed(lst.fee),
         go = pick, onSkip = Skip(st.id), learnRow = true,
         trainerLearn = trainer or nil, learnName = r.name, learnAt = learnAt, learnID = st.id, -- (para "aprende X sin irte")
-        tooltip = pick and TravelTooltip(title, string.format(L["%s · requiere %s (%d) · cuesta %s"], LEARN_WHERE[st.learnSource] or "?",
-          profName, learnAt, (r.trainer and not fee) and L["precio desconocido"] or ES.Money(st.fee)), label, pick,
+        tooltip = pick and TravelTooltip(title, string.format(L["%s · requiere %s (%d) · cuesta %s"], LEARN_WHERE[lst.learnSource] or "?",
+          profName, learnAt, (r.trainer and not fee) and L["precio desconocido"] or ES.Money(lst.fee)), label, pick,
           { learn = true, warn = questText and (questText .. " " .. L["El instructor no te la enseña hasta que la hagas."]) }) or nil,
       }
     end
@@ -4239,8 +4911,30 @@ local function RouteLines(plan, page, opts)
     for _, a in ipairs(st.ahead or {}) do
       aheadText = aheadText .. string.format(L[" · +%d para %s"], a.quantity, a.recipe and a.recipe.name or "?")
     end
+    -- La herramienta que pide y no llevas, si la ruta la fabrica (su fila "Herramienta:",
+    -- sin hacer): antes que el paso, fabricarla. Si no, mandaba fabricar sin ella
+    local toolLine
+    if locked and inStep and not done then
+      for _, tool in ipairs(ES.Planner.MissingTools(r)) do
+        local tline = toolLines[tool.item]
+        if tline and not tline.done and tline.toolCraft then toolLine = tline break end
+      end
+    end
     -- El paso en el que estás (si antes hay que aprender la receta, es esa fila)
-    local current = inStep and not learnPending and not prepPending and not rankPending
+    local current = inStep and not learnPending and not prepPending and not rankPending and not toolLine
+    if toolLine and not learnPending and not prepPending and not rankPending then
+      -- (sin su receta: aprenderla primero)
+      local ll = toolLine.learnLine
+      if ll and not ES:IsRecipeKnown(ll.learnID) then
+        ll.current = true
+      else
+        -- Fabricarla: como la fila de un intermedio (sin materiales, las compras van antes)
+        local tr = toolLine.toolCraft
+        toolLine.stepRecipe, toolLine.craftCount = tr.id, ES:IsRecipeKnown(tr.id) and 1 or nil
+        toolLine.bannerTitle = string.format("%s 1× %s", L["Fabrica"], toolLine.toolName)
+        toolLine.current = true
+      end
+    end
     -- Lo que se tarda en fabricar este paso (lo que falta, si vas por él)
     local craftSecs = ES.Planner.CraftSeconds(st.id)
     -- Ya por encima del principio del paso (subiste con otra receta, o falta aprender
@@ -4430,7 +5124,11 @@ local function RouteLines(plan, page, opts)
     end
     table.insert(lines, at or (#lines + 1), rl)
   end
-  ArrangeTrip(lines, page.from or 0)
+  -- (las recetas de vendedor de donde estás, CityRecipes, en los dos modos: por tramos,
+  -- la de Elixir of Superior Defense de Kor'geld se compraba a 265, volviendo de Felwood
+  -- a Orgrimmar y luego otra vez a Felwood; y así el viaje a un instructor lejano, ver
+  -- Planner.Phase, ya compra hasta después de ella). Con su red de seguridad
+  SafeArrangeTrip(lines, page.from or 0, locked, locked and ES.Shopping.ByPhase(page.profKey) or false)
   -- En el instructor (en todas las rutas), menos viajes:
   --   · aprende ya las recetas del instructor que la ruta usará más tarde y que ya
   --     puedes aprender por nivel (si no, vuelves solo a por ellas);
@@ -4487,6 +5185,42 @@ local function RouteLines(plan, page, opts)
       break
     end
   end
+  -- Fabricar junto al instructor lejano (openspec fewer-route-trips, D10): estás en el
+  -- sitio de un instructor lejos de la AH (WP.IsFar: Shurome, en Felwood), toca fabricar
+  -- y lo siguiente es volver a él (otra receta, un rango), sin otro recado por medio.
+  -- Entonces el banner lo dice: «a 230 aprendes Draught of Detect Undead aquí mismo», y
+  -- no te vas a la ciudad. No en Herrería, Minería ni Cocina: aún no se sabe qué recetas
+  -- piden yunque, forja o fuego, que ese sitio quizá no tenga. (Protegido: si falla, sin
+  -- el aviso, que es solo un texto; el error, en /cj errores)
+  local stayOK, stayErr = pcall(function()
+  if locked and not STAY_UNKNOWN_SITE[page.profKey] then
+    local here = WP.PlayerWorld()
+    for i, line in ipairs(lines) do
+      if line.current then
+        if here and line.stepRecipe and not line.go then
+          for j = i + 1, #lines do
+            local l = lines[j]
+            if (l.trainerLearn or l.rankCap) and not l.done then
+              local ok, npc = pcall(l.go or function() end, true)
+              local w = ok and npc and WP.WorldOf(npc)
+              if w and WP.Yards(here, w) <= WP.PLACE_YARDS and WP.IsFar(npc) then
+                local text = ORANGE .. string.format(L["Fabrica aquí: a %s aprendes %s aquí mismo"],
+                  tostring(l.learnAt or l.level), tostring(l.learnName)) .. "|r"
+                line.bannerSub = (line.bannerSub and line.bannerSub ~= "" and (line.bannerSub .. ES.SEP) or "") .. text
+                line.stayAt = l -- (para pruebas)
+              end
+              break
+            elseif not (l.done or l.stepRecipe or not l.level or l.nearTrainer) then
+              break -- (otro recado por medio: no se queda allí)
+            end
+          end
+        end
+        break
+      end
+    end
+  end
+  end)
+  if not stayOK and ES.RecordError then ES:RecordError("fabricar junto al instructor", stayErr) end
   -- En la AH con la ruta entera (lo has elegido: comprar todo de golpe), las recetas de
   -- la AH que la ruta usa más tarde, en el mismo viaje. Por tramos no: cada tramo compra
   -- solo lo suyo, para no gastar en lo que quizá no haga falta
@@ -4536,7 +5270,7 @@ local function RouteLines(plan, page, opts)
     ES.routeSkips[page.profKey] = ES.routeSkips[page.profKey] or {}
     local skips = ES.routeSkips[page.profKey]
     local _, cap = ES:GetProfessionSkill(page.data.skillLine)
-    local lo = ES.Planner.Leftover(plan, page.from or plan.from, cap)
+    local lo = ES.Planner.Leftover(plan, page.from or plan.from, cap, not ES.Shopping.ByPhase(page.profKey))
     if lo and skips.leftover ~= lo.id then
       local r = lo.recipe
       local name, texture = ItemLabel(r.out and r.out[1] or 0, r.name)
@@ -4840,11 +5574,19 @@ local function ProfitLines(plan, page, inBags)
   return lines
 end
 
+-- El instructor lejano de un tramo por viajes (phase.trip, ver Planner.Phase), por su nombre
+local function TripTrainerName(phase)
+  local npc = phase and phase.trip and ES.Waypoints.NPC(phase.trip.far)
+  return npc and npc.name or "?"
+end
+ES.TripTrainerName = TripTrainerName
+
 -- Tooltip de la fila del modo de compra (por tramos o ruta entera) de la vista Materiales
 local function ModeTooltip(row)
   GameTooltip:SetOwner(row, "ANCHOR_RIGHT")
   GameTooltip:AddLine(L["Qué va a la Lista de compra"])
   GameTooltip:AddLine(L["Por tramos: solo lo del tramo en el que estás, con un margen. Al acabarlo, sale el siguiente."], 1, 1, 1, true)
+  GameTooltip:AddLine(L["Por viajes: si el tramo te lleva a un instructor lejos de la AH, se compra hasta la última vez que vuelves a él, para no volver a la ciudad a mitad."], 1, 1, 1, true)
   GameTooltip:AddLine(L["Ruta entera: todo lo que queda de ruta, de una vez."], 1, 1, 1, true)
   GameTooltip:AddLine(L["Pulsa la fila para cambiar. La lista se llena sola: no hay que añadir nada."], 0.5, 0.8, 1, true)
   GameTooltip:Show()
@@ -4937,7 +5679,7 @@ local function ShopLines(plan, page)
     end
     if action then sub = ACTION .. L["Clic: "] .. action .. "|r" .. ES.SEP .. sub end
     local go = not onClick and WP.Target(it.source == "ah" and "auction" or "vendor", it.itemID) or nil
-    local tip = ShopTooltip(it, plan, need[it.itemID] and math.ceil(need[it.itemID] - 0.001), buy.expected[it.itemID])
+    local tip = ShopTooltip(it, plan, need[it.itemID] and math.ceil(need[it.itemID] - 0.001), buy.expected[it.itemID], not phase)
     return { level = "×" .. it.quantity, icon = texture or 134400, title = name, sub = sub, value = Signed(it.total),
       item = it.itemID, onClick = onClick, go = go,
       tooltip = function(row)
@@ -5032,6 +5774,12 @@ local function ShopLines(plan, page)
       end
       title = L["Lista de compra · quitada"]
       sub = ACT .. L["Pulsa para volver a ponerla"] .. "|r" .. ES.SEP .. L["la quitaste con la X de la Lista de compra"]
+    elseif phase and phase.trip then
+      -- Por viajes (Planner.Phase): hasta dónde y por qué
+      title = PhaseTitle(L["Lista de compra · Viaje %d-%d (%s)"])
+      sub = ACT .. L["Pulsa para cambiar a la ruta entera"] .. "|r" .. ES.SEP .. string.format(
+        L["ahora: por viajes, hasta %d: %s está lejos de la AH y así no vuelves a la ciudad a mitad"],
+        phase.batchTo or phase.to, TripTrainerName(phase))
     elseif phase then
       title = PhaseTitle(L["Lista de compra · Tramo %d-%d (%s)"])
       sub = ACT .. L["Pulsa para cambiar a la ruta entera"] .. "|r" .. ES.SEP .. L["ahora: este tramo, con margen por si los puntos tardan"]
@@ -5056,6 +5804,7 @@ local function ShopLines(plan, page)
     local ACT = "|cff80c0ff"
     local byPhase = ES.Shopping.ByPhase(page.profKey)
     local title = not byPhase and L["Al empezar compras: la ruta entera"]
+      or phase and phase.trip and PhaseTitle(L["Al empezar compras: por viajes · Viaje %d-%d (%s)"])
       or phase and PhaseTitle(L["Al empezar compras: por tramos · Tramo %d-%d (%s)"])
       or L["Al empezar compras: por tramos"]
     local sub = ACT .. (byPhase and L["Pulsa para comprar la ruta entera de una vez"] or L["Pulsa para comprar solo el tramo en el que estés"])

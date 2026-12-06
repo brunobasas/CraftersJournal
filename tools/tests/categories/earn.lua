@@ -40,7 +40,9 @@ test("las cuentas de cada idea cuadran", function()
     expect(idea.crafts >= 0 and idea.crafts == math.floor(idea.crafts), "%s: %s fabricaciones", name, tostring(idea.crafts))
     expect(idea.invest >= 0, "%s: invierte %s", name, tostring(idea.invest))
     expect_near(idea.profit, idea.sale * idea.crafts - idea.invest, 0.5, name .. ": beneficio = venta × fabricaciones - inversión")
-    invest, profit = invest + idea.invest, profit + idea.profit
+    invest, profit = invest + idea.invest, profit + idea.lotProfit
+    expect_near(idea.lotProfit, idea.profit + (idea.made or 0) * (idea.sale - idea.e.cost), 0.5,
+      name .. ": beneficio del lote = el de las que fabricas + el de las que ya tienes")
     local e = idea.e
     if idea.sellWhere == "ah" then
       expect_near(e.ahNet, e.ahPrice * (1 - e.cut) - e.deposit, 0.01, name .. ": neto en la AH = precio - comisión - depósito")
@@ -83,6 +85,144 @@ test("una idea con precios conocidos: la cuenta hecha a mano", function()
   expect_near(e.ahNet, e.ahPrice * 0.95 - e.deposit, 0.01, "neto")
   expect_near(e.profit, e.ahNet - 25, 0.01, "beneficio por fabricación")
   expect_eq(idea.sellWhere, "ah", "se vende en la AH")
+end, { state = "full" })
+
+-- Discord: al fabricar las de una línea, la cifra de la fila bajaba con cada una (era el
+-- beneficio de las que faltan) y parecía que se perdía dinero. La fila enseña el lote
+-- entero (las que tienes y las que faltan) y lo que llevas, como "tienes 2/N"
+test("lote: al fabricar, el beneficio de la fila no baja", function()
+  SetPrice(2318, 25, 500)
+  SetPrice(2934, 100000, 500) -- Ruined Leather Scraps (caras: la piel se compra)
+  local kit = ES.Data.Leatherworking.recipes[2152].out[1]
+  SetPrice(kit, 1000, 40)
+  KNOWN_SPELLS[2152] = true
+  local function Find()
+    for _, i in ipairs(Ideas().batch) do if i.e.id == 2152 then return i end end
+  end
+  BAGS[kit] = nil
+  local before = Find()
+  expect(before and before.crafts > 2, "el kit no sale en el lote con más de 2: la prueba no prueba nada")
+  if not before then return end
+  expect_eq(before.made, 0, "sin kits en las bolsas, ninguno hecho")
+  expect_near(before.lotProfit, before.profit, 0.5, "sin kits en las bolsas, el lote es lo que se fabrica")
+  local total = before.crafts
+  -- Fabricadas 2
+  BAGS[kit] = 2
+  local after = expect(Find(), "con 2 kits en las bolsas el kit sale del lote")
+  if not after then return end
+  note("lote de %d: beneficio %.0f; con 2 hechos, fabrica %d y deja %.0f (el lote, %.0f)",
+    total, before.lotProfit, after.crafts, after.profit, after.lotProfit)
+  expect_eq(after.made, 2, "kits hechos")
+  expect_eq(after.crafts, total - 2, "faltan por fabricar")
+  expect(after.profit < before.profit - 1, "lo que faltan deja lo mismo que el lote: la prueba no prueba nada")
+  expect_near(after.lotProfit, before.lotProfit, 1, "beneficio del lote tras fabricar 2")
+  -- La fila de la pestaña: el beneficio del lote y "tienes 2/N"
+  OpenPage("money")
+  ES:RenderEarn()
+  local row
+  for _, r in ipairs(ES.earnPage.rows or {}) do
+    if r:IsShown() and r.item == kit and r.value:GetText() ~= "" then row = r break end
+  end
+  expect(row, "no sale la fila del kit en la pestaña")
+  if not row then return end
+  expect_eq(row.value:GetText(), ES.UI.Signed(-after.lotProfit), "cifra de la fila")
+  local want = string.format(ES.L[" · tienes %d/%d"], 2, total)
+  expect(tostring(row.sub:GetText()):find(want, 1, true), "la fila no dice %q: %s", want, tostring(row.sub:GetText()))
+end, { state = "full" })
+
+-- CurseForge: el mínimo en porcentaje de lo que inviertes (10%: 10s por 1g, 50s por 5g)
+-- en vez de oro fijo. El Light Armor Kit con Light Leather a 10s y el kit a 11s50: deja
+-- un ~8% sobre lo que cuesta (lo exacto, de su cuenta). Sale con un mínimo por debajo
+-- de eso y no por encima; y en porcentaje sale aunque el margen interno de siempre
+-- (10%, el de en oro) no lo dejaría
+test("mínimo en porcentaje: la línea sale si deja ese porcentaje de lo que inviertes", function()
+  SetPrice(2318, 1000, 500)
+  SetPrice(2934, 100000, 500) -- Ruined Leather Scraps (caras: la piel se compra)
+  local kit = ES.Data.Leatherworking.recipes[2152].out[1]
+  SetPrice(kit, 1150, 40)
+  KNOWN_SPELLS[2152] = true
+  local function Find(list)
+    for _, i in ipairs(list) do if i.e.id == 2152 then return i end end
+  end
+  -- (lo que deja la línea entera sobre lo que invierte)
+  local function Meets(i, pct) return (i.lotProfit or i.profit) >= (i.lotInvest or i.invest) * pct / 100 - 1e-6 end
+  -- (el mínimo en oro, casi nada: aquí se prueba el porcentaje)
+  ES.db.earnMinMode, ES.db.earnMinPct, ES.db.earnMinProfit = "pct", 0, 1
+  ES.Earn:Clear()
+  local idea = Find(ES.Earn:Ideas().ideas)
+  expect(idea, "con un 0% no sale el kit: la prueba no prueba nada")
+  if not idea then return end
+  local ratio = idea.e.profit / idea.e.cost * 100
+  note("el kit deja un %.1f%% (beneficio %.0f, coste %.0f)", ratio, idea.e.profit, idea.e.cost)
+  expect(ratio > 5 and ratio < 15, "el kit deja un %.1f%%: la prueba quiere entre 5 y 15", ratio)
+  local below, above = math.floor(ratio), math.ceil(ratio)
+  ES.db.earnMinPct = below
+  ES.Earn:Clear()
+  local res = ES.Earn:Ideas()
+  idea = Find(res.batch)
+  expect(idea, "con un mínimo del %d%% el kit (%.1f%%) no sale en el lote", below, ratio)
+  for _, list in ipairs({ res.batch, res.vendor }) do
+    for _, i in ipairs(list) do
+      if not i.custom then
+        expect(Meets(i, below), "%s deja %.0f por %.0f invertido: menos del %d%%", tostring(i.e.recipe.name), i.profit, i.invest, below)
+      end
+    end
+  end
+  expect_eq(res.minText, below .. "% · " .. ES.Money(1), "el mínimo como texto")
+  -- En porcentaje sigue valiendo el mínimo en oro: por encima de lo que deja el kit, fuera
+  local value = ES.Earn.LineValue(idea)
+  ES.db.earnMinProfit = math.floor(value) + 1
+  ES.Earn:Clear()
+  res = ES.Earn:Ideas()
+  expect(not Find(res.ideas), "con un %d%% y un mínimo en oro de %d sale el kit, que deja %.0f", below, ES.db.earnMinProfit, value)
+  for _, list in ipairs({ res.batch, res.vendor }) do
+    for _, i in ipairs(list) do
+      expect(i.custom or ES.Earn.LineValue(i) >= ES.db.earnMinProfit, "%s deja menos que el mínimo en oro", tostring(i.e.recipe.name))
+    end
+  end
+  ES.db.earnMinProfit = 1
+  ES.db.earnMinPct = above
+  ES.Earn:Clear()
+  expect(not Find(ES.Earn:Ideas().ideas), "con un mínimo del %d%% sale el kit (%.1f%%)", above, ratio)
+  -- En oro, el margen de siempre (10%): si el kit deja menos, no sale ni sin mínimo
+  ES.db.earnMinMode, ES.db.earnMinProfit = nil, 0
+  ES.Earn:Clear()
+  expect_eq(Find(ES.Earn:Ideas().ideas) ~= nil, ratio >= 10, "en oro, el margen interno del 10%")
+end, { state = "full" })
+
+test("mínimo en porcentaje: el botón g / % y el deslizador", function()
+  OpenPage("money")
+  local page = ES.earnPage
+  ES:RenderEarn()
+  expect_eq(page.minMode:GetText(), ES.L["Oro"], "empieza en oro (el botón dice Oro, no g)")
+  -- El botón va a la derecha del deslizador, no encima: el texto del mínimo no se
+  -- corta contra él ("Minimum: 10% · 2...")
+  expect(page.minLabel._anchorTo ~= page.minMode, "el texto del mínimo acaba en el botón: se corta")
+  expect_eq(page.minBox._anchorTo, page.minMode, "el deslizador, a la izquierda del botón")
+  page.minMode._scripts.OnClick(page.minMode)
+  expect_eq(ES.Earn.MinMode(), "pct", "el botón pasa a porcentaje")
+  expect_eq(page.minMode:GetText(), "%", "el botón dice %")
+  -- (con el mínimo en oro, que sigue valiendo: el de por defecto)
+  local gold = ES.Money(ES.Earn.DEFAULT_MIN_LINE)
+  local function Label(pct) return string.format(ES.L["Mínimo: %s"], pct .. "% · " .. gold) end
+  expect_eq(page.minLabel:GetText(), Label(ES.Earn.DEFAULT_MIN_PCT), "texto del mínimo por defecto")
+  local savedAfter = C_Timer.After
+  C_Timer.After = function(_, fn) fn() end
+  page.minSlider._scripts.OnValueChanged(page.minSlider, 6)
+  expect_eq(ES.Earn.MinPct(), ES.Earn.MIN_PCT_STEPS[6], "el deslizador fija el porcentaje")
+  expect_eq(page.minLabel:GetText(), Label(ES.Earn.MIN_PCT_STEPS[6]), "texto del deslizador")
+  -- Al 0%: solo el oro
+  page.minSlider._scripts.OnValueChanged(page.minSlider, 1)
+  expect_eq(page.minLabel:GetText(), string.format(ES.L["Mínimo: %s"], gold), "al 0%, solo el oro")
+  page.minSlider._scripts.OnValueChanged(page.minSlider, 6)
+  C_Timer.After = savedAfter
+  -- De vuelta a oro: el mínimo en oro de antes, intacto
+  local flat = ES.Earn.MinLineProfit()
+  page.minMode._scripts.OnClick(page.minMode)
+  expect_eq(ES.Earn.MinMode(), "flat", "el botón vuelve a oro")
+  expect_eq(ES.Earn.MinLineProfit(), flat, "el mínimo en oro no cambia")
+  expect_eq(page.minLabel:GetText(), string.format(ES.L["Mínimo: %s"], ES.Money(flat)), "texto en oro")
+  expect_eq(ES.Earn.MinPct(), ES.Earn.MIN_PCT_STEPS[6], "el porcentaje se guarda para la próxima vez")
 end, { state = "full" })
 
 -- Spec recipe-requirements: «Recetas que podrías aprender» no propone las de una
@@ -200,6 +340,22 @@ test("materiales que no usas: la munición no se propone vender", function()
   local left = LeftoverIDs()
   expect(left[POWDER], "Solid Blasting Powder no sale: la prueba no prueba nada")
   expect(not left[ARROW], "propone vender las flechas")
+end, { state = "full" })
+
+-- Con el mínimo en porcentaje, los materiales para vender (que no se invierten) se quedaban
+-- sin mínimo y salían hasta los de unos cobres: siguen con el mínimo en oro
+test("materiales que no usas: con el mínimo en porcentaje, el mínimo en oro", function()
+  local POWDER = 10505 -- Solid Blasting Powder
+  BAGS[POWDER] = 20
+  local function Has()
+    for _, it in ipairs((ES.Earn:Leftovers())) do if it.itemID == POWDER then return it end end
+  end
+  ES.db.earnMinMode, ES.db.earnMinPct, ES.db.earnMinProfit = "pct", 10, 1
+  local it = Has()
+  expect(it, "Solid Blasting Powder no sale con un mínimo de 1c: la prueba no prueba nada")
+  if not it then return end
+  ES.db.earnMinProfit = math.floor(it.value) + 1
+  expect(not Has(), "en porcentaje, sale aunque valga %.0f y el mínimo en oro sea %d", it.value, ES.db.earnMinProfit)
 end, { state = "full" })
 
 test("materiales que no usas: quitar uno con la X y recuperarlo con la fila del final", function()

@@ -1,0 +1,329 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Simulación de rutas</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+/* VOICE work: una herramienta de depuración para el autor del addon
+   IDEA cada ruta 1-300 es una línea de metro; cada recado del asistente, una parada
+   PICTURE la línea de la ruta elegida, a escala de nivel, con las paradas y los avisos
+   COLOUR blanco, tinta negra, líneas de metro: rojo instructor, azul AH, ámbar vendedor, verde receta
+   TYPE Figtree 800 + Figtree
+   LAYOUT arriba la cuadrícula de 32 rutas; debajo la línea a todo el ancho, luego mapa y registro */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0e1116);--ink:light-dark(#111418,#e9edf2);--soft:light-dark(#5b6470,#9aa4b1);--rule:light-dark(#e3e6ea,#262c35);--panel:light-dark(#f6f7f9,#151a21);--red:#e6261f;--blue:#0a5cff;--amber:#ffb400;--green:#00a05a;--grey:light-dark(#8a939e,#7b8592);--warn:light-dark(#fff1c2,#3a2f0a);--bad:light-dark(#ffe0de,#3d1513);--ok:light-dark(#e3f5ec,#0f2a1d);--land:light-dark(#fbfbf2,#16222a);--edge:light-dark(#a8551b,#5d4632);--route:light-dark(#d6127e,#ff4fae)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Figtree,system-ui,sans-serif;overflow-x:clip}
+.band{padding:clamp(20px,3vw,40px) max(4vw,16px)}
+.wrap{max-width:1240px;margin:0 auto}
+h1{font-size:clamp(30px,4vw,44px);line-height:1.05;letter-spacing:-.02em;margin:0 0 8px;font-weight:800}
+h2{font-size:22px;line-height:1.15;margin:0 0 6px;font-weight:800;letter-spacing:-.01em}
+p{margin:0}
+.lede{color:var(--soft);max-width:70ch}
+.lede b{color:var(--ink)}
+.scroll{overflow-x:auto}
+table{border-collapse:collapse;width:100%}
+th{font-weight:600;color:var(--soft);font-size:14px;text-align:left;padding:6px 8px;border-bottom:1px solid var(--rule)}
+td{padding:6px 8px;border-bottom:1px solid var(--rule);vertical-align:top}
+.grid td{padding:4px}
+.cell{display:block;width:100%;text-align:left;font:inherit;color:inherit;background:var(--panel);border:2px solid transparent;border-radius:6px;padding:8px 10px;cursor:pointer;min-height:44px}
+.cell:hover{border-color:var(--soft)}
+.cell[aria-pressed=true]{border-color:var(--ink)}
+.cell.warn{background:var(--warn)}.cell.bad{background:var(--bad)}.cell.ok{background:var(--ok)}
+.cell b{font-size:18px;font-variant-numeric:tabular-nums}
+.cell small{display:block;color:var(--soft);font-size:13px}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(6.5em,1fr));gap:10px;margin:14px 0 6px}
+.kpi{border-top:3px solid var(--ink);padding-top:6px}
+.kpi b{display:block;font-size:26px;font-weight:800;line-height:1.1;font-variant-numeric:tabular-nums}
+.kpi span{color:var(--soft);font-size:14px}
+.kpi.alert{border-color:var(--red)}
+.fig{position:relative;min-height:330px}
+.fig>svg{position:absolute;inset:0;width:100%;height:100%}
+svg text{font-family:Figtree,system-ui,sans-serif;paint-order:stroke;stroke:var(--bg);stroke-width:4px}
+.legend{display:flex;flex-wrap:wrap;gap:6px 16px;font-size:14px;color:var(--soft);margin:8px 0}
+.legend i{display:inline-block;width:12px;height:12px;border-radius:50%;margin-right:6px;vertical-align:-1px}
+.maps{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,420px),1fr));gap:16px;margin-top:10px}
+.map{background:light-dark(#eef6f9,#0f1a20);border-radius:6px;position:relative;min-height:360px}
+.map>svg{position:absolute;inset:0;width:100%;height:100%}
+.map h3{position:absolute;left:12px;top:8px;margin:0;font-size:15px;z-index:1}
+#tip{position:fixed;pointer-events:none;background:var(--ink);color:var(--bg);padding:8px 10px;border-radius:6px;font-size:14px;max-width:340px;display:none;z-index:9;line-height:1.35}
+.log td{font-size:14px}
+.log tr.flag td{background:var(--warn)}
+.log tr.stuck td{background:var(--bad)}
+.log tr.sel td{outline:2px solid var(--ink);outline-offset:-2px}
+.log td.n{white-space:nowrap;font-variant-numeric:tabular-nums;text-align:right}
+.tag{display:inline-block;font-size:13px;font-weight:600;padding:1px 7px;border-radius:10px;margin:1px 4px 1px 0;white-space:nowrap}
+.tag.w{background:var(--amber);color:#111}.tag.x{background:var(--red);color:#fff}.tag.i{background:var(--rule);color:var(--ink)}
+.dot{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:6px}
+.bar{display:flex;flex-wrap:wrap;gap:10px 20px;align-items:center;margin:14px 0 8px}
+label{font-size:15px;cursor:pointer}
+input[type=checkbox]{width:18px;height:18px;vertical-align:-3px;margin-right:6px}
+.empty{color:var(--soft);padding:20px 0}
+.errs{font-size:14px;color:var(--red);margin-top:6px;overflow-wrap:anywhere}
+@media(max-width:600px){.log{font-size:13px}.log thead{display:none}.log tr{display:grid;padding-block:8px;border-bottom:1px solid var(--rule)}.log td{display:flex;justify-content:space-between;gap:12px;border:0;padding:2px 4px}.log td::before{content:attr(data-l);color:var(--soft)}.log td.n{text-align:left}}
+</style>
+</head>
+<body>
+<div id="tip"></div>
+<section class="band"><div class="wrap">
+  <h1 id="headline">Simulación de rutas 1–300</h1>
+  <p class="lede" id="lede">Un jugador simulado sigue el asistente paso a paso, de 1 a 300, empezando junto a la AH de su capital.</p>
+  <div class="scroll" style="margin-top:16px"><table class="grid" id="matrix"></table></div>
+</div></section>
+
+<section class="band" style="padding-top:0"><div class="wrap">
+  <h2 id="runTitle"></h2>
+  <p class="lede" id="runSub"></p>
+  <div class="kpis" id="kpis"></div>
+  <div class="errs" id="runErr"></div>
+  <div class="legend">
+    <span><i style="background:var(--red)"></i>Instructor</span><span><i style="background:var(--blue)"></i>AH</span>
+    <span><i style="background:var(--amber)"></i>Vendedor</span><span><i style="background:var(--green)"></i>Receta</span>
+    <span><i style="background:var(--grey)"></i>Buzón</span>
+    <span><i style="background:var(--bg);border:3px solid var(--ink)"></i>Viaje a otro sitio</span>
+    <span><i style="background:var(--bg);border:3px solid var(--red);border-radius:2px"></i>Aviso</span>
+  </div>
+  <div class="fig" id="line" style="min-height:360px"></div>
+</div></section>
+
+<section class="band" style="padding-top:0"><div class="wrap">
+  <h2>Por dónde va</h2>
+  <p class="lede">Cada sitio al que viaja, numerado en orden. En rojo, las vueltas atrás y los viajes de más.</p>
+  <div class="maps"><div class="map" id="map0"><h3>Reinos del Este</h3></div><div class="map" id="map1"><h3>Kalimdor</h3></div></div>
+</div></section>
+
+<section class="band" style="padding-top:0"><div class="wrap">
+  <h2>Paso a paso</h2>
+  <div class="bar">
+    <label><input type="checkbox" id="onlyFlags">Solo los pasos con aviso</label>
+    <label><input type="checkbox" id="hideCraft">Ocultar fabricar</label>
+  </div>
+  <div class="scroll"><table class="log" id="log"></table></div>
+</div></section>
+
+<script>
+{
+const DATA = /*__DATA__*/null;
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const PROF = {Alchemy:'Alquimia',Blacksmithing:'Herrería',Cooking:'Cocina',Enchanting:'Encantamiento',Engineering:'Ingeniería',FirstAid:'Primeros auxilios',Leatherworking:'Peletería',Tailoring:'Sastrería'};
+const FAC = {Alliance:'Alianza',Horde:'Horda'}, MODE = {phase:'por tramos',whole:'ruta entera'};
+const KIND = {instructor:['var(--red)','Instructor'],AH:['var(--blue)','AH'],vendedor:['var(--amber)','Vendedor'],receta:['var(--green)','Receta'],'buzón':['var(--grey)','Buzón'],banco:['var(--grey)','Banco']};
+const zoneName = m => (DATA.zones[m] || [])[5] || '';
+
+// Avisos de una vuelta del simulador: [texto, gravedad] (x atasco, w raro, i informativo)
+function flags(e, i, evs) {
+  const f = [];
+  if (e.stuck) f.push([e.stuck, 'x']);
+  if (e.move && e.move.back) f.push(['Vuelta atrás', 'w']);
+  if (e.move && e.move.extra) f.push(['Viaje de más', 'w']);
+  if (e.nodest) f.push(['Sin destino conocido', 'w']);
+  if (e.kind === 'fabrica' && (e.made || 0) >= 5 && e.after === e.rank) f.push([`Fabrica ${e.made} sin subir`, 'w']);
+  const p = evs[i - 1], pp = evs[i - 2];
+  if (p && pp && p.title === e.title && pp.title === e.title && p.rank === e.rank && e.after === e.rank) f.push(['Repite el mismo paso', 'w']);
+  if (e.move && e.move.yards > 5000) f.push(['Cruza de continente', 'i']);
+  if (e.move && e.move.recipeTrip) f.push(['Viaje a por una receta', 'i']);
+  if (e.move && e.move.again) f.push(['Otra vez al instructor: lo aprende ahora', 'i']);
+  if (e.move && e.move.afterRecipe) f.push(['Vuelve a comprar tras la receta (stock limitado, misión u oro)', 'i']);
+  if (e.move && e.move.nextPhase) f.push(['Vuelve a la AH a por el tramo siguiente', 'i']);
+  return f;
+}
+function analyse(r) {
+  const evs = r.events || [];
+  evs.forEach((e, i) => e._f = flags(e, i, evs));
+  const last = (r.steps || []).reduce((m, s) => Math.max(m, s.to), 0);
+  const s = r.summary || {};
+  const warns = evs.filter(e => e._f.some(f => f[1] !== 'i')).length;
+  r._short = s.reached != null && last && s.reached < Math.min(300, last);
+  r._stuck = !r.ok || !!s.stuck;
+  r._warns = warns + (r._short ? 1 : 0) + ((r.errors || []).length ? 1 : 0);
+  r._last = last;
+}
+// (una tabla vacía de Lua llega como {}: a lista)
+const list = v => Array.isArray(v) ? v : [];
+DATA.runs.forEach(r => { r.events = list(r.events); r.steps = list(r.steps); r.errors = list(r.errors); r.pending3 = list(r.pending3); });
+DATA.runs.forEach(analyse);
+
+// Cabecera: el hallazgo
+{
+  const n = DATA.runs.length, bad = DATA.runs.filter(r => r._stuck), warn = DATA.runs.filter(r => !r._stuck && r._warns);
+  const sum = k => DATA.runs.reduce((a, r) => a + ((r.summary || {})[k] || 0), 0);
+  $('headline').textContent = bad.length ? `${bad.length} de ${n} rutas se atascan` : warn.length ? `${warn.length} de ${n} rutas tienen pasos raros` : `Las ${n} rutas llegan sin avisos`;
+  $('lede').innerHTML = `Un jugador simulado sigue el asistente paso a paso, de 1 a 300, desde la AH de su capital. En total: <b>${sum('back')}</b> vueltas atrás, <b>${sum('avoidable')}</b> viajes de más y <b>${bad.length}</b> atascos (aparte, <b>${sum('trainerAgain') + sum('afterRecipe') + sum('nextPhase')}</b> vueltas que pide la ruta: a un instructor por lo que solo se aprende entonces, a comprar tras una receta que no se podía comprar después de sus materiales o, por tramos, a la AH a por el tramo siguiente). Simulado el ${esc(DATA.generated)}.`;
+}
+
+// Cuadrícula de rutas
+const COLS = [['Alliance','phase'],['Alliance','whole'],['Horde','phase'],['Horde','whole']];
+const profs = [...new Set(DATA.runs.map(r => r.prof))];
+const find = (p, f, m) => DATA.runs.find(r => r.prof === p && r.faction === f && r.mode === m);
+let cur = DATA.runs.find(r => r._stuck) || DATA.runs.find(r => r._warns) || DATA.runs[0];
+function drawMatrix() {
+  const head = '<tr><th></th>' + COLS.map(([f, m]) => `<th>${FAC[f]} · ${MODE[m]}</th>`).join('') + '</tr>';
+  $('matrix').innerHTML = head + profs.map(p => '<tr><th>' + esc(PROF[p] || p) + '</th>' + COLS.map(([f, m]) => {
+    const r = find(p, f, m);
+    if (!r) return '<td></td>';
+    const s = r.summary || {}, cls = r._stuck ? 'bad' : r._warns ? 'warn' : 'ok';
+    const what = r._stuck ? 'atasco' : r._warns ? `${r._warns} aviso${r._warns > 1 ? 's' : ''}` : 'sin avisos';
+    return `<td><button class="cell ${cls}" data-k="${esc(p)}|${f}|${m}" aria-pressed="${r === cur}"><b>${esc(s.reached ?? '?')}</b> · ${esc(s.trips ?? '?')} viajes<small>${what}</small></button></td>`;
+  }).join('') + '</tr>').join('');
+}
+$('matrix').addEventListener('click', ev => {
+  const b = ev.target.closest('.cell'); if (!b) return;
+  const [p, f, m] = b.dataset.k.split('|'); cur = find(p, f, m); show();
+});
+
+// Detalles
+const tip = $('tip');
+function showTip(ev, html) { tip.innerHTML = html; tip.style.display = 'block'; const x = Math.min(ev.clientX + 14, innerWidth - tip.offsetWidth - 8); tip.style.left = x + 'px'; tip.style.top = Math.min(ev.clientY + 14, innerHeight - tip.offsetHeight - 8) + 'px'; }
+const hideTip = () => tip.style.display = 'none';
+function evHtml(e) {
+  const k = KIND[e.kind];
+  return `<b>${esc(e.title || e.kind)}</b><br>Nivel ${e.rank}${e.after !== e.rank ? ' → ' + e.after : ''}${e.made ? ` · ${e.made} fabricaciones` : ''}` +
+    (e.npc ? `<br>${esc(e.npc)}${e.map ? ' · ' + esc(zoneName(e.map)) : ''}` : '') +
+    (e.move ? `<br>${e.move.yards} yd` : '') + (e.sub ? `<br><i>${esc(e.sub)}</i>` : '') +
+    (e._f.length ? '<br>' + e._f.map(f => '⚑ ' + esc(f[0])).join('<br>') : '') + (k ? '' : '');
+}
+
+function show() {
+  const r = cur, s = r.summary || {};
+  drawMatrix();
+  $('runTitle').textContent = `${PROF[r.prof] || r.prof}, ${FAC[r.faction]}, ${MODE[r.mode]}`;
+  $('runSub').textContent = `${(r.steps || []).length} pasos de ruta, ${(r.events || []).length} vueltas del simulador, ${r.wall} s. Coste de la ruta: ${r.net != null ? Math.round(r.net / 10000) + ' oro' : '?'}.`;
+  const k = (v, l, alert) => `<div class="kpi${alert ? ' alert' : ''}"><b>${esc(v)}</b><span>${l}</span></div>`;
+  $('kpis').innerHTML = k(s.reached ?? '?', `llega a (ruta hasta ${r._last || '?'})`, r._short || r._stuck) + k(s.trips ?? '?', 'viajes') +
+    k(((s.yards || 0) / 1000).toFixed(1) + ' k', 'yardas') + k(s.back ?? '?', 'vueltas atrás', s.back > 0) +
+    k(s.avoidable ?? '?', 'viajes de más', s.avoidable > 0) + k(s.pending3 ?? '?', 'viajes a recetas') +
+    k((s.trainerAgain || 0) + (s.afterRecipe || 0) + (s.nextPhase || 0), 'vueltas que pide la ruta') + k(Math.max(0, ...(r.events || []).map(e => e.slots || 0)), 'casillas de bolsa');
+  const errs = [];
+  if (r.err) errs.push('Error: ' + r.err);
+  if (s.stuck) errs.push('Atasco: ' + s.stuck);
+  (r.errors || []).forEach(e => errs.push('Error del addon: ' + e));
+  $('runErr').textContent = errs.join(' · ');
+  drawLine(); drawMaps(); drawLog();
+}
+
+// La línea de la ruta: x = nivel
+let lineObs;
+function drawLine() {
+  const box = $('line');
+  const draw = () => {
+    const r = cur, W = box.clientWidth, H = box.clientHeight, ml = 18, mr = 18;
+    const x = lv => ml + (Math.max(1, Math.min(300, lv)) - 1) / 299 * (W - ml - mr);
+    const yLine = 150, yCraft = 250, out = [];
+    // Rangos
+    [[75, 'Oficial'], [150, 'Experto'], [225, 'Artesano']].forEach(([c, n]) => out.push(`<line x1="${x(c)}" x2="${x(c)}" y1="20" y2="${H - 30}" stroke="var(--rule)" stroke-width="2"/><text x="${x(c) + 4}" y="32" font-size="13" fill="var(--soft)">${n} ${c}</text>`));
+    // Eje
+    for (let t = 0; t <= 300; t += W < 520 ? 50 : 25) out.push(`<text x="${x(Math.max(1, t))}" y="${H - 8}" font-size="13" fill="var(--soft)" text-anchor="middle">${t}</text>`);
+    // Pasos de la ruta: tramos de la línea
+    (r.steps || []).forEach((st, i) => {
+      const a = x(st.from), b = x(st.to), w = b - a;
+      out.push(`<line class="seg" data-s="${i}" x1="${a}" x2="${b}" y1="${yLine}" y2="${yLine}" stroke="${i % 2 ? 'var(--ink)' : 'var(--soft)'}" stroke-width="10"/>`);
+      if (w > st.name.length * 6.6 + 6) out.push(`<text x="${(a + b) / 2}" y="${yLine + 28}" font-size="13" fill="var(--ink)" text-anchor="middle">${esc(st.name)}</text>`);
+    });
+    // Fabricar: tramos debajo (alternos, para ver cada vez)
+    let k = 0;
+    (r.events || []).forEach((e, i) => {
+      if ((e.kind === 'fabrica' || e.kind === 'prepara' || e.kind === 'convierte') && e.after > e.rank)
+        out.push(`<rect class="ev" data-i="${i}" x="${x(e.rank)}" y="${yCraft}" width="${Math.max(2, x(e.after) - x(e.rank))}" height="14" fill="var(--green)" opacity="${k % 2 ? .75 : .4}"/>`); k++;
+    });
+    out.push(`<text x="${ml}" y="${yCraft - 8}" font-size="13" fill="var(--soft)">Fabricando (lo que sube cada vez)</text>`);
+    // Paradas: recados, apiladas hacia arriba si caen juntas
+    const stack = {};
+    (r.events || []).forEach((e, i) => {
+      if (!KIND[e.kind] && !e.stuck && !e._f.some(f => f[1] !== 'i')) return;
+      const px = x(e.rank), key = Math.round(px / 9);
+      const n = stack[key] = (stack[key] || 0) + 1;
+      const py = yLine - 4 - n * 15;
+      const col = KIND[e.kind] ? KIND[e.kind][0] : 'var(--ink)';
+      const bad = e._f.some(f => f[1] !== 'i');
+      if (n === 1) out.push(`<line x1="${px}" x2="${px}" y1="${yLine}" y2="${py}" stroke="var(--rule)" stroke-width="2"/>`);
+      if (bad) out.push(`<rect x="${px - 9}" y="${py - 9}" width="18" height="18" rx="3" fill="none" stroke="var(--red)" stroke-width="3"/>`);
+      out.push(e.move ? `<circle class="ev" data-i="${i}" cx="${px}" cy="${py}" r="6" fill="var(--bg)" stroke="${col}" stroke-width="4"/>`
+        : `<circle class="ev" data-i="${i}" cx="${px}" cy="${py}" r="5" fill="${col}"/>`);
+    });
+    const stuck = (r.events || []).find(e => e.stuck);
+    if (stuck) out.push(`<text x="${Math.min(x(stuck.rank) + 10, W - 200)}" y="${yLine + 50}" font-size="14" font-weight="800" fill="var(--red)">Se atasca a ${stuck.rank}</text>`);
+    box.innerHTML = `<svg>${out.join('')}</svg>`;
+  };
+  if (lineObs) lineObs.disconnect();
+  lineObs = new ResizeObserver(draw); lineObs.observe(box);
+}
+$('line').addEventListener('mousemove', ev => {
+  const t = ev.target;
+  if (t.classList.contains('ev')) showTip(ev, evHtml(cur.events[+t.dataset.i]));
+  else if (t.classList.contains('seg')) { const s = cur.steps[+t.dataset.s]; showTip(ev, `<b>${esc(s.name)}</b><br>${s.from}–${s.to}${s.learn ? ' · ' + esc(s.learn) : ''}`); }
+  else hideTip();
+});
+$('line').addEventListener('mouseleave', hideTip);
+$('line').addEventListener('click', ev => { const t = ev.target.closest('.ev'); if (t) selectRow(+t.dataset.i); });
+
+// Mapas: los dos continentes, con las zonas de tools/tests/maps.lua (x del mundo al norte, y al oeste)
+function drawMaps() {
+  [0, 1].forEach(c => {
+    const box = $('map' + c), zs = Object.entries(DATA.zones).filter(([id, z]) => z[0] === c && z[3] - z[1] < 12000 && z[4] - z[2] < 12000);
+    let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+    zs.forEach(([, z]) => { x0 = Math.min(x0, -z[4]); x1 = Math.max(x1, -z[2]); y0 = Math.min(y0, -z[3]); y1 = Math.max(y1, -z[1]); });
+    (cur.events || []).forEach(e => [e.pos, e.to].forEach(p => { if (p && p[0] === c) { x0 = Math.min(x0, -p[2]); x1 = Math.max(x1, -p[2]); y0 = Math.min(y0, -p[1]); y1 = Math.max(y1, -p[1]); } }));
+    const pad = 300, vw = x1 - x0 + pad * 2, fs = vw / 42;
+    const out = zs.map(([, z]) => `<rect x="${-z[4]}" y="${-z[3]}" width="${z[4] - z[2]}" height="${z[3] - z[1]}" fill="var(--land)" stroke="var(--edge)" stroke-width="${fs / 8}" opacity=".9"/>`);
+    zs.forEach(([, z]) => { if (z[3] - z[1] > 1500) out.push(`<text x="${-(z[2] + z[4]) / 2}" y="${-(z[1] + z[3]) / 2}" font-size="${fs * .8}" fill="var(--soft)" text-anchor="middle" style="stroke-width:${fs / 5}px">${esc(z[5])}</text>`); });
+    const pts = [], seen = new Map();
+    (cur.events || []).forEach((e, i) => {
+      if (!e.move || !e.to || e.to[0] !== c) return;
+      const p = [-e.to[2], -e.to[1]];
+      const from = e.pos && e.pos[0] === c ? [-e.pos[2], -e.pos[1]] : null;
+      const bad = e.move.back || e.move.extra;
+      if (from) out.push(`<line x1="${from[0]}" y1="${from[1]}" x2="${p[0]}" y2="${p[1]}" stroke="${bad ? 'var(--red)' : 'var(--route)'}" stroke-width="${fs / (bad ? 3 : 5)}" ${bad ? `stroke-dasharray="${fs / 1.5} ${fs / 3}"` : ''} opacity=".85"/>`);
+      const key = e.move.place;
+      if (!seen.has(key)) seen.set(key, { p, i, n: seen.size + 1, list: [] });
+      seen.get(key).list.push(i);
+    });
+    seen.forEach(s => {
+      const e = cur.events[s.i], col = KIND[e.kind] ? KIND[e.kind][0] : 'var(--ink)';
+      out.push(`<circle class="ev" data-i="${s.i}" cx="${s.p[0]}" cy="${s.p[1]}" r="${fs * .55}" fill="var(--bg)" stroke="${col}" stroke-width="${fs / 4}"/>`);
+      out.push(`<text x="${s.p[0] + fs * .8}" y="${s.p[1] + fs * .35}" font-size="${fs}" font-weight="800" fill="var(--ink)" style="stroke-width:${fs / 4}px">${esc(e.npc || '?')} ×${s.list.length}</text>`);
+    });
+    if (!seen.size) out.push(`<text x="${x0 + vw / 2 - pad}" y="${(y0 + y1) / 2}" font-size="${fs * 1.3}" fill="var(--soft)" text-anchor="middle">Sin viajes aquí</text>`);
+    box.querySelector('svg')?.remove();
+    box.insertAdjacentHTML('beforeend', `<svg viewBox="${x0 - pad} ${y0 - pad} ${vw} ${y1 - y0 + pad * 2}" preserveAspectRatio="xMidYMid meet">${out.join('')}</svg>`);
+  });
+}
+['map0', 'map1'].forEach(id => {
+  $(id).addEventListener('mousemove', ev => { const t = ev.target; if (t.classList.contains('ev')) showTip(ev, evHtml(cur.events[+t.dataset.i])); else hideTip(); });
+  $(id).addEventListener('mouseleave', hideTip);
+  $(id).addEventListener('click', ev => { const t = ev.target.closest('.ev'); if (t) selectRow(+t.dataset.i); });
+});
+
+// Registro
+function drawLog() {
+  const only = $('onlyFlags').checked, noCraft = $('hideCraft').checked;
+  const rows = (cur.events || []).map((e, i) => {
+    const bad = e._f.some(f => f[1] !== 'i');
+    if (only && !bad) return '';
+    if (noCraft && !bad && (e.kind === 'fabrica' || e.kind === 'prepara')) return '';
+    const k = KIND[e.kind], dot = k ? `<span class="dot" style="background:${k[0]}"></span>` : '';
+    const where = e.npc ? esc(e.npc) + (e.map ? ` <span style="color:var(--soft)">· ${esc(zoneName(e.map))}</span>` : '') : '';
+    const tags = e._f.map(f => `<span class="tag ${f[1]}">${esc(f[0])}</span>`).join('');
+    return `<tr id="ev${i}" class="${e.stuck ? 'stuck' : bad ? 'flag' : ''}"><td class="n" data-l="#">${e.i}</td><td class="n" data-l="Nivel">${e.rank}${e.after !== e.rank ? '→' + e.after : ''}</td>` +
+      `<td data-l="Qué">${dot}${esc(e.title || e.kind)}${e.made ? ` <span style="color:var(--soft)">×${e.made}</span>` : ''}${e.sub ? `<br><span style="color:var(--soft);font-size:13px">${esc(e.sub)}</span>` : ''}</td>` +
+      `<td data-l="Dónde">${where}</td><td class="n" data-l="Yardas">${e.move ? e.move.yards : ''}</td><td data-l="Avisos">${tags}</td></tr>`;
+  }).join('');
+  $('log').innerHTML = '<thead><tr><th>#</th><th>Nivel</th><th>Qué pide el asistente</th><th>Dónde</th><th>yd</th><th>Avisos</th></tr></thead><tbody>' +
+    (rows || '<tr><td colspan="6" class="empty">Ningún paso con aviso en esta ruta.</td></tr>') + '</tbody>';
+}
+function selectRow(i) {
+  if ($('onlyFlags').checked || $('hideCraft').checked) { $('onlyFlags').checked = false; $('hideCraft').checked = false; drawLog(); }
+  document.querySelectorAll('.log tr.sel').forEach(t => t.classList.remove('sel'));
+  const row = $('ev' + i); if (row) { row.classList.add('sel'); row.scrollIntoView({ block: 'center', behavior: 'smooth' }); }
+}
+$('onlyFlags').addEventListener('change', drawLog);
+$('hideCraft').addEventListener('change', drawLog);
+
+show();
+}
+</script>
+</body>
+</html>

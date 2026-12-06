@@ -85,6 +85,7 @@ end
 -- Vacía lo leído (para pruebas, o si cambian los datos)
 function WP.ResetCache()
   npcs, items = {}, {}
+  if WP.ResetPlaces then WP.ResetPlaces() end
 end
 ES.MemPart("PNJ y objetos leídos de Questie", function() return { npcs, items } end)
 
@@ -137,9 +138,10 @@ function WP.NPC(npcID)
     npc = { name = baked[1], side = baked[2] }
     if baked[3] and baked[3] ~= 0 then
       npc.map, npc.x, npc.y = baked[3], baked[4], baked[5]
-    else
-      npc.area = baked[6] -- mazmorra: solo el nombre de la zona
     end
+    -- mazmorra: el nombre de la zona; con mapa, ese sitio es su entrada (un instructor:
+    -- Annora, en Uldaman)
+    npc.area = baked[6]
     npcs[npcID] = npc
     return npc
   end
@@ -280,17 +282,128 @@ local function Usable(npc)
   return side == "" or (side ~= nil and side == FACTION_CODES[UnitFactionGroup("player")])
 end
 
--- Distancia al cuadrado en tu continente; infinita en otro o sin posición
-local function Distance(npc)
-  if not npc.map or not (C_Map and C_Map.GetWorldPosFromMapPos and UnitPosition and CreateVector2D) then return math.huge end
-  if npc.world == nil then
-    local ok, instance, position = pcall(C_Map.GetWorldPosFromMapPos, npc.map, CreateVector2D(npc.x, npc.y))
-    npc.world = ok and instance and position and { instance, position:GetXY() } or false
+-- Distancias en yardas, en línea recta. Cruzar al otro continente (barco o zepelín y su
+-- espera) cuenta CROSS_YARDS fijas más lo que hay desde donde llegas a ese continente
+-- (ARRIVALS). Un "sitio" son PNJ a menos de PLACE_YARDS (la AH, el vendedor y el buzón
+-- de una capital); un instructor está "lejos" sin un subastador de tu bando a menos de
+-- FAR_YARDS. Ver openspec fewer-route-trips (D1, D6)
+WP.PLACE_YARDS = 300
+WP.CROSS_YARDS = 5000
+WP.FAR_YARDS = 500
+-- Donde te deja un barco o un zepelín de tu bando en cada continente (0 Reinos del Este,
+-- 1 Kalimdor): { { mapa, x, y }, ... }; cuenta el más cercano al destino. Alianza:
+-- Menethil, Auberdine y Theramore; Horda: las torres de zepelines de Tirisfal, Grom'gol
+-- y Orgrimmar (Durotar). Los dos: el barco de Booty Bay a Ratchet
+local BOOTY_BAY, RATCHET = { 1434, 0.257, 0.73 }, { 1413, 0.636, 0.389 }
+local ARRIVALS = {
+  Alliance = {
+    [0] = { { 1437, 0.05, 0.63 }, BOOTY_BAY },
+    [1] = { { 1439, 0.32, 0.44 }, { 1445, 0.71, 0.56 }, RATCHET },
+  },
+  Horde = {
+    [0] = { { 1420, 0.61, 0.59 }, { 1434, 0.315, 0.29 }, BOOTY_BAY },
+    [1] = { { 1411, 0.51, 0.13 }, RATCHET },
+  },
+}
+
+local function CanMeasure()
+  return C_Map and C_Map.GetWorldPosFromMapPos and CreateVector2D and true or false
+end
+
+-- Posición en el mundo de un sitio de un mapa { instancia, x, y }, o false
+local function MapWorld(map, x, y)
+  if not (map and x and y and CanMeasure()) then return false end
+  local ok, instance, position = pcall(C_Map.GetWorldPosFromMapPos, map, CreateVector2D(x, y))
+  if not (ok and instance and position) then return false end
+  return { instance, position:GetXY() }
+end
+
+-- Posición en el mundo de un PNJ { instancia, x, y } (o false), guardada en el PNJ
+local function WorldPos(npc)
+  if not npc.map or not CanMeasure() then return false end
+  if npc.world == nil then npc.world = MapWorld(npc.map, npc.x, npc.y) end
+  return npc.world
+end
+
+local arrivals, farCache = {}, {} -- (ver Arrival y WP.IsFar)
+function WP.ResetPlaces() arrivals, farCache = {}, {} end
+-- Donde llegas a un continente: { posición en el mundo, ... } ([bando][instancia])
+local function Arrivals(instance)
+  local faction = UnitFactionGroup and UnitFactionGroup("player")
+  local spots = faction and ARRIVALS[faction] and ARRIVALS[faction][instance]
+  if not spots then return nil end
+  arrivals[faction] = arrivals[faction] or {}
+  if arrivals[faction][instance] == nil then
+    local list = {}
+    for _, s in ipairs(spots) do list[#list + 1] = MapWorld(s[1], s[2], s[3]) or nil end
+    arrivals[faction][instance] = list
   end
+  return arrivals[faction][instance]
+end
+
+-- Yardas entre dos posiciones del mundo { instancia, x, y }; math.huge sin posición
+function WP.Yards(a, b)
+  if not (a and b) then return math.huge end
+  if a[1] == b[1] then return math.sqrt((a[2] - b[2]) ^ 2 + (a[3] - b[3]) ^ 2) end
+  local best = 0
+  for i, arr in ipairs(Arrivals(b[1]) or {}) do
+    local d = math.sqrt((arr[2] - b[2]) ^ 2 + (arr[3] - b[3]) ^ 2)
+    if i == 1 or d < best then best = d end
+  end
+  return WP.CROSS_YARDS + best
+end
+
+-- Dónde está un PNJ en el mundo (por su id), o nil
+function WP.WorldOf(npcID)
+  local npc = npcID and WP.NPC(npcID)
+  return npc and WorldPos(npc) or nil
+end
+
+-- Yardas entre dos PNJ por su id (math.huge si no se sabe dónde está alguno)
+function WP.Between(a, b)
+  return WP.Yards(WP.WorldOf(a), WP.WorldOf(b))
+end
+
+-- Dónde estás tú { instancia, x, y }, o nil
+function WP.PlayerWorld()
+  if not UnitPosition then return nil end
   local px, py, _, instance = UnitPosition("player")
-  local w = npc.world
-  if not (px and w) or w[1] ~= instance then return math.huge end
-  return (px - w[2]) ^ 2 + (py - w[3]) ^ 2
+  if not (px and instance) then return nil end
+  return { instance, px, py }
+end
+
+-- ¿Están dos PNJ en el mismo sitio (a menos de PLACE_YARDS)?
+function WP.SamePlace(a, b)
+  return WP.Between(a, b) <= WP.PLACE_YARDS
+end
+
+-- ¿Queda lejos este PNJ (ningún subastador de tu bando a menos de FAR_YARDS)? nil si no
+-- se sabe dónde está
+function WP.IsFar(npcID)
+  local w = WP.WorldOf(npcID)
+  if not w then return nil end
+  local faction = UnitFactionGroup and UnitFactionGroup("player") or "?"
+  local key = faction .. ":" .. npcID
+  if farCache[key] ~= nil then return farCache[key] end
+  local far = true
+  for _, id in ipairs(ES.Data.Auctioneers or {}) do
+    local npc = WP.NPC(id)
+    local a = npc and Usable(npc) and WorldPos(npc)
+    if a and a[1] == w[1] and WP.Yards(a, w) <= WP.FAR_YARDS then far = false break end
+  end
+  farCache[key] = far
+  return far
+end
+
+-- Distancia al cuadrado de ti a un PNJ; en otro continente, la de cruzar (WP.Yards);
+-- infinita sin posición
+local function Distance(npc)
+  if not UnitPosition then return math.huge end
+  local w = WorldPos(npc)
+  local me = WP.PlayerWorld()
+  if not (w and me) then return math.huge end
+  local d = WP.Yards(me, w)
+  return d * d
 end
 
 -- Distancia (al cuadrado, en yardas) de ti a un PNJ por su id; math.huge si no se sabe
@@ -300,16 +413,6 @@ function WP.DistanceTo(npcID)
   if not npc then return math.huge end
   local ok, d = pcall(Distance, npc)
   return ok and d or math.huge
-end
-
--- Posición en el mundo de un PNJ { instancia, x, y } (o false), guardada en el PNJ
-local function WorldPos(npc)
-  if not npc.map or not (C_Map and C_Map.GetWorldPosFromMapPos and CreateVector2D) then return false end
-  if npc.world == nil then
-    local ok, instance, position = pcall(C_Map.GetWorldPosFromMapPos, npc.map, CreateVector2D(npc.x, npc.y))
-    npc.world = ok and instance and position and { instance, position:GetXY() } or false
-  end
-  return npc.world
 end
 
 -- El de `npcIDs` más cercano a otro PNJ (`refID`), no a ti: el vendedor de al lado del
@@ -342,6 +445,7 @@ function WP.MarkVendorLacks(npcID, itemID)
 end
 
 local NEAR_YARDS = 100 -- "al lado del instructor": como mucho esto (si no, el más cercano a ti)
+WP.NEAR_YARDS = NEAR_YARDS
 
 -- Vendedores de tu bando que venden un objeto según los datos del addon (WP.Vendors),
 -- sin los que no lo tenían al abrirlos. Los del otro bando no cuentan: uno de la
@@ -355,6 +459,20 @@ local function SellersOf(itemID)
     end
   end
   return out
+end
+
+-- ¿Lo vende alguien junto a la AH que tienes más cerca (a menos de PLACE_YARDS)? El
+-- Rune Thread no se vende junto a la AH de Everlook: hay que ir a Darnall, en Moonglade.
+-- true si no se sabe (sin posición, sin AH de tu bando o sin vendedores de tu bando)
+function WP.SoldNearMyAH(itemID)
+  local sellers = SellersOf(itemID)
+  if not sellers[1] then return true end
+  local ah = WP.Nearest(WP.Usable(ES.Data.Auctioneers or {}))
+  if not (ah and WP.WorldOf(ah)) then return true end
+  for _, v in ipairs(sellers) do
+    if WP.Between(v, ah) <= WP.PLACE_YARDS then return true end
+  end
+  return false
 end
 
 -- Reparte los materiales de una compra al vendedor en grupos que vende entero un mismo
@@ -407,8 +525,9 @@ end
 -- más de ellos (los datos del addon: WP.Vendors; sin los que no los tenían al abrirlos;
 -- con una fila de WP.VendorGroups, uno que los vende todos) y, de esos, el más cercano
 -- a `refID` (el instructor al que vas igualmente) si está a menos de NEAR_YARDS de él;
--- si no, el más cercano a ti
-function WP.VendorFor(itemIDs, refID)
+-- si no, el más cercano a ti. Con `anyDistance`, el más cercano a `refID` aunque esté
+-- más lejos (el de la ciudad más cercano a la AH: un recado de ese sitio)
+function WP.VendorFor(itemIDs, refID, anyDistance)
   local cover, all = {}, {}
   for _, itemID in ipairs(itemIDs or {}) do
     for _, v in ipairs(SellersOf(itemID)) do
@@ -430,7 +549,7 @@ function WP.VendorFor(itemIDs, refID)
       local w = npc and Usable(npc) and WorldPos(npc)
       if w and w[1] == r[1] then
         local d = (w[2] - r[2]) ^ 2 + (w[3] - r[3]) ^ 2
-        if d <= NEAR_YARDS * NEAR_YARDS and (not nearD or d < nearD) then near, nearD = id, d end
+        if (anyDistance or d <= NEAR_YARDS * NEAR_YARDS) and (not nearD or d < nearD) then near, nearD = id, d end
       end
     end
     if near then return near end
@@ -452,13 +571,16 @@ local function PlayerMapPosition()
   return { map = map, x = x, y = y }
 end
 
--- El más cercano de tu bando entre estos PNJ, o nil. Con varios y ninguno en
--- tu continente no se elige ninguno (el orden de los datos no dice cuál está más cerca).
-function WP.Nearest(npcIDs)
+-- El más cercano de tu bando entre estos PNJ, o nil. En el otro continente cuenta
+-- cruzar y lo que hay desde donde llegas (WP.Yards): antes, con todos allí no se elegía
+-- ninguno y la fila "Entrenar Artesano" de la Alianza se quedaba sin destino. Sin
+-- saber dónde estás, con varios no se elige ninguno (el orden de los datos no dice cuál).
+-- (`anySide`: también los que no son de tu bando; ver WP.QuestStarter)
+function WP.Nearest(npcIDs, anySide)
   local candidates = {}
   for index, npcID in ipairs(npcIDs or {}) do
     local npc = WP.NPC(npcID)
-    if npc and Usable(npc) then
+    if npc and (anySide or Usable(npc)) then
       candidates[#candidates + 1] = { npcID = npcID, npc = npc, distance = Distance(npc), index = index }
     end
   end
@@ -483,6 +605,23 @@ function WP.Nearest(npcIDs)
 end
 
 -- PNJ de esta lista con los que tu bando puede tratar
+-- Quién te da una misión (de tu bando: WP.QuestsFor). QuestieDB marca a algunos como de
+-- ningún bando ("X": Taskmaster Fizzule, hostil hasta que lo saludas; Halea, centauro
+-- de Desolace que la da con reputación): si no hay otro, el más cercano de ellos. Sin
+-- esto el asistente no llevaba a ninguna parte (Thistle Tea de la Horde, Formula: Enchant
+-- Bracer - Lesser Healing Power)
+function WP.QuestStarter(q)
+  local starters = q and q.starters or {}
+  local npc = WP.Nearest(starters)
+  if npc then return npc end
+  local unfriendly = {}
+  for _, npcID in ipairs(starters) do
+    local n = WP.NPC(npcID)
+    if n and n.side == "X" then unfriendly[#unfriendly + 1] = npcID end
+  end
+  return WP.Nearest(unfriendly, true)
+end
+
 function WP.Usable(npcIDs)
   local list = {}
   for _, npcID in ipairs(npcIDs or {}) do
@@ -580,9 +719,13 @@ function WP.WithOwned(src, scrollID)
   return copy
 end
 
--- "Zona  45, 60" de un PNJ
+-- "Zona  45, 60" de un PNJ; en una mazmorra con su entrada, "Uldaman (entrada: Zona  45, 12)"
 function WP.LocationText(npc)
   local info = npc.map and C_Map and C_Map.GetMapInfo and C_Map.GetMapInfo(npc.map)
+  local dungeon = npc.area and C_Map and C_Map.GetAreaInfo and C_Map.GetAreaInfo(npc.area)
+  if info and dungeon then
+    return string.format(L["%s (entrada: %s  %.0f, %.0f)"], dungeon, info.name, npc.x * 100, npc.y * 100)
+  end
   if info then return string.format("%s  %.0f, %.0f", info.name, npc.x * 100, npc.y * 100) end
   return npc.area and C_Map and C_Map.GetAreaInfo and C_Map.GetAreaInfo(npc.area) or L["lugar desconocido"]
 end
@@ -715,7 +858,7 @@ function WP.HoverRow(row)
   local itemID = row.useItem
   local npc
   if not itemID then
-    local id = WP.Available() and row.go and row.go()
+    local id = WP.Available() and row.go and row.go(true)
     npc = id and WP.NPC(id)
     if not (npc and npc.name) then
       -- (la fila repintada con el botón encima ya no lleva a nadie: fuera, ver StyleRow)
@@ -819,7 +962,7 @@ function WP.AddToTooltip(label, pick)
     GameTooltip:AddLine(L["Instala Questie para ver dónde está y marcar el camino."], 0.6, 0.6, 0.6, true)
     return
   end
-  local npcID = pick()
+  local npcID = pick(true) -- (solo mirar: no fija el instructor de la ruta, ES:RouteTrainer)
   local npc = npcID and WP.NPC(npcID)
   if not npc then
     GameTooltip:AddLine(L["No se conoce ninguno de tu bando cerca (o está en otro continente)."], 0.6, 0.6, 0.6, true)
@@ -836,7 +979,7 @@ function WP.Go(pick)
     ES:Print(L["Instala Questie para poder marcar el camino al instructor o al vendedor."])
     return
   end
-  local npcID = pick()
+  local npcID = pick(true) -- (solo mirar: no fija el instructor de la ruta, ES:RouteTrainer)
   if not npcID then
     ES:Print(L["No se conoce ninguno de tu bando cerca."])
     return

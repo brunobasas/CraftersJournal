@@ -15,7 +15,7 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from questie import (ITEM, NPC, NPC_AUCTIONEER, NPC_INNKEEPER, QUEST, all_ids, at, field, ids,  # noqa: E402
+from questie import (ITEM, NPC, NPC_AUCTIONEER, NPC_INNKEEPER, QUEST, ZONES, all_ids, at, field, ids,  # noqa: E402
                      load_store, row, seq, zone_tables)
 
 HERE = Path(__file__).resolve().parent
@@ -29,6 +29,20 @@ WORLD_DROP = 12  # más criaturas que esto: botín del mundo (solo se guarda cu�
 ALLIANCE_RACES, HORDE_RACES = 77, 178
 # Capitales por área: un PNJ amistoso con los dos bandos dentro de una solo atiende a ese bando
 CAPITALS = {1519: "A", 1537: "A", 1657: "A", 1637: "H", 1497: "H", 1638: "H"}
+
+
+def dungeon_entrances():
+    """Primera entrada de cada mazmorra, de QuestieDB (support/Forever/Zones/dungeons.lua):
+    {zona de la mazmorra: (zona de fuera, x, y)} (x, y de 0 a 100, ya de Forever).
+    [1337] = {"Uldaman",{1517,10033},3,{{3, 44.6, 12.1},{3, 65.2, 43.5}}}"""
+    out = {}
+    path = ZONES / "dungeons.lua"
+    if not path.exists():
+        return out
+    for m in re.finditer(r"\[(\d+)\]\s*=\s*\{\s*\"[^\"]*\"\s*,\s*(?:\{[^}]*\}|nil)\s*,\s*\d+\s*,\s*\{\s*\{\s*(\d+)\s*,\s*([\d.]+)\s*,\s*([\d.]+)\s*\}",
+                         path.read_text(encoding="utf-8")):
+        out[int(m.group(1))] = (int(m.group(2)), float(m.group(3)), float(m.group(4)))
+    return out
 
 
 def main():
@@ -272,6 +286,10 @@ def main():
     # perdió el de Dala Fairmaw (256629, intendente de Mount Hyjal, la única que vende
     # Pattern: Mooncloth Reagent Bag) y la ruta 1-300 de Sastrería se paraba en 295
     sellers = {v for vendors, _ in items.values() for v in vendors} | sell_vendors
+    # Instructor en una mazmorra (Annora, Artesano de Encantamiento, en Uldaman): su sitio
+    # es la entrada, para la flecha y las distancias. Los vendedores de una mazmorra no
+    # (Tink en Gnomeregan, el proveedor Shen'dralar): no deben salir como el más cercano
+    entrances = dungeon_entrances()
     npcs = {}
     for npc_id in sorted(npcs_needed):
         r = row("Npc", npc_id)
@@ -295,6 +313,9 @@ def main():
             cx, cy = sum(s[0] for s in spots) / len(spots), sum(s[1] for s in spots) / len(spots)
             x, y = min(spots, key=lambda s: (s[0] - cx) ** 2 + (s[1] - cy) ** 2)
             entry += [ui_map(zone), round(x / 100, 4), round(y / 100, 4)]
+        elif zone is not None and npc_id in trainers and zone in entrances and ui_map(entrances[zone][0]):
+            outside, ex, ey = entrances[zone]
+            entry += [ui_map(outside), round(ex / 100, 4), round(ey / 100, 4), zone]  # su entrada, y la mazmorra
         elif zone is not None:
             entry += [0, 0, 0, zone]  # mazmorra: sin mapa, solo la zona (para el nombre)
         npcs[npc_id] = entry
@@ -369,7 +390,8 @@ def main():
                    f"{lua_str(asks) if asks else 'nil'}, {n_chain}{rest} }},")
     out += ["}", "",
             "-- [PNJ] = { nombre, bando (\"A\", \"H\", \"\" los dos, \"X\" ninguno), mapa, x, y } (x, y de 0 a 1;",
-            "-- en una mazmorra: mapa 0 y la zona como 6.º campo)", "ES.Data.NPCs = {"]
+            "-- en una mazmorra: mapa 0 y la zona como 6.º campo; un instructor, el mapa y x, y de su",
+            "-- entrada, y la mazmorra como 6.º campo)", "ES.Data.NPCs = {"]
     for npc_id, e in sorted(npcs.items()):
         rest = "" if len(e) == 2 else ", " + ", ".join(str(v) for v in e[2:])
         out.append(f"  [{npc_id}] = {{ {lua_str(e[0])}, \"{e[1]}\"{rest} }},")

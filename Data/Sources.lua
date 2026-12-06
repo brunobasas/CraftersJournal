@@ -1697,7 +1697,8 @@ ES.Data.Quests = {
 }
 
 -- [PNJ] = { nombre, bando ("A", "H", "" los dos, "X" ninguno), mapa, x, y } (x, y de 0 a 1;
--- en una mazmorra: mapa 0 y la zona como 6.º campo)
+-- en una mazmorra: mapa 0 y la zona como 6.º campo; un instructor, el mapa y x, y de su
+-- entrada, y la mazmorra como 6.º campo)
 ES.Data.NPCs = {
   [46] = { "Murloc Forager", "X", 1429, 0.7939, 0.5805 },
   [48] = { "Skeletal Warrior", "X", 1431, 0.7863, 0.7085 },
@@ -2743,7 +2744,7 @@ ES.Data.NPCs = {
   [11070] = { "Lalina Summermoon", "A", 1457, 0.5879, 0.1274 },
   [11071] = { "Mot Dawnstrider", "H", 1456, 0.4461, 0.385 },
   [11072] = { "Kitta Firewind", "A", 1429, 0.6493, 0.7071 },
-  [11073] = { "Annora", "", 0, 0, 0, 1337 },
+  [11073] = { "Annora", "", 1418, 0.446, 0.121, 1337 },
   [11074] = { "Hgarth", "H", 1442, 0.4918, 0.5718 },
   [11081] = { "Faldron", "A", 1457, 0.6477, 0.2182 },
   [11083] = { "Darianna", "A", 1457, 0.6444, 0.2087 },

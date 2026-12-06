@@ -249,6 +249,10 @@ function SetGameMode(id)
   FireEvent("ACTIVE_GAME_MODE_UPDATED", id)
 end
 UnitFactionGroup = function(u) if u == "npc" then return NPC_FACTION end return FACTION end
+-- Clase del jugador (Thistle Tea es solo de pícaro): un guerrero, salvo que la prueba
+-- ponga CLASS antes de Boot
+CLASS = "WARRIOR"
+UnitClass = function(u) if u == "player" then return CLASS, CLASS, 1 end end
 -- El mapa del jugador (C_Map.GetBestMapForUnit) solo para las pruebas que lo piden: sin
 -- llamar a esto no hay C_Map, como antes (Waypoints y Assistant se portan distinto con él)
 function SetPlayerMap(id)
@@ -284,7 +288,17 @@ BAGS = {}          -- [itemID] = cantidad (GetItemCount)
 REAGENT_BAG = {}   -- [itemID] = cantidad en la bolsa de componentes (la 5, como en Forever)
 KNOWN_SPELLS = {}  -- [spellID] = true (IsPlayerSpell)
 Enum = { BagIndex = { ReagentBag = 5 } }
-GetItemCount = function(id) return (BAGS[id] or 0) + (REAGENT_BAG[id] or 0) end
+-- Bolsas puestas en las casillas de bolsa: EQUIPPED_BAGS[bag] = itemID (bag 1-4 y la 5 de
+-- componentes). Como en el juego, GetItemCount las cuenta
+EQUIPPED_BAGS = {}
+GetItemCount = function(id)
+  local n = (BAGS[id] or 0) + (REAGENT_BAG[id] or 0)
+  for _, worn in pairs(EQUIPPED_BAGS) do if worn == id then n = n + 1 end end
+  return n
+end
+GetInventoryItemID = function(unit, slot)
+  if unit == "player" then return EQUIPPED_BAGS[slot - 30] end
+end
 IsPlayerSpell = function(id) return KNOWN_SPELLS[id] or false end
 -- Objetos: como un cliente con todo en caché (nombre en inglés de los datos y precio
 -- de venta al vendedor). ITEM_INFO[id] = { name =, sell = } cambia uno
@@ -328,6 +342,7 @@ local function BagIDs(bag)
   return ids
 end
 C_Container = {
+  ContainerIDToInventoryID = function(bag) return bag + 30 end,
   GetContainerNumSlots = function(bag)
     if bag == 0 then return math.max(16, #BagIDs(0) + 4) end
     if bag == Enum.BagIndex.ReagentBag then return REAGENT_SLOTS end

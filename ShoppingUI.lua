@@ -162,16 +162,38 @@ local function BuildLines(st, ahOpen)
       -- (todas las listas cuentan lo que llevas; las de ruta, también lo ya convertido:
       -- 108 Lesser Magic Essence valen como 36 Greater)
       -- (y lo comprado en la AH que sigue en el correo: cuenta, pero no está en las bolsas)
-      local progress = string.format(L["tienes %d de %d"], e.bought, it.need)
+      local have = string.format(L["tienes %d de %d"], e.bought, it.need)
+      local progress = have
         .. (e.converted and (" " .. string.format(L["(%d de lo ya convertido)"], e.converted)) or "")
         .. (e.mail and (" " .. string.format(L["(%d en el correo)"], e.mail)) or "")
+      -- De dónde sale lo que tienes (bolsas, intermedios ya hechos, correo): en el
+      -- tooltip. En la fila de lo que falta, detrás del precio, no cabía (panel de la AH:
+      -- "you have 172 of 500 (170 fro..." cortado, Discord)
+      local function HaveLines()
+        if not (e.converted or e.mail) then return end
+        GameTooltip:AddLine(" ")
+        GameTooltip:AddLine(string.format(L["Tienes %d de %d:"], e.bought, it.need), 1, 0.82, 0)
+        local bags = e.bought - (e.converted or 0) - (e.mail or 0)
+        if bags > 0 then GameTooltip:AddLine(string.format(L["%d en las bolsas"], bags), 1, 1, 1, true) end
+        for _, c in ipairs(e.convertedFrom or {}) do
+          local cname = ES.UI.ItemLabel(c.itemID, L["Objeto "] .. c.itemID)
+          GameTooltip:AddLine(string.format(L["%d de tus %d× %s"], c.units, c.n, cname or ""), 1, 1, 1, true)
+        end
+        if e.mail then GameTooltip:AddLine(string.format(L["%d en el correo (comprado en la AH)"], e.mail), 1, 1, 1, true) end
+      end
+      line.tooltip = function(row)
+        GameTooltip:SetOwner(row, "ANCHOR_RIGHT")
+        GameTooltip:SetHyperlink("item:" .. it.itemID)
+        HaveLines()
+        GameTooltip:Show()
+      end
       if e.left == 0 then
         line.title = GREY .. (name or "") .. "|r"
         line.sub = GREEN .. progress .. "|r"
         line.value = "|TInterface\\RaidFrame\\ReadyCheck-Ready:16|t"
       else
         line.title = string.format("%d× %s", e.left, name or "")
-        line.sub = where .. (e.bought > 0 and (ES.SEP .. progress) or "")
+        line.sub = where .. (e.bought > 0 and (ES.SEP .. have) or "")
         -- Lo barato de cuando se hizo la lista ya no está (Shopping.StalePrice)
         if e.stale then
           line.sub = line.sub .. ES.SEP .. ORANGE .. string.format(L["ahora ~%s/u"], ES.Money(math.floor(e.stale + 0.5))) .. "|r"
@@ -188,6 +210,7 @@ local function BuildLines(st, ahOpen)
           line.tooltip = function(row)
             GameTooltip:SetOwner(row, "ANCHOR_RIGHT")
             GameTooltip:SetHyperlink("item:" .. it.itemID)
+            HaveLines()
             if e.stale then
               GameTooltip:AddLine(" ")
               GameTooltip:AddLine(string.format(list.live
@@ -215,6 +238,11 @@ local function BuildLines(st, ahOpen)
       if list.whole then
         sub = s.done == s.total and (GREEN .. L["Tienes todo lo que queda de ruta."] .. "|r")
           or L["Todo lo que queda de ruta. Se cambia a tramos en la vista Materiales de la ruta."]
+      elseif list.phase and list.phase.trip then
+        -- Por viajes (Planner.Phase): hasta dónde y por qué
+        sub = s.done == s.total and (GREEN .. L["Tienes lo de este viaje. Al acabarlo sale el siguiente."] .. "|r")
+          or string.format(L["Por viajes, hasta %d: %s está lejos de la AH y así no hay que volver a la ciudad a mitad. Al acabarlo sale el siguiente."],
+            list.phase.batchTo or list.phase.to, ES.TripTrainerName and ES.TripTrainerName(list.phase) or "?")
       else
         sub = s.done == s.total and (GREEN .. L["Tienes lo de este tramo. Al acabarlo sale el siguiente."] .. "|r")
           or L["Solo este tramo, con un margen por si los puntos tardan en subir. Al acabarlo sale el siguiente."]

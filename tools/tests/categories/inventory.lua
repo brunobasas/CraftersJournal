@@ -135,6 +135,17 @@ test("bolsa de componentes: CarriedBags la incluye, y sin Enum no se toma la 1.�
   expect(ES.ReagentBag() == nil, "sin bolsa de componentes, ES.ReagentBag da %s", tostring((ES.ReagentBag())))
 end)
 
+test("las bolsas puestas en las casillas de bolsa no cuentan como que las tienes", function()
+  local RUNECLOTH_BAG = 14046
+  BAGS[RUNECLOTH_BAG] = 1
+  EQUIPPED_BAGS[2] = RUNECLOTH_BAG
+  expect_eq(GetItemCount(RUNECLOTH_BAG), 2, "el juego cuenta la puesta")
+  expect_eq(ES:ItemCount(RUNECLOTH_BAG), 1, "Runecloth Bag (una puesta y otra en la mochila)")
+  EQUIPPED_BAGS[5] = RUNECLOTH_BAG
+  BAGS[RUNECLOTH_BAG] = 0
+  expect_eq(ES:ItemCount(RUNECLOTH_BAG), 0, "solo las puestas (también en la casilla de componentes)")
+end)
+
 test("bolsa de componentes: lo que hay en ella sale en la pestaña y se cuenta", function()
   BAGS[2589] = 10
   REAGENT_BAG[2589], REAGENT_BAG[2318] = 30, 12

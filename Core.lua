@@ -34,15 +34,19 @@ function ES:IsAuctionHouseOpen()
   return false
 end
 
--- Recetas que solo puede aprender el otro bando (p. ej. el estandarte de facción):
--- fuera de los datos, así no salen en la colección, las rutas ni los contadores
+-- Recetas que solo puede aprender el otro bando (p. ej. el estandarte de facción) u
+-- otra clase (Thistle Tea, solo pícaro): fuera de los datos, así no salen en la
+-- colección, las rutas ni los contadores. Sin bando o sin clase, eso no se quita
 function ES:DropOtherFactionRecipes()
   local mine = UnitFactionGroup and UnitFactionGroup("player")
-  if mine ~= "Alliance" and mine ~= "Horde" then return end
+  if mine ~= "Alliance" and mine ~= "Horde" then mine = nil end
+  local class = UnitClass and select(2, UnitClass("player"))
   for _, prof in ipairs(self.PROFESSIONS) do
     local data = self.Data[prof.key]
     for id, r in pairs(data and data.recipes or {}) do
-      if r.faction and r.faction ~= mine then data.recipes[id] = nil end
+      if (mine and r.faction and r.faction ~= mine) or (class and r.class and r.class ~= class) then
+        data.recipes[id] = nil
+      end
     end
   end
 end
@@ -331,10 +335,31 @@ end
 -- Cuántas unidades tienes de cada material de una profesión. Solo las bolsas: el
 -- banco (y el correo) no se cuentan, lo que no llevas encima no se puede usar ya
 -- y solo daba malentendidos ("tienes 88" con las chatarras ya convertidas)
--- Unidades de un objeto en las bolsas
+-- Unidades de un objeto en las bolsas. GetItemCount cuenta también las bolsas puestas en
+-- las casillas de bolsa: esas se están usando, no se venden ni sirven de material
+-- ("tienes 2" con una sola Runecloth Bag en la mochila). Lo demás equipado sí cuenta (la
+-- caña de pescar o el martillo puestos siguen siendo la herramienta que tienes)
 function ES:ItemCount(itemID)
   local get = (C_Item and C_Item.GetItemCount) or GetItemCount
-  return get and (get(itemID, false) or 0) or 0
+  local n = get and (get(itemID, false) or 0) or 0
+  if n > 0 then n = math.max(0, n - ES.EquippedBags(itemID)) end
+  return n
+end
+
+-- Cuántas bolsas de este objeto llevas puestas en las casillas de bolsa
+function ES.EquippedBags(itemID)
+  if not GetInventoryItemID then return 0 end
+  local toInv = (C_Container and C_Container.ContainerIDToInventoryID) or ContainerIDToInventoryID
+  local n = 0
+  for _, bag in ipairs(ES.CarriedBags()) do
+    if bag > 0 then
+      local ok, slot = false, nil
+      if toInv then ok, slot = pcall(toInv, bag) end
+      if not (ok and slot) then slot = (CONTAINER_BAG_OFFSET or 19) + bag end
+      if GetInventoryItemID("player", slot) == itemID then n = n + 1 end
+    end
+  end
+  return n
 end
 
 -- Las bolsas que llevas encima: 0 a NUM_BAG_SLOTS y, en Forever, la de componentes

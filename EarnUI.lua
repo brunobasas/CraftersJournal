@@ -130,7 +130,14 @@ local function IdeaTooltip(idea)
           end
           GameTooltip:AddDoubleLine(L["  pagas"], ES.Money(math.max(0, idea.invest - bags.value)), unpack(W))
         end
-        GameTooltip:AddDoubleLine(L["Beneficio si se venden todas"], GREEN .. "+" .. ES.Money(idea.profit) .. "|r", unpack(W))
+        GameTooltip:AddDoubleLine((idea.made or 0) > 0 and L["Beneficio de las que fabricas"] or L["Beneficio si se venden todas"],
+          GREEN .. "+" .. ES.Money(idea.profit) .. "|r", unpack(W))
+        -- Con las que ya tienes: el lote entero (la cifra de la fila)
+        if (idea.made or 0) > 0 and idea.lotProfit then
+          GameTooltip:AddDoubleLine(string.format(L["  más las %d que ya tienes"], idea.made * math.max(1, e.qty or 1)),
+            GREEN .. "+" .. ES.Money(idea.lotProfit - idea.profit) .. "|r", 0.6, 1, 0.6, 0.6, 1, 0.6)
+          GameTooltip:AddDoubleLine(L["Beneficio del lote entero"], GREEN .. "+" .. ES.Money(idea.lotProfit) .. "|r", unpack(W))
+        end
         if bags.value > 0 then
           GameTooltip:AddLine(L["Tus materiales cuentan a lo que valen en la AH: venderlos es la otra opción."], 0.6, 0.6, 0.6, true)
         end
@@ -245,8 +252,13 @@ local function IdeaLineBase(idea, dim)
       sub = sub .. ORANGE .. string.format(L[" · más de lo recomendado (%d)"], idea.recommended) .. "|r"
     end
   end
+  -- El beneficio, el del lote entero (no baja al fabricar); lo que ya tienes, como progreso
+  if (idea.made or 0) > 0 then
+    local q = math.max(1, e.qty or 1)
+    sub = sub .. GREEN .. string.format(L[" · tienes %d/%d"], idea.made * q, (idea.made + idea.crafts) * q) .. "|r"
+  end
   return { icon = texture or 134400, title = CraftsTitle(e, idea.crafts, name or e.recipe.name), sub = sub,
-    value = ES.UI.Signed(-idea.profit), item = e.itemID, tooltip = IdeaTooltip(idea), onClick = onClick,
+    value = ES.UI.Signed(-(idea.lotProfit or idea.profit)), item = e.itemID, tooltip = IdeaTooltip(idea), onClick = onClick,
     onRightClick = onRightClick, onStep = onStep }
 end
 
@@ -268,11 +280,12 @@ function ES:CreateEarnPage(page)
   name:SetTextColor(0.96, 0.79, 0.25)
   page.subtitle = Label(head, "", "GameFontHighlightSmall")
   page.subtitle:SetPoint("TOPLEFT", name, "BOTTOMLEFT", 0, -3)
-  page.subtitle:SetPoint("RIGHT", -370, 0)
+  page.subtitle:SetPoint("RIGHT", -432, 0) -- (lo de la derecha: lista de compra, mínimo y Oro / %)
   page.subtitle:SetJustifyH("LEFT")
 
-  -- Deslizador por escalones con el valor encima (también con la rueda). o = { steps,
-  -- current() -> escalón, set(i) -> cambió?, text(v) -> etiqueta, title, help }
+  -- Deslizador por escalones con el valor encima (también con la rueda). o = {
+  -- steps() -> escalones, current() -> escalón, set(i) -> cambió?, text(v) -> etiqueta,
+  -- title(), help() }. Los escalones pueden cambiar (el mínimo en oro o en %): Sync
   local function StepSlider(parent, o)
     local box = CreateFrame("Frame", nil, parent)
     box:SetSize(170, 38)
@@ -288,7 +301,7 @@ function ES:CreateEarnPage(page)
       insets = { left = 3, right = 3, top = 6, bottom = 6 },
     })
     slider:SetThumbTexture("Interface\\Buttons\\UI-SliderBar-Button-Horizontal")
-    slider:SetMinMaxValues(1, #o.steps)
+    slider:SetMinMaxValues(1, #o.steps())
     slider:SetValueStep(1)
     if slider.SetObeyStepOnDrag then slider:SetObeyStepOnDrag(true) end
     slider:EnableMouseWheel(true)
@@ -300,28 +313,33 @@ function ES:CreateEarnPage(page)
     end
     slider:SetScript("OnValueChanged", function(self, value)
       if page.syncing then return end
-      wanted = math.max(1, math.min(#o.steps, math.floor(value + 0.5)))
-      box.label:SetText(o.text(o.steps[wanted]))
+      local steps = o.steps()
+      wanted = math.max(1, math.min(#steps, math.floor(value + 0.5)))
+      box.label:SetText(o.text(steps[wanted]))
       if not pending then
         pending = true
         C_Timer.After(0.25, Apply)
       end
     end)
     slider:SetScript("OnMouseWheel", function(self, delta)
-      self:SetValue(math.max(1, math.min(#o.steps, (wanted or o.current()) + (delta > 0 and 1 or -1))))
+      -- (del valor guardado, salvo uno movido que aún no se aplicó: el de antes de
+      -- cambiar entre oro y % es de otros escalones)
+      self:SetValue(math.max(1, math.min(#o.steps(), (pending and wanted or o.current()) + (delta > 0 and 1 or -1))))
     end)
     slider:SetScript("OnEnter", function(self)
       GameTooltip:SetOwner(self, "ANCHOR_BOTTOMLEFT")
-      GameTooltip:AddLine(o.title, 1, 0.82, 0)
-      GameTooltip:AddLine(o.help, 1, 1, 1, true)
+      GameTooltip:AddLine(o.title(), 1, 0.82, 0)
+      GameTooltip:AddLine(o.help(), 1, 1, 1, true)
       GameTooltip:AddLine(L["Arrastra o usa la rueda del ratón."], 0.6, 0.6, 0.6)
       GameTooltip:Show()
     end)
     slider:SetScript("OnLeave", function() GameTooltip:Hide() end)
     -- Pintar el valor guardado (sin que cuente como moverlo)
     function box.Sync()
-      box.label:SetText(o.text(o.steps[o.current()]))
+      local steps = o.steps()
+      box.label:SetText(o.text(steps[o.current()]))
       page.syncing = true
+      slider:SetMinMaxValues(1, #steps)
       slider:SetValue(o.current())
       page.syncing = nil
     end
@@ -329,15 +347,65 @@ function ES:CreateEarnPage(page)
     return box
   end
 
-  -- Beneficio mínimo de cada línea (Earn.MIN_LINE_STEPS)
+  -- Mínimo de cada línea: en oro (Earn.MIN_LINE_STEPS) o en porcentaje de lo que
+  -- inviertes (Earn.MIN_PCT_STEPS), según el botón g / %
+  local Earn = ES.Earn
+  local function Pct() return Earn.MinMode() == "pct" end
   local minBox = StepSlider(head, {
-    steps = ES.Earn.MIN_LINE_STEPS, current = ES.Earn.MinLineStep, set = ES.Earn.SetMinLineStep,
-    text = function(v) return v > 0 and string.format(L["Mínimo: %s"], ES.Money(v)) or L["Sin mínimo"] end,
-    title = L["Beneficio mínimo"],
-    help = L["No se proponen recetas que, con todas las fabricaciones que tocan, dejen menos que esto (tampoco materiales para vender que valgan menos)."],
+    steps = function() return Pct() and Earn.MIN_PCT_STEPS or Earn.MIN_LINE_STEPS end,
+    current = function() return Pct() and Earn.MinPctStep() or Earn.MinLineStep() end,
+    set = function(i) if Pct() then return Earn.SetMinPctStep(i) end return Earn.SetMinLineStep(i) end,
+    -- (en %, v es el porcentaje, y el mínimo en oro sigue valiendo: "Mínimo: 10% · 10s")
+    text = function(v)
+      local parts = {}
+      if Pct() then
+        if v > 0 then parts[1] = v .. "%" end
+        v = Earn.MinLineProfit()
+      end
+      if v > 0 then parts[#parts + 1] = ES.Money(v) end
+      return #parts > 0 and string.format(L["Mínimo: %s"], table.concat(parts, " · ")) or L["Sin mínimo"]
+    end,
+    title = function() return Pct() and L["Rentabilidad mínima"] or L["Beneficio mínimo"] end,
+    help = function()
+      return Pct() and L["No se proponen recetas que dejen menos de este porcentaje sobre lo que inviertes en sus materiales (con un 10%, 10s por cada 1g invertido, 50s por cada 5g), ni menos que el mínimo en oro (el del modo Oro)."]
+        or L["No se proponen recetas que, con todas las fabricaciones que tocan, dejen menos que esto (tampoco materiales para vender que valgan menos)."]
+    end,
   })
-  minBox:SetPoint("RIGHT", -12, 0)
   page.minBox, page.minLabel, page.minSlider = minBox, minBox.label, minBox.slider
+
+  -- Botón Oro / %: el mínimo en oro o en porcentaje (dice el que está puesto). A la
+  -- derecha del deslizador, no encima: el texto ("Mínimo: 10% · 2g 50s" es largo)
+  -- tiene todo el ancho
+  local modeButton = CreateFrame("Button", nil, head, "UIPanelButtonTemplate")
+  -- (ancho para "Oro" en todos los idiomas: "Золото" es el más largo)
+  modeButton:SetSize(54, 22)
+  modeButton:SetPoint("RIGHT", -12, 0)
+  minBox:SetPoint("RIGHT", modeButton, "LEFT", -8, 0)
+  minBox.label:ClearAllPoints()
+  minBox.label:SetPoint("TOPLEFT", 0, 0)
+  minBox.label:SetPoint("TOPRIGHT", 0, 0)
+  minBox.label:SetWordWrap(false)
+  local function ModeTooltip(self)
+    GameTooltip:SetOwner(self, "ANCHOR_BOTTOMLEFT")
+    GameTooltip:AddLine(L["Mínimo en oro o en %"], 1, 0.82, 0)
+    GameTooltip:AddLine(Pct() and L["Ahora: un porcentaje de lo que inviertes en cada línea, y además el mínimo en oro."]
+      or L["Ahora: oro por línea."], 1, 1, 1, true)
+    GameTooltip:AddLine(Pct() and L["Clic: solo el mínimo en oro."] or L["Clic: añadir un mínimo en porcentaje."], 0.6, 0.6, 0.6)
+    GameTooltip:Show()
+  end
+  modeButton:SetScript("OnClick", function(self)
+    Earn.SetMinMode(Pct() and "flat" or "pct")
+    ES:RenderEarn()
+    ModeTooltip(self) -- (el ratón está encima: el texto, del modo nuevo)
+  end)
+  modeButton:SetScript("OnEnter", ModeTooltip)
+  modeButton:SetScript("OnLeave", function() GameTooltip:Hide() end)
+  local syncSlider = minBox.Sync
+  function minBox.Sync()
+    modeButton:SetText(Pct() and "%" or L["Oro"])
+    syncSlider()
+  end
+  page.minMode = modeButton
 
   -- Los materiales del lote de hoy a la Lista de compra (ShoppingUI.lua)
   local addButton = CreateFrame("Button", nil, head, "UIPanelButtonTemplate")
@@ -511,8 +579,8 @@ function ES:RenderEarn()
     status = GREY .. string.format(L["Precios de la AH de hace %d min · beneficio igualando a la más barata (comisión y depósito descontados)|r"],
       math.floor((time() - res.scanTime) / 60))
   end
-  if hidden > 0 then
-    status = status .. GREY .. string.format(L[" · %d por debajo del mínimo de %s|r"], hidden, ES.Money(res.minLine))
+  if hidden > 0 and res.minText ~= "" then
+    status = status .. GREY .. string.format(L[" · %d por debajo del mínimo de %s|r"], hidden, res.minText)
   end
   page.status:SetText(status)
   -- La lista empieza debajo del estado, que puede ocupar una o dos líneas
@@ -534,7 +602,7 @@ function ES:RenderEarn()
   -- porque las anteriores ya compran sus materiales, y entonces quizá ya no llegue al mínimo)
   local more = {}
   for _, idea in ipairs(res.ideas) do
-    if not idea.inBatch and #more < MORE_IDEAS and ES.Earn.LineValue(idea) >= res.minLine then more[#more + 1] = idea end
+    if not idea.inBatch and #more < MORE_IDEAS and ES.Earn.MeetsMin(idea) then more[#more + 1] = idea end
   end
   if #more > 0 and Section(lines, "more", L["Más opciones con beneficio"], #more) then
     for _, idea in ipairs(more) do lines[#lines + 1] = IdeaLine(idea) end

@@ -9,6 +9,7 @@ ES.Data = ES.Data or {}
 -- r = { {itemID, cantidad} }; out = { itemID, cantidad }
 -- sq / oq = calidad del pergamino / de lo fabricado (0 pobre, 1 común, 2 poco común, 3 raro, 4 épico)
 -- faction = bando que puede aprenderla, si solo es de uno
+-- class = clase que puede aprenderla, si solo es de una (UnitClass, en inglés y mayúsculas)
 -- bop = lo fabricado se liga al recogerlo: no se puede vender en la AH (sí al vendedor)
 -- favor / favorRep = se compra con Merchant's Favor en el campamento de tu bando, y la reputación que pide
 -- train ajustado a Forever: nivel de Classic menos lo que Forever bajó la amarilla de esa receta

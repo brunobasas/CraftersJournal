@@ -2241,18 +2241,23 @@ step("portada: tarjetas de profesiones", function()
     for _, e in ipairs(V:List()) do
       assert(e.itemID ~= buyItem, "sin empezar la ruta, la ventana del vendedor no propone sus materiales")
     end
-    -- Empezada (sin "por tramos"): lo de la ruta entera desde tu nivel, sin el colchón
-    -- del tramo (como la vista Materiales: Discord, 12 Fine Thread en la ruta y 14 aquí)
+    -- Empezada (sin "por tramos"): lo de la ruta entera desde tu nivel, con su propio
+    -- margen (fewer-route-trips, D8), lo mismo que la vista Materiales (Discord: 12 Fine
+    -- Thread en la ruta y 14 aquí): la ventana sigue a Planner.RouteNeed
     local savedPhase = ES.db.prof[page.profKey].byPhase
     ES.db.prof[page.profKey].byPhase = false
     ES.RouteLock = function(_, k) return k == page.profKey and { from = page.plan.from, to = page.plan.to } or nil end
     ES.LockedPlan = function(_, k) return k == page.profKey and page.plan or nil end
     local rank = ES:GetProfessionSkill(ES.Data[page.profKey].skillLine)
-    local want = ES.Planner.NeedFrom(page.plan, math.max(page.plan.from, rank or page.plan.from))[buyItem]
+    local bare = ES.Planner.NeedFrom(page.plan, math.max(page.plan.from, rank or page.plan.from))[buyItem]
+    local rnW = ES.Planner.RouteNeed(page.profKey, page.plan, rank)
+    local want = rnW[buyItem] and rnW[buyItem].need
     local entry
     for _, e in ipairs(V:List()) do if e.itemID == buyItem then entry = e end end
-    assert(entry and want and entry.need == math.ceil(want - 0.001),
-      "empezada, la ventana del vendedor pide " .. tostring(entry and entry.need) .. " y la ruta " .. tostring(want))
+    local ok = entry and want and bare and entry.need == want and want >= math.ceil(bare - 0.001)
+    if not ok then ES.RouteLock = function() return nil end ES.db.prof[page.profKey].byPhase = savedPhase end
+    assert(ok, "empezada, la ventana del vendedor pide " .. tostring(entry and entry.need) .. ", la ruta entera "
+      .. tostring(want) .. " (sin margen " .. tostring(bare) .. ")")
     ES.RouteLock = function() return nil end
     ES.db.prof[page.profKey].byPhase = nil -- (por tramos, lo de por defecto)
     -- Y la regla única: sin empezar, aunque "por tramos" esté activado, la ruta entera
@@ -2739,9 +2744,11 @@ step("comprar por tramos: tramo, margen, lista viva y avisos", function()
     if s.list.live then live = s end
     if s.list.kind == "route" and s.list.key == "Alchemy" then whole = s end
   end
-  -- Ruta entera: también sale sola (todo lo que queda: 1+2+1+1 de 100 desde el 1), sin la guardada
+  -- Ruta entera: también sale sola (todo lo que queda: 1+2+1+1 de 100 desde el 1), sin la
+  -- guardada, y con su margen, como el tramo (fewer-route-trips, D8): 5 + 1,41 -> 7
   assert(live and live.list.whole and not whole, "ruta entera: lista viva de toda la ruta")
-  assert(live.items[1].it.itemID == 100 and live.items[1].it.need == 5, "ruta entera: pide todo lo que queda")
+  assert(live.items[1].it.itemID == 100 and live.items[1].it.need == 7,
+    "ruta entera: pide todo lo que queda, con margen: " .. tostring(live.items[1].it.need))
   ES.db.prof.Alchemy.byPhase = nil
   -- Comprado, a fabricar (Planner.Stocked): con todo lo del tramo se apunta; mientras
   -- puedas fabricar no pide nada más (lo que gastas es lo comprado); si lo gastas sin
@@ -3609,12 +3616,18 @@ step("materiales de la ruta: fabricaciones enteras", function()
   local need = ES.Planner.NeedFrom(plan, 1)
   local bought = {}
   for _, it in ipairs(plan.shopping) do bought[it.itemID] = (bought[it.itemID] or 0) + it.quantity end
+  -- (más lo que fabricas por el camino y lo de tus bolsas, como Planner.WholeCraftShopping:
+  -- el Cuero ligero se compra y también se fabrica con retazos; lo que gastan las
+  -- fabricaciones enteras de Cuero medio se cuenta con las dos cosas)
+  local also = {}
+  for _, c in ipairs(plan.crafted or {}) do also[c.itemID] = (also[c.itemID] or 0) + c.quantity end
+  for _, o in ipairs(plan.owned or {}) do also[o.itemID] = (also[o.itemID] or 0) + o.quantity end
   local checked = 0
   for itemID, q in pairs(bought) do
     if need[itemID] then
       checked = checked + 1
-      assert(q >= need[itemID], string.format("%s: la ruta compra %d y las fabricaciones enteras piden %d",
-        ES:DataItemName(itemID) or itemID, q, need[itemID]))
+      assert(q + (also[itemID] or 0) >= need[itemID], string.format("%s: la ruta compra %d (y fabrica o lleva %d) y las fabricaciones enteras piden %d",
+        ES:DataItemName(itemID) or itemID, q, also[itemID] or 0, need[itemID]))
     end
   end
   assert(checked > 0, "no se comprobó ningún material")
@@ -6001,8 +6014,11 @@ step("ruta: filas de compra (paran al empezar el tramo o sin poder fabricar)", f
       for _, l in ipairs(ES:RouteLines("Leatherworking")) do if l.item == c1.itemID and l.stepRecipe and not l.level:find("–") then prep = l end end
       ES.ItemCount, ES.GetProfessionSkill, ES.IsRecipeKnown = savedCount, savedSkill, savedKnown
       if prep then
-        assert(tostring(prep.title):find(tostring(c1.quantity - 10) .. "×"), "el título debería decir lo que queda: " .. tostring(prep.title))
-        assert(tostring(prep.sub):find(tostring(c1.quantity) .. " en total · tienes 10"), "falta el total y lo que tienes: " .. tostring(prep.sub))
+        -- (el total, con el colchón de la compra de la ruta entera, D8: lo de la ruta o más)
+        local total = ES.Planner.WholeCraftedNeed(plan, c1.itemID, math.max(120, plan.from or 0), plan.reached or plan.to)
+        assert(total and total >= c1.quantity, "con margen, al menos lo de la ruta: " .. tostring(total) .. " / " .. c1.quantity)
+        assert(tostring(prep.title):find(tostring(total - 10) .. "×"), "el título debería decir lo que queda: " .. tostring(prep.title))
+        assert(tostring(prep.sub):find(tostring(total) .. " en total · tienes 10"), "falta el total y lo que tienes: " .. tostring(prep.sub))
         assert(tostring(prep.sub):find("Hourglass"), "falta el tiempo de fabricar lo que queda: " .. tostring(prep.sub))
         -- En el asistente, sin el porqué (está en la ventana): solo cuántas y el tiempo
         assert(tostring(prep.bannerSub):find("en total · tienes 10") and tostring(prep.bannerSub):find("Hourglass")
@@ -6056,9 +6072,12 @@ step("ruta: filas de compra (paran al empezar el tramo o sin poder fabricar)", f
         for _, l in ipairs(ES:RouteLines("Leatherworking")) do if l.item == c1.itemID and l.stepRecipe and not l.level:find("–") then row = l end end
         ES.ItemCount, ES.GetProfessionSkill, ES.IsRecipeKnown = savedCount, savedSkill, savedKnown
         assert(row, "sin la fila de fabricar el intermedio")
-        assert(tostring(row.title):find(" " .. cb.quantity .. "×"), string.format("con bolsas, fabrica %d (no %d): %s", cb.quantity, cb.quantity - 10, tostring(row.title)))
-        assert(tostring(row.sub):find(tostring(cb.quantity + 10) .. " en total · tienes 10"), "con bolsas, el total cuenta lo tuyo: " .. tostring(row.sub))
-        log[#log+1] = string.format("     con bolsas: fabrica %d · %d en total · tienes 10", cb.quantity, cb.quantity + 10)
+        -- (el total, con el colchón de la ruta entera, D8: lo de la ruta, bolsas incluidas, o más)
+        local total = ES.Planner.WholeCraftedNeed(bagPlan, c1.itemID, bagPlan.from, bagPlan.reached or bagPlan.to)
+        assert(total and total >= cb.quantity + 10, "con margen, al menos lo de la ruta y las bolsas: " .. tostring(total))
+        assert(tostring(row.title):find(" " .. (total - 10) .. "×"), string.format("con bolsas, fabrica %d (no %d): %s", total - 10, total - 20, tostring(row.title)))
+        assert(tostring(row.sub):find(tostring(total) .. " en total · tienes 10"), "con bolsas, el total cuenta lo tuyo: " .. tostring(row.sub))
+        log[#log+1] = string.format("     con bolsas: fabrica %d · %d en total · tienes 10", total - 10, total)
       else
         log[#log+1] = "     (con bolsas, la ruta de prueba no usa las 10 del intermedio)"
       end

@@ -499,7 +499,7 @@ function Scanner:Begin(api, before, own)
   -- Contador visible + sondeo por si el evento no llega
   local id = self.scanID
   local started = GetTime()
-  local lastCount, stableTicks, changed = before, 0, false
+  local lastCount, stableTicks, changed, emptyTicks = before, 0, false, 0
 
   local SafeTick
   local function Tick()
@@ -514,8 +514,20 @@ function Scanner:Begin(api, before, own)
     changed = changed or count ~= before
     local arriving = count > 0 and (changed or self.gotEvent)
     -- (ya llegan: el otro addon las tiene, y cerrar la AH ahora las pierde, ver Abort)
-    if arriving then self.arrived = true end
-    if elapsed >= TIMEOUT and not arriving then
+    if arriving then
+      self.arrived, emptyTicks = true, 0
+    elseif self.arrived then
+      -- Llegaron y la lista se vació antes de leerla (otro addon pidió otro escaneo
+      -- completo a la vez). Antes se esperaba hasta TIMEOUT y se decía que el servidor
+      -- no había respondido, que no era verdad. Vacía STABLE_SECONDS seguidos: se deja
+      emptyTicks = emptyTicks + 1
+      if emptyTicks >= STABLE_SECONDS then
+        ES:ScanLog(string.format("las subastas llegaron y la lista se vació (%d s)", elapsed))
+        self:Abort(L["Las subastas empezaron a llegar, pero la lista se vació antes de poder leerla: quizá otro addon pidió otro escaneo completo a la vez."])
+        return
+      end
+    end
+    if elapsed >= TIMEOUT and not self.arrived then
       -- Sin respuesta (p. ej. otro addon escaneó hace poco): se abandona y la
       -- cuenta atrás de 15 min ya corre desde esta petición
       ES:ScanLog(string.format("sin respuesta del servidor en %d s (%d subastas)", elapsed, count))
@@ -1059,16 +1071,26 @@ function Scanner:OnForeignScan(api)
   ES:RefreshScanButtons()
 end
 
--- Ganchos sobre las dos APIs (se rehacen si algo cambia la función por otra)
+-- Ganchos sobre las dos APIs (se rehacen si algo cambia la función por otra, al abrir la
+-- AH). Solo avisa el último de cada una: si otro addon engancha la función después
+-- (ForeverForge_Auction engancha ReplicateItems al cargar), la función cambia y se vuelve
+-- a enganchar, pero el gancho de antes sigue dentro de la cadena. Antes avisaban todos:
+-- cada petición se oía dos veces, y una más cada vez que abrías la AH
 function Scanner:InstallHooks()
   if not hooksecurefunc then return end
   if C_AuctionHouse and C_AuctionHouse.ReplicateItems and C_AuctionHouse.ReplicateItems ~= self.hookedReplicate then
-    hooksecurefunc(C_AuctionHouse, "ReplicateItems", function() Scanner:OnForeignScan("modern") end)
+    local gen = (self.replicateHook or 0) + 1
+    self.replicateHook = gen
+    hooksecurefunc(C_AuctionHouse, "ReplicateItems", function()
+      if gen == Scanner.replicateHook then Scanner:OnForeignScan("modern") end
+    end)
     self.hookedReplicate = C_AuctionHouse.ReplicateItems
   end
   if QueryAuctionItems and QueryAuctionItems ~= self.hookedQuery then
+    local gen = (self.queryHook or 0) + 1
+    self.queryHook = gen
     hooksecurefunc("QueryAuctionItems", function(_, _, _, _, _, _, getAll)
-      if getAll then Scanner:OnForeignScan("legacy") end
+      if getAll and gen == Scanner.queryHook then Scanner:OnForeignScan("legacy") end
     end)
     self.hookedQuery = QueryAuctionItems
   end

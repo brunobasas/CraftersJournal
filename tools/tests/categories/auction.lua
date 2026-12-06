@@ -313,6 +313,61 @@ test("modo Auctionator, con los ganchos del juego: Escanear lanza el suyo una ve
   expect(table.concat(PRINTS, "\n", printed + 1):find(ES.L[" (con el escaneo de Auctionator)"], 1, true), "el chat no dice que fue con Auctionator")
 end, { state = "empty" })
 
+-- Otro addon engancha la misma función después (ForeverForge_Auction engancha
+-- ReplicateItems al cargar): al abrir la AH el addon vuelve a enganchar, y su gancho de
+-- antes sigue en la cadena. Cada petición se oía dos veces, y una más por cada apertura
+test("ganchos: con otro addon enganchado después, cada petición se oye una vez aunque abras la AH varias veces", function()
+  InstallAuctionator()
+  EnableHooks()
+  C_AuctionHouse = { ReplicateItems = function() end, GetNumReplicateItems = function() return 0 end }
+  ES.Scanner.hookedReplicate = nil
+  ES.Scanner:InstallHooks()
+  -- (ForeverForge_Auction y su gancho: cambia las dos funciones)
+  hooksecurefunc(C_AuctionHouse, "ReplicateItems", function() end)
+  hooksecurefunc("QueryAuctionItems", function() end)
+  for _ = 1, 3 do ES.Scanner:InstallHooks() end -- (tres aperturas de la AH)
+  local heard = {}
+  local saved = ES.Scanner.OnForeignScan
+  ES.Scanner.OnForeignScan = function(_, api) heard[api] = (heard[api] or 0) + 1 end
+  local ok, err = pcall(function()
+    C_AuctionHouse.ReplicateItems()
+    QueryAuctionItems("", nil, nil, 0, nil, nil, true, false, nil)
+  end)
+  ES.Scanner.OnForeignScan = saved
+  if not ok then error(err, 0) end
+  expect_eq(heard.modern, 1, "veces que se oyó una petición de ReplicateItems")
+  expect_eq(heard.legacy, 1, "veces que se oyó una petición de QueryAuctionItems")
+end, { state = "empty" })
+
+-- Comentario en CurseForge: en modo Auctionator, «a los 1-2 min dice que el servidor no
+-- respondió» y no era el límite de 15 min. Si las subastas llegan y la lista se vacía
+-- antes de leerla (otro addon pide otro escaneo completo a la vez), se esperaba hasta los
+-- 120 s y se culpaba al servidor
+test("las subastas llegan y la lista se vacía: se deja pronto y no se culpa al servidor", function()
+  AUCTIONS = { { item = 2318, count = 5, buyout = 125, owner = "Ana", tl = 4 } }
+  local got = false
+  QueryAuctionItems = nil
+  C_AuctionHouse = {
+    ReplicateItems = function()
+      C_Timer.After(3, function() got = true FireEvent("REPLICATE_ITEM_LIST_UPDATE") end)
+      C_Timer.After(5, function() got = false end) -- (la vacía otra petición)
+    end,
+    GetNumReplicateItems = function() return got and #AUCTIONS or 0 end,
+    GetReplicateItemInfo = function(i) return GetAuctionItemInfo("list", i + 1) end,
+    GetReplicateItemTimeLeft = function(i) return AUCTIONS[i + 1] and AUCTIONS[i + 1].tl - 1 end,
+  }
+  OpenAH()
+  local printed = #PRINTS
+  ES.Scanner:Start()
+  expect(ES.Scanner:IsBusy(), "no espera el escaneo")
+  RunTimers(20)
+  expect(not ES.Scanner:IsBusy(), "con la lista vacía, sigue esperando (hasta los 120 s)")
+  CheckCancelSaid(printed, "Las subastas empezaron a llegar, pero la lista se vació antes de poder leerla: quizá otro addon pidió otro escaneo completo a la vez.")
+  local server = ES.L["El servidor no respondió: solo permite un escaneo completo cada 15 min."]
+  expect(not table.concat(PRINTS, "\n", printed + 1):find(server, 1, true), "culpa al servidor, que sí respondió")
+  expect(ES.db.scans[ES:RealmKey()] == nil, "guardó un escaneo vacío")
+end, { state = "empty" })
+
 test("solo CJ: el escaneo completo de otro addon (no Auctionator) se sigue leyendo", function()
   InstallAuctionator()
   ES:SetOption("noAuctionator", false)

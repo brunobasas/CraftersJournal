@@ -17,6 +17,8 @@ local L = ES.L
 --   ES.db.noVendorWindow   = true: no sale la ventana junto al vendedor
 --   ES.db.noCraftWindow    = true: no sale la ventana de Ganar dinero junto a la
 --                            ventana de una profesión (CraftWindowUI.lua)
+--   ES.db.noCraftStop      = true: no se para la fabricación en serie al llegar al tope
+--                            del rango o al final de la ruta (ES:CheckCraftStop)
 --   ES.db.noAuctionWindows = true: no sale sola la lista de compra junto a la AH; el
 --                            botón de la AH la sigue abriendo a mano
 --   ES.db.noAuctionSellWindow = true: no sale la ventana de vender en la AH lo de tus
@@ -345,6 +347,11 @@ local OPTIONS = {
     items = function() return ES.InvestListColumns.Items() end,
     isHidden = function(key) return ES.InvestListColumns.IsHidden(key) end,
     setHidden = function(key, on) ES.InvestListColumns.SetHidden(key, on) end },
+  -- Profesiones: parar la fabricación en serie al llegar al tope del rango o al final de
+  -- la ruta empezada (ES:CheckCraftStop, ProfessionUI.lua). Se guarda en ES.db.noCraftStop
+  -- (desmarcada = true: sigue fabricando todas las que pediste)
+  { key = "noCraftStop", cat = "professions", label = "Parar de fabricar al llegar al tope o al final de la ruta",
+    desc = "Al subir un punto: si llegas al tope de tu rango (75 sin Oficial, 150 sin Experto...) o al final de la ruta empezada, se para la fabricación en serie y se dice en el chat por qué. Desactivada, se fabrican todas las que pediste aunque ya no suban nada." },
   -- Ganar dinero (la ventana junto a la profesión enseña lo que propone esa pestaña)
   { key = "noCraftWindow", cat = "earn", label = "Ventana junto a la profesión",
     desc = "Al abrir una profesión: lo que la pestaña Ganar dinero propone fabricar de esa profesión. Clic en una fila para fabricarlo." },
@@ -393,6 +400,7 @@ local CATEGORIES = {
   { key = "auction",   label = "Casa de Subastas" },
   { key = "vendor",    label = "Vendedor" },
   { key = "inventory", label = "Inventario" },
+  { key = "professions", label = "Profesiones" },
   { key = "earn",      label = "Ganar dinero" },
   { key = "invest",    label = "Inversiones" },
 }

@@ -189,6 +189,87 @@ Cada fila es `current` hasta que se completa o deja de bloquear (tabla de arriba
 entonces queda hecha (✓, gris) y pasa a la siguiente. Los contadores se actualizan solos
 al comprar o sacar del banco.
 
+Nunca se manda fabricar un paso sin lo que pide:
+
+- **Herramienta que fabrica la ruta** (la Runed Truesilver Rod de Encantamiento a 220,
+  cuando la compra pide sus materiales): si el paso la pide y no la llevas, antes va
+  aprender su receta en el instructor (si no la sabes) y luego su fila "Herramienta:",
+  que pasa a ser "Fabrica 1×". Solo en ese momento: antes, con la receta del paso aún
+  por conseguir, la fila solo informa (si no, el orden de los recados la tomaba por el
+  sitio donde se empieza a fabricar y dejaba detrás ir a por la receta).
+- **Receta usada en dos pasos** (la Mithril Gyro-Shot de Ingeniería en 246-250 y
+  256-260): la fila de aprenderla va con el primero; si ese paso queda atrás sin
+  aprenderla (lo que sobraba de otro paso te subió por encima), pasa al siguiente.
+
+### El viaje: por sitios y sin volver atrás
+
+(03/12/2026, openspec `fewer-route-trips`.) Ese orden es el de las filas. Qué recado es el
+**paso actual** se decide por sitios (`ArrangeTrip`, `FirstSite` y `StayHere` en
+`ProfessionUI.lua`):
+
+- **Sitio:** los PNJ a menos de `WP.PLACE_YARDS` (300 yd) unos de otros. Por ejemplo, la
+  AH, su buzón y el vendedor de reactivos de una capital; o un instructor y lo que tiene
+  al lado.
+- **Vendedor junto al instructor, solo si lo hay:** la compra al vendedor va detrás del
+  instructor (y al vendedor de su lado) solo si a menos de `WP.NEAR_YARDS` (100 yd) del
+  instructor hay uno que vende esos materiales. Por ejemplo, Rogvar en Stonard. Si no lo
+  hay (Shurome, en Felwood), es un recado de la ciudad y va antes que el instructor: así
+  no hay que volver de Felwood a por los viales.
+- **Buzón y vendedor de la ciudad:** no tienen sitio fijo, porque el más cercano a ti
+  cambia según andas. Van con otro recado si tienen uno a su lado, y la fila lleva
+  entonces a ese buzón o vendedor. El buzón va primero con la AH, porque lo que compras
+  en ella llega ahí.
+- **El orden que menos camina:** entre los sitios con recados pendientes antes de
+  fabricar, se va primero al del orden que menos yardas suma desde donde estás.
+  `WP.Yards` cuenta `WP.CROSS_YARDS` (5000) por cruzar de continente. El buzón va
+  siempre después de la AH. Con dos órdenes iguales, gana el de las filas. Empezando en
+  la capital, primero van sus recados y después el instructor de otra zona; empezando
+  junto al instructor, se entrena ahí y luego se va a la AH.
+- **No irse con algo pendiente:** antes de mandarte a otro sitio, si donde estás queda un
+  recado que ya se puede hacer, ese va primero, aunque sea de un paso de más adelante.
+  Por ejemplo, los manuales de 180 y 210 que vende Deneb Walker cuando entrenas Experto
+  con él a 150.
+- **Acabar cerca de lo siguiente:** el orden también cuenta lo que queda hasta el
+  siguiente recado de después de fabricar (el instructor de la receta de 230). Así se
+  acaba cerca de él y no hay que volver.
+- **Rangos que aún no hacen falta:** un rango por debajo de tu tope (Artesano a 203, con
+  el tope de Experto en 225) no hace un viaje solo para él. Se entrena si queda en el
+  sitio de otro recado; si no, el paso es fabricar y se entrena en el viaje que haga
+  falta de todos modos. La compra al lado de ese instructor espera con él si no te falta
+  para fabricar ya; si te falta y está lejos, se compra en la ciudad.
+- **El buzón donde estás:** si no hay uno al lado de la AH a la que vas, el de donde
+  estás, no el de otro sitio lejano.
+- **Recetas agotadas:** si abres el vendedor de una receta de la ruta y no la tiene, se
+  apunta al cerrarlo. Su fila deja de adelantarse y lleva a otro vendedor si lo hay.
+- **Recetas de vendedor de donde estás:** en los dos modos de compra, la receta de un
+  paso de más adelante que vende alguien del sitio donde estás (o de un recado de ahora)
+  se compra ya, antes que la AH. La de Elixir of Superior Defense, de Kor'geld al lado de
+  la AH de Orgrimmar: si no, a 265 había que volver de Felwood a por ella.
+- **Fabrica aquí:** junto a un instructor lejos de la AH (Shurome, en Felwood), si toca
+  fabricar y lo siguiente es volver a él (otra receta, un rango) sin otro recado por
+  medio, el banner dice «Fabrica aquí: a 230 aprendes Draught of Detect Undead aquí
+  mismo». No en Herrería, Minería ni Cocina: no se sabe qué recetas piden yunque, forja o
+  fuego (`STAY_UNKNOWN_SITE`).
+- **Recetas de intermedios más adelante:** con la ruta entera parada en una receta por
+  conseguir, la receta de instructor de un intermedio de después (Stonescale Oil) tiene
+  ya su fila «Entrenar». Así se aprende al dejar a Shurome, no volviendo luego a por ella.
+
+### Comprar por viajes
+
+Por tramos, si el tramo te lleva a un instructor lejos de la AH (`WP.IsFar`: Shurome,
+Rogvar...), se compra de una vez lo que se fabrica hasta la última vez que vuelves a él
+(`Planner.Phase`, con `Planner.TrainerEvents`: los rangos y recetas de instructor que la
+ruta aún tiene que aprender y con quién). Alquimia 225-275 de la Alianza compra de 225 a
+275 antes de salir de la ciudad. El viaje se corta antes de una receta que hay que ir a
+buscar a otro sitio, en un entrenamiento con otro instructor y en un rango duro. Lleva un
+solo margen (menor que la suma de los de sus tramos) y no hay tandas en verde antes de la
+última visita. La fila del modo de Materiales y la Lista de compra dicen «Viaje», hasta
+qué nivel y qué instructor está lejos. Con instructores de capital, nada cambia.
+
+Se calcula al rehacer las filas (con cada cambio de las bolsas, una vez), no al pintar
+el asistente. Las pruebas de `trips` siguen el asistente en las rutas 1-300 y miden los
+viajes; ninguna ruta puede tener vueltas atrás (`docs/TESTS.md`).
+
 ### Una fila por sitio, no por material
 
 | Caso | Título | Subtítulo |

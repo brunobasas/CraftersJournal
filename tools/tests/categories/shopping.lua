@@ -11,6 +11,20 @@ local function ItemsOf(status, kind)
   return out
 end
 
+local function Plain(s) return (tostring(s or ""):gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", "")) end
+
+-- Las líneas que añade un tooltip (fn(...))
+local function TooltipLines(fn, ...)
+  local lines = {}
+  local add, add2 = GameTooltip.AddLine, GameTooltip.AddDoubleLine
+  GameTooltip.AddLine = function(_, t) lines[#lines + 1] = tostring(t) end
+  GameTooltip.AddDoubleLine = function(_, a, b) lines[#lines + 1] = tostring(a) .. " | " .. tostring(b) end
+  local ok, err = pcall(fn, ...)
+  GameTooltip.AddLine, GameTooltip.AddDoubleLine = add, add2
+  if not ok then error(err, 0) end
+  return lines
+end
+
 -- Da por aprendidas las recetas de pergamino de `profKey` (menos las de `except`): así
 -- las pruebas que no van de eso no se paran en una receta que hay que ir a buscar a un
 -- vendedor (Planner.RecipePending: sus materiales no se piden hasta tenerla)
@@ -221,6 +235,33 @@ test("el aviso de ruta entera: «Por tramos» cambia el modo y la casilla lo apa
   expect(opt and opt.cat == "assistant", "falta la opción del aviso en Asistente de ruta")
 end, { state = "scan" })
 
+-- Ruta entera con margen (openspec fewer-route-trips, D8): el margen sale de los niveles
+-- en los que el punto no es seguro. Toda en naranja, pide justo lo de media; con
+-- amarillos, más (las de Sastrería 120-150 y su tooltip: pruebas de route)
+test("ruta entera: toda en naranja pide justo lo de media; con amarillos, más", function()
+  ES.db.prof.FirstAid = ES.db.prof.FirstAid or {}
+  ES.db.prof.FirstAid.byPhase = false
+  local _, plan = StartRoute("FirstAid", 1, 30)
+  for s = 1, 29 do
+    expect((plan.pointChance and plan.pointChance[s] or 1) >= 1, "Primeros auxilios 1-30 no es toda naranja (%d): la prueba no prueba nada", s)
+  end
+  local need = ES.Planner.RouteNeed("FirstAid", plan, 1)
+  expect(next(need), "la ruta no pide nada")
+  for itemID, n in pairs(need) do
+    expect_eq(n.need, math.ceil(n.expected - 0.001), "lo que pide de " .. itemID .. " sobre lo de media")
+  end
+  ES:StopRoute("FirstAid")
+  ES.db.prof.Tailoring = ES.db.prof.Tailoring or {}
+  ES.db.prof.Tailoring.byPhase = false
+  StartRoute("Tailoring", 120, 150)
+  local tplan = LearnRouteRecipes("Tailoring") -- (sin esperar a una receta de vendedor)
+  local more = false
+  for _, n in pairs(ES.Planner.RouteNeed("Tailoring", tplan, 120)) do
+    if n.need > math.ceil(n.expected - 0.001) then more = true end
+  end
+  expect(more, "Sastrería 120-150 (con amarillos) no pide más que lo de media de nada")
+end, { state = "scan" })
+
 -- Lo ya convertido cuenta en la lista de la ruta (spec route-shopping-mode). Discord:
 -- convirtió las Greater Magic Essence en Lesser como pedía la ruta y la Lista de compra
 -- volvió a pedir todas las Greater; Materiales y el asistente sí las contaban. Con los
@@ -298,6 +339,72 @@ test("una lista guardada no cuenta las Lesser como Greater", function()
   expect_eq(e.left, 10, "Greater Magic Essence que faltan")
 end)
 
+-- Discord: el lote de Ganar dinero con 20 Runecloth Reagent Bag (5 Bolt of Runecloth
+-- cada una) pedía 500 Runecloth aunque llevabas 34 Bolts ya hechos: la lista guardada
+-- no sabía que los Bolts son Runecloth convertido (la de la ruta sí)
+local RUNECLOTH, BOLT_RUNECLOTH, RUNE_THREAD, REAGENT_BAG = 14047, 14048, 14341, 22249
+
+local function RunebagShopping()
+  local BOLT_RECIPE, BAG_RECIPE = 900001, 900002
+  local ctx = { data = { recipes = {
+    [BOLT_RECIPE] = { r = { { RUNECLOTH, 5 } }, out = { BOLT_RUNECLOTH, 1 } },
+    [BAG_RECIPE] = { r = { { BOLT_RUNECLOTH, 5 }, { RUNE_THREAD, 1 } }, out = { REAGENT_BAG, 1 } },
+  } } }
+  local idea = { itemID = REAGENT_BAG, ctx = ctx, actions = {
+    { kind = "ah", item = RUNECLOTH, qty = 500, cost = 500 * 476 },
+    { kind = "craft", item = BOLT_RUNECLOTH, qty = 100, cost = 500 * 476, recipe = BOLT_RECIPE },
+    { kind = "vendor", item = RUNE_THREAD, qty = 20, cost = 20 * 4431 },
+    { kind = "craft", item = REAGENT_BAG, qty = 20, recipe = BAG_RECIPE },
+  } }
+  return ES.Earn.Shopping({ idea })
+end
+
+test("Ganar dinero: los Bolts que llevas cuentan como su Runecloth en la lista", function()
+  BAGS[RUNECLOTH], BAGS[BOLT_RUNECLOTH] = 2, 34
+  local shopping = RunebagShopping()
+  expect(ES.Shopping.Add("money", "lote", shopping), "no se añadió la lista")
+  local e = expect(ItemsOf(ES.Shopping.Status(), "money")[RUNECLOTH], "la lista no pide Runecloth")
+  expect_eq(e.it.need, 500, "Runecloth del lote")
+  expect_eq(e.converted, 170, "Runecloth que vienen de los 34 Bolts")
+  expect_eq(e.bought, 172, "Runecloth que tienes (2 sueltos y 34 Bolts)")
+  expect_eq(e.left, 328, "Runecloth que faltan")
+end)
+
+test("Ganar dinero: los Bolts de más no cuentan como Runecloth", function()
+  BAGS[RUNECLOTH], BAGS[BOLT_RUNECLOTH] = 0, 150
+  ES.Shopping.Add("money", "lote", RunebagShopping())
+  local e = ItemsOf(ES.Shopping.Status(), "money")[RUNECLOTH]
+  expect(not e or e.left == 0, "con 150 Bolts (pide 100) aún faltan Runecloth")
+end)
+
+-- Discord: junto a la AH, la fila decía "AH ~4g76s/ea · you have 172 of 500 (170 fro..."
+-- cortado y no se entendía. La fila de lo que falta dice solo cuántas tienes; de dónde
+-- salen (bolsas, Bolts ya hechos, correo), su tooltip
+test("panel de la AH: lo que tienes cabe en la fila y el tooltip dice de dónde sale", function()
+  BAGS[RUNECLOTH], BAGS[BOLT_RUNECLOTH] = 2, 34
+  ES.Shopping.Add("money", "lote", RunebagShopping())
+  AuctionFrame:Show()
+  FireEvent("AUCTION_HOUSE_SHOW")
+  RunTimers()
+  ES.ahOpen = true
+  ES:RenderShopping()
+  local mini = expect(ES.ShoppingMini and ES.ShoppingMini(), "sin la lista de junto a la AH")
+  local row
+  for _, r in ipairs(mini.rows or {}) do
+    if r:IsShown() and r.line and r.line.item == RUNECLOTH then row = r end
+  end
+  row = expect(row, "junto a la AH no sale el Runecloth")
+  local L = ES.L
+  local sub = Plain(row.sub:GetText())
+  expect(sub:find(string.format(L["tienes %d de %d"], 172, 500), 1, true), "la fila no dice cuántos tienes: «%s»", sub)
+  expect(not sub:find(string.format(L["(%d de lo ya convertido)"], 170), 1, true), "la fila sigue con lo convertido detrás: «%s»", sub)
+  local tip = table.concat(TooltipLines(row.line.tooltip, row), "\n")
+  expect(tip:find(string.format(L["Tienes %d de %d:"], 172, 500), 1, true), "el tooltip no dice cuántos tienes:\n%s", tip)
+  expect(tip:find(string.format(L["%d en las bolsas"], 2), 1, true), "el tooltip no dice los de las bolsas:\n%s", tip)
+  expect(tip:find(string.format(L["%d de tus %d× %s"], 170, 34, ES.UI.ItemLabel(BOLT_RUNECLOTH, "")), 1, true),
+    "el tooltip no dice los Bolts:\n%s", tip)
+end)
+
 test("con lo convertido, el botón de la AH compra solo lo que falta", function()
   ConvertedRoute(36)
   local e = PhaseRow(GREATER_MAGIC)
@@ -305,11 +412,18 @@ test("con lo convertido, el botón de la AH compra solo lo que falta", function(
   expect_eq(id, GREATER_MAGIC, "lo siguiente que comprar")
   expect_eq(n, e.it.need - 12, "cuántas Greater Magic Essence compra")
   expect(ES.Shopping.PendingAH() > 0, "no queda nada de la AH")
-  -- La fila dice cuántas vienen de lo convertido
+  -- La fila dice cuántas tienes y su tooltip, de dónde salen (lo convertido)
   OpenPage("shopping")
   local text = AllText()
-  expect(text:find(string.format("tienes 12 de %d (12 de lo ya convertido)", e.it.need), 1, true),
-    "la fila no dice lo convertido")
+  expect(text:find(string.format("tienes 12 de %d", e.it.need), 1, true), "la fila no dice cuántas tienes")
+  local row
+  for _, r in ipairs(ES.shoppingPage.rows or {}) do
+    if r:IsShown() and r.item == GREATER_MAGIC then row = r end
+  end
+  row = expect(row and row.tooltip and row, "la pestaña no tiene la fila de Greater Magic Essence con tooltip")
+  local tip = table.concat(TooltipLines(row.tooltip, row), "\n")
+  local lesser = ES.UI.ItemLabel(LESSER_MAGIC, "")
+  expect(tip:find(string.format(ES.L["%d de tus %d× %s"], 12, 36, lesser), 1, true), "el tooltip no dice lo convertido:\n%s", tip)
 end)
 
 ---------------------------------------------------------------------------
@@ -412,6 +526,9 @@ end)
 
 test("ruta entera: compra solo hasta la siguiente receta que hay que ir a buscar", function()
   -- (sin los pergaminos en la AH: la Bolsa roja de lana y la Capa de seda azur, al vendedor)
+  -- (sin oro: una receta de vendedor sin stock limitado también para la compra; ver
+  -- Planner.WholeStop y las pruebas de Slitherskin Mackerel)
+  MONEY = 0
   ES.db.prof.Tailoring = ES.db.prof.Tailoring or {}
   ES.db.prof.Tailoring.byPhase = false
   StartRoute("Tailoring", 100, 175)
@@ -419,7 +536,7 @@ test("ruta entera: compra solo hasta la siguiente receta que hay que ir a buscar
   ES.CheckLearned()
   ES.Earn:Clear()
   local plan = ES:LockedPlan("Tailoring")
-  local stop = expect(ES.Planner.RecipeStop and ES.Planner.RecipeStop(plan, 100, 175), "ninguna receta de la ruta hay que ir a buscarla")
+  local stop = expect(ES.Planner.WholeStop and ES.Planner.WholeStop(plan, 100, 175, "Tailoring"), "ninguna receta de la ruta hay que ir a buscarla")
   expect(stop.from > 100, "la primera receta por conseguir está en %d", stop.from)
   local before = ItemsBefore(plan, 100, stop.from)
   local items = RouteItems()
@@ -431,6 +548,63 @@ test("ruta entera: compra solo hasta la siguiente receta que hay que ir a buscar
   expect(list.whole, "la lista no es de la ruta entera")
   expect(list.title:find("100%-" .. stop.from), "el título no dice hasta dónde compra: %s", list.title)
   note("compra hasta %d (%s)", stop.from, stop.recipe.name)
+end)
+
+-- Auditoría con la simulación de las rutas (tools/sim_web.py): Cocina de la Alianza con
+-- la ruta entera. La receta de Slitherskin Mackerel (de 1) la vende Kriggon Talsone, en
+-- Westfall, sin stock limitado. La compra se paraba en ella: ibas a Westfall y volvías a
+-- la AH de Stormwind a por el pescado. Ahora, si te llega el oro, la AH primero y la
+-- receta de camino (Planner.WholeStop). Con stock limitado o sin oro, se para como antes
+local SLITHERSKIN, SLITHERSKIN_SCROLL = 7752, 6326
+local function SlitherskinRoute()
+  ES.db.prof.Cooking = ES.db.prof.Cooking or {}
+  ES.db.prof.Cooking.byPhase = false
+  local _, plan = StartRoute("Cooking", 1, 75)
+  local st = expect(StepOf(plan, SLITHERSKIN), "la ruta de Cocina de 1 ya no usa Slitherskin Mackerel")
+  expect(ES.Planner.RecipePending(plan, st), "la receta de Slitherskin Mackerel ya no hay que ir a buscarla: la prueba no prueba nada")
+  ES.Earn:Clear()
+  return plan, st, st.recipe.r[1][1]
+end
+
+-- (con lim = true en la receta: stock limitado; se deja como estaba aunque falle)
+local function WithLimited(scroll, fn)
+  local sources = ES.Data.ItemSources
+  local saved = sources[scroll]
+  local copy = {}
+  for k, v in pairs(saved or {}) do copy[k] = v end
+  copy.lim = true
+  sources[scroll] = copy
+  local ok, err = pcall(fn)
+  sources[scroll] = saved
+  if not ok then error(err, 0) end
+end
+
+test("ruta entera: una receta de vendedor sin stock limitado no para la compra", function()
+  local plan, st, fish = SlitherskinRoute()
+  local stop = ES.Planner.WholeStop(plan, 1, plan.reached or 75, "Cooking")
+  expect(stop ~= st, "la compra se para en la receta de Slitherskin Mackerel")
+  local fishRow = expect(RouteItems()[fish], "la lista no pide el pescado de Slitherskin Mackerel")
+  note("pide %d× %s; para en %s", fishRow.it.need, ES:ItemName(fish) or fish, stop and stop.recipe.name or "nada")
+  -- Decidido con la ruta empezada, no cambia al gastar el oro en la AH
+  MONEY = 0
+  ES.Earn:Clear()
+  expect(ES.Planner.WholeStop(plan, 1, plan.reached or 75, "Cooking") ~= st, "sin oro tras comprar, la compra vuelve a pararse en la receta")
+end)
+
+test("ruta entera: sin oro para la receta y sus materiales, la compra se para en ella", function()
+  MONEY = 0
+  local plan, st, fish = SlitherskinRoute()
+  expect(ES.Planner.WholeStop(plan, 1, plan.reached or 75, "Cooking") == st, "la compra no se para en la receta de Slitherskin Mackerel")
+  expect(not RouteItems()[fish], "sin la receta ni oro para ella, la lista pide el pescado")
+end)
+
+test("ruta entera: una receta de stock limitado para la compra", function()
+  expect_eq(ES.Data.Cooking.recipes[SLITHERSKIN].scroll, SLITHERSKIN_SCROLL, "el pergamino de Slitherskin Mackerel")
+  WithLimited(SLITHERSKIN_SCROLL, function()
+    local plan, st, fish = SlitherskinRoute()
+    expect(ES.Planner.WholeStop(plan, 1, plan.reached or 75, "Cooking") == st, "la compra no se para en la receta de stock limitado")
+    expect(not RouteItems()[fish], "sin la receta de stock limitado, la lista pide el pescado")
+  end)
 end)
 
 -- Discord (0.74.0): Alquimia 212-275 con la ruta entera, sin empezarla. El primer paso
@@ -708,24 +882,12 @@ end)
 -- es «Recipe: Elixir of Detect Lesser Invisibility»). Aquí, el de la Bolsa roja de lana
 -- con otro nombre en el juego
 local RENAMED = "Pattern: Crimson Wool Sack"
-local function Plain(s) return (tostring(s or ""):gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", "")) end
 local function ScrollRow(lines, scroll)
   for _, l in ipairs(lines) do
     if l.learnRow and (l.ahItem == scroll or Plain(l.title):find(ES.Data.Tailoring.recipes[RED_BAG].name, 1, true)
       or (l.scrollName and l.scrollName == ES:ItemName(scroll))) then return l end
   end
 end
-local function TooltipLines(fn, ...)
-  local lines = {}
-  local add, add2 = GameTooltip.AddLine, GameTooltip.AddDoubleLine
-  GameTooltip.AddLine = function(_, t) lines[#lines + 1] = tostring(t) end
-  GameTooltip.AddDoubleLine = function(_, a, b) lines[#lines + 1] = tostring(a) .. " | " .. tostring(b) end
-  local ok, err = pcall(fn, ...)
-  GameTooltip.AddLine, GameTooltip.AddDoubleLine = add, add2
-  if not ok then error(err, 0) end
-  return lines
-end
-
 test("pergamino con otro nombre: la fila y su tooltip dicen el del objeto y qué receta enseña", function()
   ITEM_INFO[RED_BAG_SCROLL] = { name = RENAMED }
   ScrollRoute(110)
@@ -873,6 +1035,187 @@ test("rango que pide más nivel de personaje: la tanda se para; con el nivel, no
   SKILLS[ES.Data.Leatherworking.skillLine] = { 60, 75 }
   expect_eq(ES.Planner.RankStop(PlanRoute("Leatherworking", 60, 100), 60, 100), nil, "Oficial a nivel 60")
 end)
+
+-- Por tramos, comprar por viajes (openspec fewer-route-trips, D7): con un instructor
+-- lejano (Shurome, en Felwood) en el tramo, se compra de una vez lo que se fabrica hasta
+-- la última visita a él. Con los mapas de verdad y el jugador junto a la AH de la capital
+-- de su bando (como el simulador de viajes)
+local function TripRoute(prof, from, to, faction)
+  FACTION = faction
+  Boot("scan")
+  UseRealMaps()
+  ES.db.prof[prof] = ES.db.prof[prof] or {}
+  ES.db.prof[prof].byPhase = true
+  SIM_POS = NpcWorld(TripStart(faction))
+  -- (con el tope de su rango: la ruta cuenta con entrenar los siguientes)
+  SKILLS[ES.Data[prof].skillLine] = { from, math.min(300, math.max(75, math.ceil(from / 75) * 75)) }
+  OpenPage(prof)
+  local page = ProfessionPage(prof)
+  page.toBox._text = tostring(to)
+  page.toBox._scripts.OnEnterPressed(page.toBox)
+  RunTimers()
+  ES:StartRoute(page)
+  RunTimers()
+  return expect(ES:LockedPlan(prof), "%s: la ruta no se fijó", prof)
+end
+
+-- Lo mismo sin viajes (sin saber con qué instructores entrena la ruta)
+local function NoTrip(fn)
+  local hook = ES.Planner.TrainerEvents
+  ES.Planner.TrainerEvents = nil
+  local ok, a, b = pcall(fn)
+  ES.Planner.TrainerEvents = hook
+  if not ok then error(a, 0) end
+  return a, b
+end
+
+test("por viajes: Alquimia 225-275 de la Alianza con Shurome (Felwood) pide de 225 a 275", function()
+  TripRoute("Alchemy", 225, 275, "Alliance")
+  local plan = LearnRouteRecipes("Alchemy") -- (la de Nature Protection Potion, de Booty Bay, ya comprada)
+  local ph = ES.Planner.Phase(plan, 225)
+  expect(ph.trip, "el tramo no es un viaje")
+  local far = ph.trip and ES.Waypoints.NPC(ph.trip.far)
+  expect_eq(far and far.name, "Master Mycologist Shurome", "instructor del viaje")
+  expect_eq(ph.from, 225, "el tramo empieza")
+  expect_eq(ph.to, 275, "el tramo acaba")
+  local plain = NoTrip(function() return ES.Planner.Phase(plan, 225) end)
+  expect(plain.to < 275, "sin viajes el tramo ya llegaba a 275: la prueba no prueba nada")
+  note("sin viajes: %d-%d", plain.from, plain.to)
+end, { boot = false })
+
+test("por viajes: Materiales y la Lista de compra dicen que es un viaje, hasta dónde y por qué", function()
+  TripRoute("Alchemy", 225, 275, "Alliance")
+  LearnRouteRecipes("Alchemy")
+  local page = ProfessionPage("Alchemy")
+  ES:SelectProfessionView(page, "shop")
+  RunTimers()
+  local row = page.lines[1]
+  expect(tostring(row.title):find("Viaje 225-275", 1, true), "la fila del modo no dice el viaje: «%s»", tostring(row.title))
+  expect(tostring(row.sub):find("Shurome", 1, true) and tostring(row.sub):find("275", 1, true),
+    "la fila del modo no dice hasta dónde ni por qué: «%s»", tostring(row.sub))
+  local list = expect(ES.Shopping.PhaseList("Alchemy"), "sin Lista de compra de la ruta")
+  expect(tostring(list.title):find("viaje 225-275", 1, true), "la Lista de compra no dice el viaje: «%s»", tostring(list.title))
+end, { boot = false })
+
+test("por viajes: con instructores de capital, el tramo es el de siempre", function()
+  -- (Sastrería 120-200 de la Alianza: Experto, en Stormwind)
+  local plan = LearnRouteRecipes((function() TripRoute("Tailoring", 120, 200, "Alliance") return "Tailoring" end)())
+  local events = ES.Planner.TrainerEvents(plan, 120) or {}
+  expect(events[1], "la ruta no entrena nada: la prueba no prueba nada")
+  for _, e in ipairs(events) do
+    expect(not ES.Waypoints.IsFar(e.npc), "instructor lejos a %d: la prueba no prueba nada", e.level)
+  end
+  local level = 120
+  while level < 200 do
+    local ph = ES.Planner.Phase(plan, level)
+    local plain = NoTrip(function() return ES.Planner.Phase(plan, level) end)
+    expect(not ph.trip, "a %d el tramo es un viaje", level)
+    expect_eq(ph.from .. "-" .. ph.to, plain.from .. "-" .. plain.to, "el tramo de " .. level)
+    level = ph.to
+  end
+  -- (y la Lista de compra dice «tramo», como siempre)
+  local list = expect(ES.Shopping.PhaseList("Tailoring"), "sin Lista de compra de la ruta")
+  expect(tostring(list.title):find("tramo", 1, true), "con instructores de capital no dice «tramo»: «%s»", tostring(list.title))
+end, { boot = false })
+
+test("por viajes: una receta que hay que ir a buscar a otra ciudad corta el viaje", function()
+  -- Alquimia 230-300 de la Alianza: a 265, Recipe: Elixir of Superior Defense, de Soolie
+  -- Berryfizz (Ironforge); el viaje a Shurome compra hasta ahí. Con ella, sigue
+  local plan = TripRoute("Alchemy", 230, 300, "Alliance")
+  local stop = ES.Planner.RecipeStop(plan, 231, 300)
+  expect(stop and stop.from == 265, "la ruta ya no espera a la receta de 265: la prueba no prueba nada")
+  local ph = ES.Planner.Phase(plan, 231)
+  expect(ph.trip, "el tramo no es un viaje")
+  expect_eq(ph.to, 265, "el viaje acaba")
+  KNOWN_SPELLS[stop.id] = true
+  ph = ES.Planner.Phase(plan, 231)
+  expect(ph.to > 265, "con la receta, el viaje sigue acabando en %d", ph.to)
+end, { boot = false })
+
+-- Auditoría: donde la ruta entrena con otro instructor se acaba el viaje, pero el viaje
+-- solo alarga el tramo: antes, si ese entrenamiento caía dentro del tramo de siempre, lo
+-- recortaba y había que volver a comprar antes
+test("por viajes: entrenar con otro instructor no acorta el tramo de siempre", function()
+  TripRoute("Alchemy", 225, 275, "Alliance")
+  local plan = LearnRouteRecipes("Alchemy")
+  local plain = NoTrip(function() return ES.Planner.Phase(plan, 225) end)
+  expect(plain.to - plain.from >= 2, "el tramo de siempre es de %d-%d: la prueba no prueba nada", plain.from, plain.to)
+  local SHUROME, CITY = 259585, TripStart("Alliance") -- (CITY: junto a la AH, no lejos)
+  expect(ES.Waypoints.IsFar(SHUROME) and not ES.Waypoints.IsFar(CITY), "Shurome no está lejos o la ciudad sí")
+  local cut = plain.from + 1 -- (otro instructor dentro del tramo de siempre)
+  local hook = ES.Planner.TrainerEvents
+  ES.Planner.TrainerEvents = function()
+    return { { level = plain.from, npc = SHUROME, ids = { SHUROME } }, { level = cut, npc = CITY, ids = { CITY } } }
+  end
+  local ok, ph = pcall(ES.Planner.Phase, plan, 225)
+  ES.Planner.TrainerEvents = hook
+  expect(ok, "el tramo da error: %s", tostring(ph))
+  if not ok then return end
+  expect(ph.to >= plain.to, "el viaje acorta el tramo: %d-%d, sin viajes %d-%d", ph.from, ph.to, plain.from, plain.to)
+end, { boot = false })
+
+-- Auditoría: saber con qué instructores entrena la ruta no busca el más cercano en cada
+-- paso (se hacía en cada tramo y el asistente pide tramos al pintar, con Shortest Path
+-- Forever midiendo el tiempo de viaje de cada uno)
+test("por viajes: el tramo no busca el instructor más cercano de cada paso", function()
+  TripRoute("Alchemy", 225, 275, "Alliance")
+  local plan = LearnRouteRecipes("Alchemy")
+  ES:RouteLock("Alchemy").trainers = nil
+  local WP = ES.Waypoints
+  local nearest, calls = WP.Nearest, 0
+  WP.Nearest = function(...) calls = calls + 1 return nearest(...) end
+  local ok, ph = pcall(ES.Planner.Phase, plan, 225)
+  WP.Nearest = nearest
+  expect(ok, "el tramo da error: %s", tostring(ph))
+  local events = ES.Planner.TrainerEvents(plan, 225) or {}
+  expect(#events >= 3, "la ruta entrena %d veces: la prueba no prueba nada", #events)
+  expect(calls <= 1, "un tramo busca el instructor más cercano %d veces", calls)
+end, { boot = false })
+
+-- Red de seguridad: si lo nuevo de los viajes falla con un caso no visto, el tramo es el
+-- de siempre (sin alargarlo) y el error queda en /cj errores; no se rompe la compra
+test("por viajes: si falla, el tramo de siempre y el error apuntado", function()
+  TripRoute("Alchemy", 225, 275, "Alliance")
+  local plan = LearnRouteRecipes("Alchemy")
+  local plain = NoTrip(function() return ES.Planner.Phase(plan, 225) end)
+  ES.db.errorLog = nil
+  local hook = ES.Planner.TrainerEvents
+  ES.Planner.TrainerEvents = function() error("fallo de prueba en los viajes") end
+  local ok, ph = pcall(ES.Planner.Phase, plan, 225)
+  local okNeed, need = pcall(ES.Planner.PhaseNeed, plan, 225)
+  ES.Planner.TrainerEvents = hook
+  expect(ok, "el tramo da error: %s", tostring(ph))
+  expect(okNeed and need, "la compra del tramo da error: %s", tostring(need))
+  if not ok then return end
+  expect(not ph.trip, "con el fallo, el tramo sigue siendo un viaje")
+  expect_eq(ph.from .. "-" .. ph.to, plain.from .. "-" .. plain.to, "tramo con el fallo")
+  local e = ES.db.errorLog and ES.db.errorLog[1]
+  expect(e and e.kind == "comprar por viajes" and e.msg:find("fallo de prueba", 1, true), "el error no se apuntó en /cj errores")
+  -- (provocado a propósito: si no, el lanzador da la prueba por fallida)
+  for i = #RECORDED_ERRORS, 1, -1 do
+    if RECORDED_ERRORS[i]:find("fallo de prueba en los viajes", 1, true) then table.remove(RECORDED_ERRORS, i) end
+  end
+end, { boot = false })
+
+test("por viajes: el margen del viaje no pasa de la suma de los de sus tramos", function()
+  TripRoute("Alchemy", 225, 275, "Alliance")
+  local plan = LearnRouteRecipes("Alchemy")
+  local trip, ph = ES.Planner.PhaseNeed(plan, 225)
+  expect(ph and ph.trip, "el tramo no es un viaje")
+  local sum, phases = {}, 0
+  local level = 225
+  while level < ph.to do
+    local need, p = NoTrip(function() return ES.Planner.PhaseNeed(plan, level) end)
+    for id, n in pairs(need) do sum[id] = (sum[id] or 0) + (n.target - n.expected) end
+    phases = phases + 1
+    level = p.batchTo or p.to
+  end
+  expect(phases > 1, "sin viajes es un solo tramo: la prueba no prueba nada")
+  for id, n in pairs(trip) do
+    local m = n.target - n.expected
+    expect(m <= (sum[id] or 0) + 1e-6, "%s: margen del viaje %.1f, de los tramos %.1f", ES:DataItemName(id) or id, m, sum[id] or 0)
+  end
+end, { boot = false })
 
 -- Precio de antes que ya no está (Shopping.StalePrice). Discord: la ruta de Cocina
 -- pedía 133 Strider Meat a 21c (había una subasta así al empezarla); se vendieron, en

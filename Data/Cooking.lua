@@ -9,6 +9,7 @@ ES.Data = ES.Data or {}
 -- r = { {itemID, cantidad} }; out = { itemID, cantidad }
 -- sq / oq = calidad del pergamino / de lo fabricado (0 pobre, 1 común, 2 poco común, 3 raro, 4 épico)
 -- faction = bando que puede aprenderla, si solo es de uno
+-- class = clase que puede aprenderla, si solo es de una (UnitClass, en inglés y mayúsculas)
 -- bop = lo fabricado se liga al recogerlo: no se puede vender en la AH (sí al vendedor)
 -- favor / favorRep = se compra con Merchant's Favor en el campamento de tu bando, y la reputación que pide
 -- train ajustado a Forever: nivel de Classic menos lo que Forever bajó la amarilla de esa receta
@@ -72,7 +73,7 @@ ES.Data.Cooking = {
     [8238] = { name = "Savory Deviate Delight", t = { 1, 125, 145, 165 }, scroll = 6661, train = 85, sq = 2, r = { { 6522, 1 }, { 2678, 1 } }, out = { 6657, 1 }, oq = 1 },
     [8604] = { name = "Herb Baked Egg", t = { 1, 45, 65, 85 }, basic = true, r = { { 6889, 1 }, { 2678, 1 } }, out = { 6888, 1 }, oq = 1 },
     [8607] = { name = "Smoked Bear Meat", t = { 1, 80, 100, 120 }, scroll = 6892, train = 40, scrollPrice = 250, sq = 1, r = { { 3173, 1 } }, out = { 6890, 1 }, oq = 1 },
-    [9513] = { name = "Thistle Tea", t = { 1, 100, 120, 140 }, scroll = 18160, train = 60, scrollPrice = 200, sq = 2, r = { { 2452, 1 }, { 159, 1 } }, out = { 7676, 1 }, oq = 1 },
+    [9513] = { name = "Thistle Tea", t = { 1, 100, 120, 140 }, scroll = 18160, train = 60, scrollPrice = 200, sq = 2, class = "ROGUE", r = { { 2452, 1 }, { 159, 1 } }, out = { 7676, 1 }, oq = 1 },
     [13028] = { name = "Goldthorn Tea", t = { 1, 215, 235, 255 }, gone = true, r = { { 3821, 1 }, { 159, 1 } }, out = { 10841, 4 }, oq = 1 },
     [15853] = { name = "Lean Wolf Steak", t = { 1, 165, 185, 205 }, scroll = 12227, train = 125, scrollPrice = 1600, sq = 1, r = { { 1015, 1 }, { 2678, 1 } }, out = { 12209, 1 }, oq = 1 },
     [15855] = { name = "Roast Raptor", t = { 1, 215, 235, 255 }, scroll = 12228, train = 175, scrollPrice = 5000, sq = 1, r = { { 12184, 1 }, { 2692, 1 } }, out = { 12210, 1 }, oq = 1 },

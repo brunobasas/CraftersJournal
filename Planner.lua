@@ -170,7 +170,8 @@ Planner.GREEN_Z = 0.75
 -- Light Leather Pants, que piden 10 cada una: 20). Cada material se reparte entre las
 -- recetas que lo gastan y la parte de cada una se redondea a lo que pide por
 -- fabricación (si lo gastan dos recetas con cantidades distintas, cada una la suya).
--- Lo que no es material directo de la receta (lo de un intermedio), a la unidad
+-- Lo de un intermedio (Solid Stone de Solid Blasting Powder), en fabricaciones enteras
+-- del intermedio; lo demás que no es material directo de la receta, a la unidad
 local function DirectQty(r, itemID)
   for _, rq in ipairs(r and r.r or {}) do
     if rq[1] == itemID then return rq[2] end
@@ -199,6 +200,16 @@ local function Need(plan, from, to, z, green)
     sh.q = sh.q + q
     a.first = a.first or id
   end
+  -- Lo que es material de un intermedio que fabrica la ruta (Solid Stone de la Solid
+  -- Blasting Powder), en fabricaciones enteras de ese intermedio: 105 Solid Stone daban
+  -- para 52 de las 53 que pedía la fila "Fabrica 53×" y la ruta se atascaba
+  local inter = {}
+  for _, c in ipairs(plan.crafted or {}) do
+    local cr = c.recipe
+    for _, rq in ipairs(cr and cr.r or {}) do
+      inter[rq[1]] = inter[rq[1]] or { id = "made:" .. tostring(cr.id or c.itemID), per = rq[2] }
+    end
+  end
   for s = from, to - 1 do
     local id = plan.choice and plan.choice[s]
     local r = id and recipes[id]
@@ -209,7 +220,10 @@ local function Need(plan, from, to, z, green)
       a.expected = a.expected + q
       if g then a.varGreen = a.varGreen + q * q * (1 - p) else a.var = a.var + q * q * (1 - p) end
       local per = DirectQty(r, itemID)
-      if per then Share(a, id, per, q) else a.other = a.other + q end
+      local made = not per and inter[itemID]
+      if per then Share(a, id, per, q)
+      elseif made then Share(a, made.id, made.per, q)
+      else a.other = a.other + q end
     end
   end
   -- (y lo que hicieron pasos ya pasados: tienes que llevarlo; ver MadeNeed), con la
@@ -307,6 +321,15 @@ function Planner.NeedFrom(plan, level)
   return need
 end
 
+-- ¿El nivel `s` de la ruta es verde? (el colchón es menor: GREEN_Z)
+local function GreenPoint(plan, s)
+  local id = plan.choice and plan.choice[s]
+  local r = id and plan.ctx and plan.ctx.data and plan.ctx.data.recipes[id]
+  if r and r.t then return s >= r.t[3] end
+  local p = plan.pointChance and plan.pointChance[s] or 1
+  return p < 0.5
+end
+
 ---------------------------------------------------------------------------
 -- Lo que sobra de un paso acabado (el colchón de la compra por tramos, o la suerte):
 -- ¿fabricarlo o venderlo? Solo se propone fabricarlo si deja más que venderlo, con la
@@ -348,17 +371,44 @@ end
 
 -- Lo mejor que hacer con lo que sobra a tu nivel `level` (`cap`: el tope de tu rango):
 -- { recipe, id, crafts, points, gain, saving, sale, matValue } o nil. Una receta de un
--- paso ya acabado que aún da puntos, tantas fabricaciones como dejen más que venderlo
-function Planner.Leftover(plan, level, cap)
+-- paso ya acabado que aún da puntos, tantas fabricaciones como dejen más que venderlo.
+-- `noRestock` (comprando la ruta entera): solo con lo que sobra, sin gastar lo que la
+-- ruta pide y habría que reponer. Toda la compra se hace de una vez y reponerlo es otra
+-- visita a la AH: Ingeniería a 145, 7 Large Copper Bomb con lo que sobraba gastaban 3
+-- Silver Contact de las Big Bronze Bomb y había que volver a por ellos por 1 plata
+function Planner.Leftover(plan, level, cap, noRestock)
   if not (plan and plan.steps and plan.pointNet and level) then return nil end
   local recipes = plan.ctx and plan.ctx.data and plan.ctx.data.recipes or {}
   local stop = math.min(plan.reached or plan.to or level, cap or math.huge)
   if level >= stop then return nil end
-  local current
+  local current, curStep
   for _, st in ipairs(plan.steps) do
-    if level >= st.from and level < st.to then current = st.id end
+    if level >= st.from and level < st.to then current, curStep = st.id, st end
   end
-  local need = Planner.NeedFrom(plan, level)
+  -- En un paso cuyo producto gasta la ruta más adelante, no: cada punto que subes con lo
+  -- que sobra es una fabricación menos de él y luego falta. Ingeniería a 90: lo que
+  -- sobraba de Coarse Dynamite subía de 90 a 97, salían 35 Silver Contact menos y a 145
+  -- había que volver a la AH a por ellos para las Big Bronze Bomb
+  local out = curStep and curStep.recipe and curStep.recipe.out and curStep.recipe.out[1]
+  if out and plan.pointUse then
+    for s = curStep.to, (plan.reached or plan.to or level) - 1 do
+      local u = plan.pointUse[s] and plan.pointUse[s][out]
+      if u and (u.stock or 0) + (u.ahead or 0) > 0 then return nil end
+    end
+  end
+  -- Lo que pide el resto de la ruta: lo que no sobra. Con `noRestock`, con el colchón de
+  -- la compra de la ruta entera (Planner.RouteNeed): si no, lo que sobra se comía el
+  -- colchón y la compra lo volvía a pedir
+  local need
+  if noRestock then
+    need = {}
+    local last = plan.reached or plan.to or level
+    for itemID, n in pairs(Need(plan, level, last, Planner.PHASE_Z, function(s) return GreenPoint(plan, s) end)) do
+      need[itemID] = n.target
+    end
+  else
+    need = Planner.NeedFrom(plan, level)
+  end
   local best, seen = nil, {}
   for _, st in ipairs(plan.steps) do
     local r = recipes[st.id] or st.recipe
@@ -400,7 +450,7 @@ function Planner.Leftover(plan, level, cap)
         for _, m in ipairs(mats) do
           local fromSurplus = math.max(0, math.min(m.per, m.surplus - (k - 1) * m.per))
           local rest = m.per - fromSurplus
-          if rest > 0 and not m.buy then ok = false break end
+          if rest > 0 and (noRestock or not m.buy) then ok = false break end
           cost = cost + fromSurplus * m.sell + rest * (m.buy or 0)
         end
         if not ok then break end
@@ -471,6 +521,34 @@ end
 -- hay que ir a buscar (Planner.RecipePending): sus materiales no se compran hasta
 -- tenerla. Si es la del paso en el que estás, phase.waitRecipe = ese paso y el tramo no
 -- pide nada (PhaseNeed) hasta que la consigas
+-- Por viajes (openspec fewer-route-trips, D7): ¿llega el tramo `phase` a un instructor
+-- lejano (WP.IsFar: Shurome, en Felwood)? Entonces el viaje sigue mientras la ruta
+-- entrene con él: devuelve el nivel de la última vez (el último entrenamiento seguido
+-- que ese instructor enseña), el instructor y, si después la ruta entrena con otro, a
+-- qué nivel (ahí se acaba el viaje). Planner.TrainerEvents lo pone la interfaz
+-- (ProfessionUI): lo que la ruta entrena y con quién
+local function FarTrip(plan, phase)
+  local WP = ES.Waypoints
+  local events = Planner.TrainerEvents and WP and WP.IsFar and Planner.TrainerEvents(plan, phase.from)
+  if not (events and events[1]) then return nil end
+  local start
+  for i, e in ipairs(events) do
+    if e.level >= phase.to then break end
+    if e.npc and WP.IsFar(e.npc) then start = i break end
+  end
+  if not start then return nil end
+  local far = events[start].npc
+  local last, cut = events[start].level, nil
+  for i = start + 1, #events do
+    local e = events[i]
+    local teaches = e.npc == far
+    for _, id in ipairs(e.ids or {}) do if id == far then teaches = true end end
+    if not teaches then cut = e.level break end
+    last = e.level
+  end
+  return last, far, cut
+end
+
 function Planner.Phase(plan, level)
   local steps = plan and plan.steps or {}
   local first
@@ -484,14 +562,48 @@ function Planner.Phase(plan, level)
   for s = steps[first].from, steps[first].to - 1 do
     for itemID in pairs(PointItems(plan, s)) do items[itemID] = true end
   end
+  local nextStep = #steps + 1
+  local baseTo -- (hasta dónde llega el tramo de siempre: el viaje solo lo alarga)
   for i = first + 1, #steps do
     local st, new = steps[i], false
     for s = st.from, st.to - 1 do
       for itemID in pairs(PointItems(plan, s)) do if not items[itemID] then new = true end end
     end
-    if new or st.from ~= phase.to or Planner.RecipePending(plan, st) then break end
+    if new or st.from ~= phase.to or Planner.RecipePending(plan, st) then nextStep = i break end
     phase.to = st.to
     phase.steps[#phase.steps + 1] = st
+  end
+  -- Por viajes: con un instructor lejano en el tramo, lo que se fabrica hasta la última
+  -- visita a él se compra de una vez, antes de salir de la ciudad (Alquimia 225-275 de la
+  -- Alianza con Shurome: de 225 a 275, no volver a la ciudad a 230 y a 253). Se corta
+  -- antes de un paso cuya receta hay que ir a buscar a otro sitio y donde la ruta entrena
+  -- con otro instructor; los rangos duros, más abajo, como siempre
+  -- (protegido: si falla, el tramo de siempre, sin alargarlo; el error, en /cj errores)
+  local tripLast, tripFar, tripCut = nil, nil, nil
+  if not phase.waitRecipe then
+    local ok, a, b, c = pcall(FarTrip, plan, phase)
+    if ok then tripLast, tripFar, tripCut = a, b, c
+    elseif ES.RecordError then ES:RecordError("comprar por viajes", a) end
+  end
+  if tripLast then
+    baseTo = phase.to
+    for i = nextStep, #steps do
+      local st = steps[i]
+      if st.from > tripLast or st.from ~= phase.to or (tripCut and st.from >= tripCut)
+          or Planner.RecipePending(plan, st) then break end
+      phase.to = st.to
+      phase.steps[#phase.steps + 1] = st
+    end
+    -- (donde entrena con otro instructor se acaba el viaje, pero no antes del tramo de
+    -- siempre: si no, el viaje acortaba el tramo y había que volver a comprar antes)
+    local cutAt = tripCut and math.max(tripCut, baseTo)
+    if cutAt and phase.to > cutAt and cutAt > phase.from then
+      phase.to = cutAt
+      for i = #phase.steps, 2, -1 do
+        if phase.steps[i].from >= cutAt then table.remove(phase.steps, i) end
+      end
+    end
+    phase.trip = { far = tripFar, last = tripLast }
   end
   local stop = Planner.RankStop(plan, phase.from, phase.to)
   if stop then
@@ -524,14 +636,6 @@ function Planner.BatchCrafts()
   return type(v) == "number" and v > 0 and v or Planner.BATCH_CRAFTS
 end
 
-local function GreenPoint(plan, s)
-  local id = plan.choice and plan.choice[s]
-  local r = id and plan.ctx and plan.ctx.data and plan.ctx.data.recipes[id]
-  if r and r.t then return s >= r.t[3] end
-  local p = plan.pointChance and plan.pointChance[s] or 1
-  return p < 0.5
-end
-
 -- `upTo`: hasta ese nivel y no la tanda (lo que falta para llegar a lo que compraste:
 -- ver Planner.Stocked)
 function Planner.PhaseNeed(plan, level, z, upTo)
@@ -543,8 +647,11 @@ function Planner.PhaseNeed(plan, level, z, upTo)
   local batch -- fabricaciones de la tanda en verde
   phase.batchTo = upTo and upTo < phase.to and upTo or nil
   local batchSize = Planner.BatchCrafts()
+  -- (por viajes: ninguna tanda acaba antes de la última visita al instructor lejano; si
+  -- no, te mandaba a reponer a la ciudad y volver a él. Después, como siempre)
+  local tripLast = phase.trip and phase.trip.last or -1
   for s = phase.from, upTo and -1 or (phase.to - 1) do
-    if GreenPoint(plan, s) then
+    if GreenPoint(plan, s) and s >= tripLast then
       if batch and batch >= batchSize then
         phase.batchTo = s
         break
@@ -553,7 +660,28 @@ function Planner.PhaseNeed(plan, level, z, upTo)
       batch = (batch or 0) + (p > 0 and 1 / p or 0)
     end
   end
-  local out = Need(plan, phase.from, phase.batchTo or phase.to, z, function(s) return GreenPoint(plan, s) end)
+  local function Green(s) return GreenPoint(plan, s) end
+  local upper = phase.batchTo or phase.to
+  local out = Need(plan, phase.from, upper, z, Green)
+  -- Lo del vendedor que no se vende junto a la AH que tienes más cerca
+  -- (WP.SoldNearMyAH), hasta el final del paso: si no, cada tramo era ir a la AH y
+  -- además a ese vendedor. Sastrería a 282, en Everlook: el Rune Thread de Darnall
+  -- (Moonglade) para las Mooncloth Reagent Bag, y otra vez a 299
+  local stepTo
+  for _, st in ipairs(plan.steps or {}) do
+    if upper - 1 >= st.from and upper - 1 < st.to then stepTo = st.to break end
+  end
+  if stepTo and stepTo > upper and ES.Waypoints and ES.Waypoints.SoldNearMyAH then
+    local far = {}
+    for itemID in pairs(out) do
+      local src = Planner.ShoppingSource(plan, itemID)
+      if src and src.source == "vendor" and not ES.Waypoints.SoldNearMyAH(itemID) then far[#far + 1] = itemID end
+    end
+    if far[1] then
+      local longer = Need(plan, phase.from, stepTo, z, Green)
+      for _, itemID in ipairs(far) do out[itemID] = longer[itemID] or out[itemID] end
+    end
+  end
   return out, phase
 end
 
@@ -587,6 +715,12 @@ function Planner.PhaseCraftedNeed(plan, itemID, level)
   if phase.waitRecipe then return 0, phase end
   return Planner.CraftedNeedIn(plan, itemID, phase.from, phase.batchTo or phase.to, Planner.PHASE_Z,
     function(s) return GreenPoint(plan, s) end), phase
+end
+
+-- Lo mismo con «ruta entera», de `from` a `to`: con el colchón de la compra de la ruta
+-- entera (Planner.RouteNeed), para que la fila "Fabrica N×" cuadre con el paño comprado
+function Planner.WholeCraftedNeed(plan, itemID, from, to)
+  return Planner.CraftedNeedIn(plan, itemID, from, to, Planner.PHASE_Z, function(s) return GreenPoint(plan, s) end)
 end
 
 ---------------------------------------------------------------------------
@@ -801,7 +935,7 @@ function Planner.RouteNeed(profKey, plan, level, opts)
   -- opts.keep: el Inventario guarda lo de toda la ruta): sus materiales, al tenerla.
   -- Lo apuntado entonces llega hasta ahí: al conseguirla, se pide lo que sigue
   local last = plan.reached or plan.to or level + 1
-  local stop = not (opts and opts.keep) and Planner.RecipeStop(plan, level, last)
+  local stop = not (opts and opts.keep) and Planner.WholeStop(plan, level, last, profKey)
   local upTo = stop and math.max(level, stop.from) or last
   local route = not (opts and opts.keep) and ES:RouteLock(profKey)
   local hold = route and Planner.PhaseHold(profKey, plan, level)
@@ -811,20 +945,24 @@ function Planner.RouteNeed(profKey, plan, level, opts)
   local Have = route and ES.RouteHave and ES.RouteHave(plan, level) or Raw
   local all, any = true, false
   -- (con lo hecho en pasos pasados que no llevas, a fabricar otra vez: ShortMade)
+  -- Con el mismo colchón que por tramos (PHASE_Z, en verde como mucho GREEN_Z), sobre lo
+  -- que queda de ruta: con mala suerte en los amarillos, sin él había que volver a la AH
+  -- a por lo que faltaba (openspec fewer-route-trips, D8). Lo que te sobre, lo dice el
+  -- Inventario al acabar
   local whole = {}
   local made = route and not hold and MadeNeed(plan, level, upTo) or {}
-  for itemID, n in pairs(upTo > level and Need(plan, level, upTo, 0) or {}) do
-    whole[itemID] = { target = n.target, expected = n.target, made = made[itemID] }
+  local need = upTo > level and Need(plan, level, upTo, Planner.PHASE_Z, function(s) return GreenPoint(plan, s) end) or {}
+  for itemID, n in pairs(need) do
+    whole[itemID] = { target = n.target, expected = n.expected, made = made[itemID] }
   end
   if route and not hold then ShortMade(plan, whole, Raw) end
   for itemID, w in pairs(whole) do
-    local q = w.target
-    local n = math.ceil(q - 0.001)
+    local n = math.ceil(w.target - 0.001)
     if hold then n = math.min(n, Raw(itemID)) end
     if n > 0 then
       any = true
       if route and Have(itemID) < n then all = false end
-      out[itemID] = { need = n, expected = q }
+      out[itemID] = { need = n, expected = w.expected }
     end
   end
   if Planner.AddMissingTools(profKey, plan, level, upTo, out) then any, all = true, false end
@@ -1184,6 +1322,69 @@ function Planner.RecipeStop(plan, from, to)
   for _, st in ipairs(plan and plan.steps or {}) do
     if st.to > from and st.from < to and Planner.RecipePending(plan, st) then return st end
   end
+end
+
+-- Lo que cuesta la receta del paso `st` si es de vendedor y comprarla después de sus
+-- materiales no tiene riesgo, o nil: la vende un vendedor de tu bando, sin stock limitado
+-- (Data/Sources.lua, lim), con precio conocido y sin haberse visto que no la tiene
+-- (WP.vendorLacks). Las de misión, botín, Merchant's Favor o instructor tras misión, no
+local function SafeVendorRecipe(plan, st)
+  local r = st.recipe
+  local ctx = plan.ctx
+  if not (ctx and r and r.scroll and r.scrollPrice) or r.trainer or r.favor or not Sourced(r, ctx.opts or {}) then return nil end
+  local src = Planner.RecipeSource(ctx, r)
+  local buy = src and src.buy
+  if not (buy and buy.kind == "vendor") or buy.unknownPrice or src.limited then return nil end
+  local lacks = ES.Waypoints and ES.Waypoints.vendorLacks or {}
+  for _, v in ipairs(src.vendors or {}) do
+    if not (lacks[v] and lacks[v][r.scroll]) then return r.scrollPrice end
+  end
+  return nil
+end
+
+-- Ruta entera: el paso en el que se para la compra (Planner.RecipeStop), o nil. Una
+-- receta de vendedor sin riesgo (SafeVendorRecipe) no la para si te llega el oro para
+-- ella y para los materiales de hasta la siguiente parada: la AH primero y luego la
+-- receta, de camino. Antes había que ir a por la receta y volver a la ciudad a por sus
+-- materiales (Cocina de la Alianza a 1: Kriggon Talsone, en Westfall, y vuelta a la AH
+-- de Stormwind). Las de stock limitado, misión o sin oro siguen parando: la queja de
+-- CurseForge era quedarse con los materiales sin la receta.
+-- Con la ruta empezada, lo decidido se guarda (lock.recipeAhead): al comprar baja tu
+-- oro, y la compra no debe volver a pararse en una receta que ya contaba con comprar
+function Planner.WholeStop(plan, from, to, profKey)
+  local lock = profKey and ES.RouteLock and ES:RouteLock(profKey)
+  local ahead = lock and lock.recipeAhead
+  local money = GetMoney and GetMoney()
+  local cost, price, stop = 0, 0, nil
+  local wait = {} -- { paso, oro que pide pasarlo }
+  for _, st in ipairs(plan and plan.steps or {}) do
+    if st.to > from and st.from < to then
+      if Planner.RecipePending(plan, st) then
+        local p = SafeVendorRecipe(plan, st)
+        if not p then stop = st break end
+        if not (ahead and ahead[st.id]) then
+          -- (lo de antes de este paso, más las recetas que se pasan hasta aquí)
+          price = price + p
+          wait[#wait + 1] = { st = st, price = price, costBefore = cost }
+        end
+      end
+      -- Los materiales del paso (lo que queda de él): lo que costará la compra
+      local span = st.to - st.from
+      local left = span > 0 and (st.to - math.max(from, st.from)) / span or 1
+      cost = cost + (st.costSum or 0) * left
+    end
+  end
+  -- Cada receta que se pasa pide el oro de ella (y las de antes) y de los materiales hasta
+  -- la siguiente parada (la receta siguiente que se pasa, la que para o el final)
+  for k, w in ipairs(wait) do
+    local nextCost = wait[k + 1] and wait[k + 1].costBefore or cost
+    if not (money and money >= w.price + nextCost) then return w.st end
+    if lock then
+      lock.recipeAhead = lock.recipeAhead or {}
+      lock.recipeAhead[w.st.id] = true
+    end
+  end
+  return stop
 end
 
 function Planner.AddRouteScrolls(plan, from, to, out)

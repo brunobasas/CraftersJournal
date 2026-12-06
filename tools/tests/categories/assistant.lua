@@ -340,3 +340,344 @@ test("al salir del combate el asistente se repinta sin rehacer la ruta", functio
   expect(A.Frame():IsShown(), "el asistente se escondió")
   expect_eq(tostring(A.Frame().banner.title._text), title, "paso del banner")
 end, { state = "scan" })
+
+---------------------------------------------------------------------------
+-- El simulador de recados (tools/tests/trips.lua): sigue el asistente como un jugador
+-- y mide los viajes. La categoría trips mide las rutas 1-300; aquí, rutas cortas
+---------------------------------------------------------------------------
+test("simulador: Primeros auxilios 1-75 en Orgrimmar, un solo viaje (al instructor)", function()
+  local res = SimulateRoute("FirstAid", 1, 75, { faction = "Horde" })
+  local s = TripSummary(res)
+  note("%d yd, %d viajes, %s", s.yards, s.trips, s.causes)
+  expect_eq(s.stuck, "", "atasco")
+  expect_eq(s.reached, 75, "nivel al acabar")
+  expect_eq(s.trips, 1, "viajes")
+  expect_eq(s.trainer, 1, "viajes al instructor")
+  expect_eq(s.back, 0, "vueltas atrás")
+  expect(s.yards > 100 and s.yards < 1000, "%d yd hasta el instructor de Orgrimmar", s.yards)
+end, { boot = false })
+
+---------------------------------------------------------------------------
+-- El orden de los recados (openspec fewer-route-trips, D2 y D3): las filas como las
+-- deja el asistente (ArrangeTrip), con los mapas de verdad y el jugador en SIM_POS
+---------------------------------------------------------------------------
+local ORG_AH, SHUROME_NPC = 8673, 259585
+
+local function Errands(at, rows)
+  FACTION = "Horde"
+  Boot("scan")
+  UseRealMaps()
+  SIM_POS = NpcWorld(at)
+  rows[1].current = true
+  ES.UI.ArrangeTrip(rows, 225)
+  for _, l in ipairs(rows) do if l.current then return l end end
+end
+
+local function TrainRow()
+  return { level = "225", rankCap = 300, title = "Entrenar Artesano", go = function() return SHUROME_NPC end }
+end
+
+local function AHRow()
+  return { level = "225", buyRow = "ah", title = "Compra en la AH", buyItems = { { itemID = 8838, quantity = 20 } },
+    go = function() return ORG_AH end }
+end
+
+test("orden de los recados: empezando en la ciudad, la AH va antes que el instructor de otra zona", function()
+  local train, ah = TrainRow(), AHRow()
+  local cur = Errands(ORG_AH, { train, ah })
+  expect(cur == ah, "el paso actual es «%s», no la compra de la AH (estás en Orgrimmar)", tostring(cur and cur.title))
+end, { boot = false })
+
+test("orden de los recados: empezando junto al instructor, se entrena ahí y luego la AH", function()
+  local train, ah = TrainRow(), AHRow()
+  local cur = Errands(SHUROME_NPC, { ah, train })
+  expect(cur == train, "el paso actual es «%s», no entrenar (estás junto a Shurome)", tostring(cur and cur.title))
+end, { boot = false })
+
+test("orden de los recados: el buzón antes de irse al instructor de otra zona", function()
+  local train = TrainRow()
+  local mail = { level = "225", mailRow = true, title = "Recoge el correo",
+    go = function() return ES.Waypoints.Nearest(ES.Data.Mailboxes) end }
+  local cur = Errands(ORG_AH, { train, mail })
+  expect(cur == mail, "el paso actual es «%s», no recoger el correo", tostring(cur and cur.title))
+end, { boot = false })
+
+-- Auditoría: por tramos, al irte de la AH al instructor lejano, no se adelanta la receta
+-- de la AH de un paso de mucho más adelante (cada tramo compra solo lo suyo). Con la ruta
+-- entera sí: es el «compra también» de la AH
+test("orden de los recados: por tramos, la receta de la AH de 280 no se adelanta al irte", function()
+  local function Rows()
+    local train = TrainRow()
+    local craft = { level = "225", stepRecipe = 12345, title = "Fabrica" }
+    local recipe = { level = "280", recipeName = "Recipe: de 280", sourceKind = "ah", scroll = 99999,
+      title = "Conseguir Recipe: de 280", go = function() return ORG_AH end }
+    return { train, craft, recipe }, train, recipe
+  end
+  local rows, train = Rows()
+  FACTION = "Horde"
+  Boot("scan")
+  UseRealMaps()
+  SIM_POS = NpcWorld(ORG_AH)
+  train.current = true
+  ES.UI.ArrangeTrip(rows, 225, true, true)
+  local cur
+  for _, l in ipairs(rows) do if l.current then cur = l end end
+  expect(cur == train, "por tramos, el paso actual es «%s», no ir al instructor", tostring(cur and cur.title))
+  -- (con la ruta entera, la receta va en el mismo viaje a la AH)
+  local rows2, train2, recipe2 = Rows()
+  train2.current = true
+  ES.UI.ArrangeTrip(rows2, 225, true, false)
+  cur = nil
+  for _, l in ipairs(rows2) do if l.current then cur = l end end
+  expect(cur == recipe2, "con la ruta entera, el paso actual es «%s», no la receta de la AH", tostring(cur and cur.title))
+end, { boot = false })
+
+-- Primeros auxilios por tramos, Alianza: Deneb Walker (Arathi) enseña Experto y vende los
+-- manuales de 180 y 210. Antes se compraban cada uno a su nivel: dos viajes de vuelta
+test("orden de los recados: los manuales de Deneb Walker se compran al entrenar Experto con él", function()
+  local res = SimulateRoute("FirstAid", 1, 270, { faction = "Alliance" })
+  local s = TripSummary(res)
+  for _, m in ipairs(res.moves) do note("%s", m) end
+  expect_eq(s.stuck, "", "atasco")
+  local place, manuals = nil, 0
+  for _, e in ipairs(res.log) do
+    if e.title:find("Experto", 1, true) then place = e.place end
+  end
+  expect(place, "la ruta no entrena Experto")
+  for _, e in ipairs(res.log) do
+    if e.title:find("Manual", 1, true) then
+      manuals = manuals + 1
+      expect_eq(e.place, place, "sitio donde se consigue " .. e.title)
+    end
+  end
+  expect(manuals >= 2, "la ruta solo pide %d manuales", manuals)
+  expect_eq(s.back, 0, "vueltas atrás")
+end, { boot = false })
+
+-- Con la ruta entera, la receta de vendedor de la ciudad de un paso de más adelante se
+-- compra al salir (openspec fewer-route-trips, D9): Alquimia 230-300 de la Horda, en la
+-- AH de Orgrimmar; Recipe: Elixir of Superior Defense (265) la vende Kor'geld, al lado
+local KORGELD, SUPERIOR_DEFENSE_SCROLL, SUNGRASS = 3348, 13478, 8838
+local function SuperiorDefenseRoute()
+  FACTION = "Horde"
+  Boot("scan")
+  UseRealMaps()
+  SIM_POS = NpcWorld(ORG_AH)
+  ES.db.prof.Alchemy = ES.db.prof.Alchemy or {}
+  ES.db.prof.Alchemy.byPhase = false
+  SKILLS[ES.Data.Alchemy.skillLine] = { 230, 300 }
+  OpenPage("Alchemy")
+  local page = ProfessionPage("Alchemy")
+  page.toBox._text = "300"
+  page.toBox._scripts.OnEnterPressed(page.toBox)
+  RunTimers()
+  ES:StartRoute(page)
+  RunTimers()
+  local plan = ES:LockedPlan("Alchemy")
+  local uses = false
+  for _, st in ipairs(plan.steps) do
+    if st.recipe and st.recipe.scroll == SUPERIOR_DEFENSE_SCROLL then uses = true end
+  end
+  expect(uses, "la ruta de Alquimia 230-300 ya no usa Elixir of Superior Defense: la prueba no prueba nada")
+  return plan
+end
+
+local function Current()
+  for _, l in ipairs(ES:RouteLines("Alchemy", { buy = true, lean = true }) or {}) do
+    if l.current then return l end
+  end
+end
+
+test("ruta entera: la receta de 265 que vende Kor'geld se compra al empezar en Orgrimmar", function()
+  local plan = SuperiorDefenseRoute()
+  local cur = Current()
+  expect(cur and cur.scroll == SUPERIOR_DEFENSE_SCROLL, "el paso actual es «%s», no la receta", tostring(cur and TripPlain(cur.title)))
+  expect_eq(cur and cur.go and cur.go(), KORGELD, "a quién lleva la fila")
+  local before = ES.Planner.RouteNeed("Alchemy", plan, 230)[SUNGRASS]
+  BAGS[SUPERIOR_DEFENSE_SCROLL] = 1
+  local after = ES.Planner.RouteNeed("Alchemy", plan, 230)[SUNGRASS]
+  note("Sungrass: %s sin la receta, %s con ella", tostring(before and before.need), tostring(after and after.need))
+  expect(after and (not before or after.need > before.need), "con la receta, la compra no pide el Sungrass de 265 en adelante")
+end, { boot = false })
+
+test("ruta entera: si Kor'geld no tiene la receta, la compra no pide sus materiales", function()
+  local plan = SuperiorDefenseRoute()
+  local before = ES.Planner.RouteNeed("Alchemy", plan, 230)[SUNGRASS]
+  -- Abres a Kor'geld y no la tiene (stock limitado): al cerrarlo se apunta
+  local guid = UnitGUID
+  UnitGUID = function(u) if u == "npc" then return "Creature-0-0-0-0-" .. KORGELD .. "-0" end return guid(u) end
+  OpenMerchant({ { item = 3371, price = 5 } })
+  CloseMerchant()
+  UnitGUID = guid
+  local lacks = ES.Waypoints.vendorLacks[KORGELD]
+  expect(lacks and lacks[SUPERIOR_DEFENSE_SCROLL], "no se apuntó que Kor'geld no tiene la receta")
+  local cur = Current()
+  local to = cur and cur.go and cur.go()
+  expect(not (cur and cur.cityRecipe), "sin existencias, la receta sigue siendo un recado de la ciudad (lleva a %s)",
+    tostring(to and ES.Waypoints.NPC(to) and ES.Waypoints.NPC(to).name))
+  local after = ES.Planner.RouteNeed("Alchemy", plan, 230)[SUNGRASS]
+  expect_eq(after and after.need, before and before.need, "Sungrass que pide la compra sin la receta")
+end, { boot = false })
+
+-- Auditoría: si al cerrar a Kor'geld el juego aún no había cargado algún objeto de su
+-- lista, la receta podía ser ese: no se da por agotada (antes se apuntaba que no la tenía
+-- y la ruta dejaba de llevar a él durante la sesión)
+test("ruta entera: con la lista de Kor'geld sin cargar del todo, la receta no se da por agotada", function()
+  SuperiorDefenseRoute()
+  local guid, itemID = UnitGUID, GetMerchantItemID
+  UnitGUID = function(u) if u == "npc" then return "Creature-0-0-0-0-" .. KORGELD .. "-0" end return guid(u) end
+  GetMerchantItemID = function(i) if i == 2 then return nil end return itemID(i) end -- (la 2.ª, sin cargar)
+  local ok, err = pcall(function()
+    OpenMerchant({ { item = 3371, price = 5 }, { item = SUPERIOR_DEFENSE_SCROLL, price = 5000 } })
+    CloseMerchant()
+  end)
+  UnitGUID, GetMerchantItemID = guid, itemID
+  expect(ok, "abrir y cerrar el vendedor da error: %s", tostring(err))
+  local lacks = ES.Waypoints.vendorLacks[KORGELD]
+  expect(not (lacks and lacks[SUPERIOR_DEFENSE_SCROLL]), "Kor'geld apuntado sin la receta con su lista sin cargar")
+end, { boot = false })
+
+-- Red de seguridad del orden de los recados: si falla con un caso no visto, las filas
+-- quedan como venían (orden, destino y paso actual), el error se apunta en /cj errores y
+-- el asistente sigue: como mucho un paseo de más
+-- Los errores que la prueba provoca a propósito (si no, el lanzador la da por fallida):
+-- los quita de RECORDED_ERRORS y dice cuántos había
+local function TakeExpected(text)
+  local n = 0
+  for i = #RECORDED_ERRORS, 1, -1 do
+    if RECORDED_ERRORS[i]:find(text, 1, true) then n = n + 1 table.remove(RECORDED_ERRORS, i) end
+  end
+  return n
+end
+
+test("orden de los recados: si falla, las filas como venían y el error apuntado", function()
+  FACTION = "Horde"
+  Boot("scan")
+  UseRealMaps()
+  SIM_POS = NpcWorld(ORG_AH)
+  local train, ah = TrainRow(), AHRow()
+  local trainGo, ahGo = train.go, ah.go
+  train.current = true
+  local rows = { train, ah }
+  ES.db.errorLog = nil
+  local first = ES.UI.FirstSite
+  ES.UI.FirstSite = function() error("fallo de prueba en el orden") end
+  local ok, res = pcall(ES.UI.SafeArrangeTrip, rows, 225, true)
+  ES.UI.FirstSite = first
+  expect(ok, "la red de seguridad deja pasar el error: %s", tostring(res))
+  expect_eq(res, false, "dice que el orden ha ido bien")
+  expect(rows[1] == train and rows[2] == ah and #rows == 2, "las filas no quedan como venían")
+  expect(train.current and not ah.current, "el paso actual no queda como venía")
+  expect(train.go == trainGo and ah.go == ahGo, "el destino de las filas no queda como venía")
+  local e = ES.db.errorLog and ES.db.errorLog[1]
+  expect(e and e.kind == "orden de los recados" and e.msg:find("fallo de prueba", 1, true), "el error no se apuntó en /cj errores")
+  TakeExpected("fallo de prueba en el orden")
+end, { boot = false })
+
+test("orden de los recados: si falla, el asistente sigue con un paso actual", function()
+  A = ES.Assistant
+  StartRoute("Tailoring", 1, 75)
+  local first = ES.UI.FirstSite
+  ES.UI.FirstSite = function() error("fallo de prueba en el orden") end
+  local ok, lines = pcall(ES.RouteLines, ES, "Tailoring", { buy = true })
+  local okA, errA = pcall(A.Update)
+  ES.UI.FirstSite = first
+  expect(ok, "las filas de la ruta dan error: %s", tostring(lines))
+  expect(okA, "el asistente da error: %s", tostring(errA))
+  local current
+  for _, l in ipairs(ok and lines or {}) do if l.current then current = l end end
+  expect(current, "la ruta se queda sin paso actual")
+  expect(TakeExpected("fallo de prueba en el orden") > 0, "el orden no llegó a fallar: la prueba no prueba nada")
+end, { state = "scan" })
+
+-- El orden se calcula al rehacer las filas (con cada cambio de las bolsas, una vez), no al
+-- pintar el asistente
+test("orden de los recados: se calcula al rehacer las filas, no al pintar", function()
+  A = ES.Assistant
+  StartRoute("Tailoring", 1, 75)
+  A.Update()
+  RunTimers()
+  local n, first = 0, ES.UI.FirstSite
+  ES.UI.FirstSite = function(...) n = n + 1 return first(...) end
+  IN_COMBAT = true
+  FireEvent("PLAYER_REGEN_DISABLED")
+  IN_COMBAT = false
+  FireEvent("PLAYER_REGEN_ENABLED")
+  RunTimers()
+  expect_eq(n, 0, "veces que se ordenan los recados al repintar")
+  BAGS[2589] = (BAGS[2589] or 0) + 5
+  FireEvent("BAG_UPDATE_DELAYED")
+  RunTimers()
+  expect(n <= 1, "veces que se ordenan los recados con un cambio de las bolsas: %d", n)
+  ES.UI.FirstSite = first
+end, { state = "scan" })
+
+-- La fila "Fabrica N× Bolt of Woolen Cloth" va delante del primer paso que lo usa. Con
+-- la ruta empezada y ese paso hecho, se quedaba allí y nunca era el paso actual: el
+-- asistente mandaba fabricar la Red Woolen Bag sin los Bolt y la ruta se atascaba a 107
+test("ruta empezada: lo que se fabrica antes pasa al paso que aún queda (Bolt para la Red Woolen Bag)", function()
+  local res = SimulateRoute("Tailoring", 100, 150, { faction = "Alliance" })
+  expect_eq(res.stuck or "", "", "atasco")
+  expect_eq(res.reached, 150, "nivel al acabar")
+end, { boot = false })
+
+-- Fabricar junto al instructor lejano (openspec fewer-route-trips, D10). Alquimia 225-275
+-- de la Alianza: tras entrenar Artesano con Shurome (Felwood, lejos de la AH), toca
+-- fabricar y lo siguiente es volver a él a 230. El banner lo dice y no hay flecha a otro
+-- sitio: no se va a la ciudad para volver luego
+local function StayAtShurome()
+  local found
+  SimulateRoute("Alchemy", 225, 275, { faction = "Alliance", whole = true, inspect = function(rank, lines, cur)
+    if not found and cur.stayAt then found = { rank = rank, cur = cur } end
+  end })
+  return found
+end
+
+test("junto a Shurome: el banner dice que a 230 aprendes Draught of Detect Undead allí mismo", function()
+  local f = expect(StayAtShurome(), "fabricando junto a Shurome, el banner no dice qué aprendes allí")
+  local plan = ProfessionPage("Alchemy").plan
+  local at230
+  for _, st in ipairs(plan.steps) do if st.from == 230 then at230 = st end end
+  expect(at230, "la ruta ya no aprende nada a 230: la prueba no prueba nada")
+  expect(f.rank < 230, "lo dice a %d", f.rank)
+  expect_eq(f.cur.stayAt.learnID, at230 and at230.id, "receta que aprendes allí")
+  local sub = tostring(f.cur.bannerSub)
+  expect(sub:find("aquí mismo", 1, true) and sub:find("230", 1, true) and sub:find(tostring(f.cur.stayAt.learnName), 1, true),
+    "el banner no dice qué aprendes ni a qué nivel: «%s»", sub)
+  expect(f.cur.stepRecipe and not f.cur.go, "el paso no es fabricar allí, sin flecha")
+end, { boot = false })
+
+test("fabricar junto al instructor: no en Herrería, Minería ni Cocina", function()
+  for _, p in ipairs({ "Blacksmithing", "Mining", "Cooking" }) do
+    expect(ES.UI.STAY_UNKNOWN_SITE[p], "%s no está en las que no lo sugieren", p)
+  end
+  -- (con Alquimia en la lista, junto a Shurome ya no lo dice)
+  ES.UI.STAY_UNKNOWN_SITE.Alchemy = true
+  local ok, f = pcall(StayAtShurome)
+  ES.UI.STAY_UNKNOWN_SITE.Alchemy = nil
+  if not ok then error(f, 0) end
+  expect(not f, "lo dice a %d en una profesión de la lista", f and f.rank or 0)
+end, { boot = false })
+
+-- (si el aviso falla, sin él: es solo un texto. La ruta sigue y el error, apuntado)
+test("fabricar junto al instructor: si falla, sin el aviso y el error apuntado", function()
+  -- (la tabla de las profesiones sin el aviso solo la mira el aviso: que falle al mirarla)
+  local skip = ES.UI.STAY_UNKNOWN_SITE
+  setmetatable(skip, { __index = function() error("fallo de prueba en el aviso") end })
+  local found, errors, stuck
+  local ok, err = pcall(function()
+    local res = SimulateRoute("Alchemy", 225, 275, { faction = "Alliance", whole = true, inspect = function(rank, lines, cur)
+      if cur.stayAt then found = true end
+      errors = ES.db.errorLog
+    end })
+    stuck = TripSummary(res).stuck
+  end)
+  setmetatable(skip, nil)
+  expect(ok, "la ruta da error: %s", tostring(err))
+  expect_eq(stuck, "", "atasco")
+  expect(not found, "con el fallo, el banner sigue diciendo «Fabrica aquí»")
+  local seen
+  for _, e in ipairs(errors or {}) do if e.kind == "fabricar junto al instructor" then seen = true end end
+  expect(seen, "el error no se apuntó en /cj errores")
+  TakeExpected("fallo de prueba en el aviso")
+end, { boot = false })

@@ -43,6 +43,7 @@ REQUIRED = {
     "vendors": "Vendedores e instructores",
     "options": "Opciones",
     "whatsnew": "Novedades",
+    "trips": "Viajes del asistente",
 }
 TEST_UI = "test_ui"
 MARK = "@@CJ "
@@ -117,6 +118,10 @@ end })
         lua.globals().TOC_FILES = lua.table_from(toc_files())
         run(read(TESTS / "framework.lua"), "=tests/framework.lua")
         run(read(TESTS / "fixtures.lua"), "=tests/fixtures.lua")
+        # Dónde está cada mapa (tools/gen_map_rects.py) y el simulador de recados del
+        # asistente (viajes de las rutas)
+        run(read(TESTS / "maps.lua"), "=tests/maps.lua")
+        run(read(TESTS / "trips.lua"), "=tests/trips.lua")
         run(category_src, "=tests/categories/" + category_name + ".lua")
         lua.execute(RUN_ONE)
 

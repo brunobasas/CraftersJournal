@@ -223,9 +223,11 @@ test("ruta empezada por tramos: la fila del intermedio pide lo del tramo, como l
   RowMatchesBuy(r)
 end, { state = "scan" })
 
-test("ruta empezada con ruta entera: la fila del intermedio pide lo que queda de ruta", function()
+-- Con el colchón de la compra (openspec fewer-route-trips, D8): más que lo de media de
+-- toda la ruta (82 Bolt of Silk Cloth) y lo que da el Silk que pide la compra
+test("ruta empezada con ruta entera: la fila del intermedio pide lo que queda de ruta, con margen", function()
   local r = PrepRoute(false)
-  expect_eq(r.row, r.whole, "intermedios que pide la fila")
+  expect(r.row > r.whole, "la fila pide %d, no más que lo de media de la ruta (%d)", r.row, r.whole)
   RowMatchesBuy(r)
 end, { state = "scan" })
 
@@ -239,7 +241,9 @@ test("cambiar de modo con la ruta empezada cambia la fila del intermedio", funct
     end
   end
   ES.db.prof.Tailoring.byPhase = false
-  expect_eq(Row(), r.whole, "con ruta entera")
+  local whole = Row()
+  expect(whole and whole > r.whole and whole ~= r.row, "con ruta entera pide %s (de media en la ruta %d, en el tramo %d)",
+    tostring(whole), r.whole, r.row)
   ES.db.prof.Tailoring.byPhase = nil
   expect_eq(Row(), r.row, "otra vez por tramos")
 end, { state = "scan" })
@@ -405,6 +409,27 @@ test("sin especialización, ninguna ruta 1-300 usa recetas de especialización",
   end
   expect(#bad == 0, "%d pasos con recetas de especialización:\n    %s", #bad, table.concat(bad, "\n    "))
 end)
+
+-- Thistle Tea solo la aprende el pícaro (Recipe: Thistle Tea sale de su misión): la ruta
+-- de Cocina 1-300 la ponía a todos en 69-100
+local THISTLE_TEA = 9513
+local function UsesThistleTea(plan)
+  for _, s in ipairs(plan.steps) do if s.id == THISTLE_TEA then return true end end
+end
+
+test("Thistle Tea, solo de pícaro: con otra clase no sale ni en la ruta de Cocina", function()
+  expect_eq(CLASS, "WARRIOR", "clase de las pruebas")
+  expect(not ES.Data.Cooking.recipes[THISTLE_TEA], "un guerrero tiene Thistle Tea en los datos de Cocina")
+  expect(not UsesThistleTea(PlanRoute("Cooking", 1, 300)), "la ruta de Cocina 1-300 de un guerrero usa Thistle Tea")
+end)
+
+test("Thistle Tea, solo de pícaro: el pícaro sí la tiene", function()
+  CLASS = "ROGUE"
+  Boot("scan")
+  expect_eq(ES.Data.Cooking.recipes[THISTLE_TEA] and ES.Data.Cooking.recipes[THISTLE_TEA].class, "ROGUE",
+    "Thistle Tea en los datos del pícaro")
+  expect(UsesThistleTea(PlanRoute("Cooking", 1, 300)), "la ruta de Cocina 1-300 del pícaro ya no usa Thistle Tea (con los precios de las pruebas, la mejor en 69-100)")
+end, { boot = false })
 
 test("con una especialización, solo se aprenden sus recetas", function()
   local LW, BS = ES.Data.Leatherworking, ES.Data.Blacksmithing
@@ -1578,10 +1603,23 @@ test("compra por tramos: el tooltip explica el margen (de media, lo que se pide 
   note("%s", found[1].text)
 end, { state = "scan" })
 
-test("con ruta entera, la compra no habla de margen", function()
-  local found, _, rows = MarginTooltips(false)
+-- Con ruta entera también hay margen (openspec fewer-route-trips, D8): el tooltip lo
+-- explica con lo que pide la compra, y sin hablar del tramo siguiente
+test("con ruta entera, el tooltip explica el margen y no habla del tramo siguiente", function()
+  local found, need, rows = MarginTooltips(false)
   expect(rows > 0, "no hay filas de compra: la prueba no prueba nada")
-  expect_eq(#found, 0, "filas que hablan de margen con ruta entera")
+  expect(#found > 0, "ninguna fila de compra explica el margen")
+  local nextPhase = Plain(ES.L["De media hacen falta %d y se piden %d (%d de margen), por si los puntos tardan en subir. Si te sobran, sirven para el tramo siguiente."]):match("%.%s*(.-)$")
+  for _, f in ipairs(found) do
+    expect_eq(f.ask - f.avg, f.extra, "margen de «" .. f.text .. "»")
+    expect(not f.text:find(nextPhase, 1, true), "«%s» habla del tramo siguiente", f.text)
+    local ok = false
+    for _, n in pairs(need) do
+      if n.expected and n.need == f.ask and math.ceil(n.expected - 0.001) == f.avg then ok = true end
+    end
+    expect(ok, "«%s» no cuadra con lo que pide la compra", f.text)
+  end
+  note("%s", found[1].text)
 end, { state = "scan" })
 
 -- Recetas en enfriamiento (Discord: la ruta de Sastrería pedía Mooncloth con ella en
@@ -2406,4 +2444,122 @@ test("ruta: el paso de Wild Leather Leggings paga lo que piden la misión y su c
   expect_eq(step.learnSource, "quest", "de dónde se aprende")
   note("Wild Leather Leggings: %s", step.fee)
   expect(step.fee >= 4000, "el paso cuesta %s: 10 Thick Leather (400c) y 5 Wildvines (1000c) ya son 4000c", step.fee)
+end, { state = "scan" })
+
+---------------------------------------------------------------------------
+-- El instructor de la ruta, fijo desde que se empieza (openspec fewer-route-trips, D5)
+---------------------------------------------------------------------------
+local ORGRIMMAR_AH, ROGVAR_NPC, SHUROME_NPC = 8673, 1386, 259585
+-- En Swamp of Sorrows, lejos de Stonard (más cerca de Rogvar que de Shurome, sin estar a su lado)
+local function NearStonard() return MapToWorld(1435, 0.3, 0.3) end
+
+-- Alquimia de 200 a 300 de la Horda, empezada junto a la AH de Orgrimmar (con el tope de
+-- Experto: la fila de Artesano está por hacer). Devuelve la fila "Entrenar Artesano"
+local function ArtisanRow()
+  FACTION = "Horde"
+  Boot("scan")
+  UseRealMaps()
+  SIM_POS = NpcWorld(ORGRIMMAR_AH)
+  ES.db.prof.Alchemy = ES.db.prof.Alchemy or {}
+  SKILLS[ES.Data.Alchemy.skillLine] = { 200, 225 }
+  OpenPage("Alchemy")
+  local page = ProfessionPage("Alchemy")
+  page.toBox._text = "300"
+  page.toBox._scripts.OnEnterPressed(page.toBox)
+  RunTimers()
+  ES:StartRoute(page)
+  RunTimers()
+  for _, l in ipairs(ES:RouteLines("Alchemy", { lean = true })) do
+    if l.rankCap == 300 and l.go then return l end
+  end
+  expect(false, "sin fila de Artesano en la ruta de Alquimia 200-300")
+end
+
+test("instructor de la ruta: moverse después de empezar no cambia la fila Entrenar", function()
+  local row = ArtisanRow()
+  -- Mirar la fila (su tooltip) no la fija
+  SIM_POS = NpcWorld(ROGVAR_NPC)
+  expect_eq(row.go(true), ROGVAR_NPC, "mirando junto a Rogvar")
+  SIM_POS = NpcWorld(ORGRIMMAR_AH)
+  local first = row.go()
+  expect(first, "sin instructor de Artesano")
+  expect(ES:RouteLock("Alchemy").trainers, "la ruta no guardó el instructor")
+  expect_eq(first, SHUROME_NPC, "Artesano desde Orgrimmar")
+  -- En Swamp of Sorrows, más cerca de Rogvar: antes, la fila cambiaba al más cercano a ti
+  SIM_POS = NearStonard()
+  expect(ES.Waypoints.DistanceTo(ROGVAR_NPC) < ES.Waypoints.DistanceTo(SHUROME_NPC), "la prueba quiere a Rogvar más cerca")
+  expect_eq(row.go(), first, "instructor tras moverte a Swamp of Sorrows")
+  local again
+  for _, l in ipairs(ES:RouteLines("Alchemy", { lean = true })) do if l.rankCap == 300 then again = l end end
+  expect_eq(again.go(), first, "instructor de la fila rehecha")
+  -- Ya junto a otro que lo enseña: ese (estás allí)
+  SIM_POS = NpcWorld(ROGVAR_NPC)
+  expect_eq(row.go(), ROGVAR_NPC, "junto a Rogvar")
+  SIM_POS = NpcWorld(ORGRIMMAR_AH)
+  expect_eq(row.go(), ROGVAR_NPC, "y se queda con él")
+end, { boot = false })
+
+test("instructor de la ruta: una ruta de antes, sin guardados, se rellena sin rehacerse", function()
+  local row = ArtisanRow()
+  local lock = ES:RouteLock("Alchemy")
+  local plan = ES:LockedPlan("Alchemy")
+  lock.trainers = nil
+  local pick = row.go()
+  expect(pick and lock.trainers and next(lock.trainers), "no se guardó el instructor")
+  expect(ES:LockedPlan("Alchemy") == plan, "la ruta se rehizo")
+  SIM_POS = NearStonard()
+  expect_eq(row.go(), pick, "instructor tras moverte")
+end, { boot = false })
+
+test("instructor de la ruta: el guardado del otro bando se cambia", function()
+  local row = ArtisanRow()
+  local lock = ES:RouteLock("Alchemy")
+  local alliance -- un instructor de Artesano de Alquimia de la Alianza
+  for _, id in ipairs(ES.Waypoints.Trainers("Alchemy", 300)) do
+    local npc = ES.Waypoints.NPC(id)
+    if npc and npc.side == "A" then alliance = id end
+  end
+  expect(alliance, "sin instructor de Artesano de la Alianza en los datos")
+  row.go() -- (la fila toca: se fija)
+  for k in pairs(lock.trainers) do lock.trainers[k] = alliance end
+  local pick = row.go()
+  expect(pick and pick ~= alliance, "sigue llevando al de la Alianza")
+  expect_eq(ES.Waypoints.NPC(pick).side ~= "A", true, "el nuevo es de la Horda o neutral")
+  local saved
+  for _, v in pairs(lock.trainers) do if v == pick then saved = true end end
+  expect(saved, "no se guardó el nuevo")
+end, { boot = false })
+
+-- Auditoría: la herramienta que fabrica la ruta (la Runed Truesilver Rod de Encantamiento
+-- desde 200) pasa a "Fabrica 1×" y para el paso que la necesita; con su receta de
+-- instructor hay antes una fila de aprenderla. Si la receta fuera de un vendedor, un
+-- pergamino o un botín, no había fila de conseguirla y el paso se quedaba atascado en
+-- fabricar algo que no sabes: entonces la fila solo lo dice, como antes
+test("herramienta cuya receta no es de instructor: no atasca el paso", function()
+  StartRoute("Enchanting", 200, 300)
+  local function Rows() return ES:RouteLines("Enchanting", { buy = true, lean = true }) end
+  local row
+  -- (la fila pasa a fabricarla cuando la ruta llega a la herramienta sin tenerla)
+  local skill = SKILLS[ES.Data.Enchanting.skillLine]
+  for level = 200, 260 do
+    skill[1] = level
+    for _, l in ipairs(Rows()) do if l.toolCraft then row = l end end
+    if row then note("a %d: %s", level, TripPlain and TripPlain(row.title) or tostring(row.title)) break end
+  end
+  expect(row, "la ruta de Encantamiento 200-300 no fabrica ninguna herramienta: la prueba no prueba nada")
+  if not row then return end
+  local tool = row.toolCraft
+  expect(not ES:IsRecipeKnown(tool.id), "la receta de la herramienta ya se sabe: la prueba no prueba nada")
+  local learnCost = ES.Planner.LearnCost
+  ES.Planner.LearnCost = function(ctx, r, ...)
+    if r == tool.recipe then return 500, "vendor" end
+    return learnCost(ctx, r, ...)
+  end
+  local ok, lines = pcall(Rows)
+  ES.Planner.LearnCost = learnCost
+  expect(ok, "las filas dan error: %s", tostring(lines))
+  if not ok then return end
+  for _, l in ipairs(lines) do
+    expect(not l.toolCraft, "con la receta de vendedor y sin saberla, «%s» pide fabricarla", TripPlain and TripPlain(l.title) or tostring(l.title))
+  end
 end, { state = "scan" })

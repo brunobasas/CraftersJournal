@@ -30,6 +30,8 @@ end
 --   key:       si ya hay una lista de ese tipo con esa clave (la ruta de una profesión,
 --              el mismo cálculo), se sustituye en vez de duplicarla
 --   minusBags: descontar lo que ya llevas (la ruta ya lo descuenta; el lote no)
+-- items.conv (Earn.Shopping: los intermedios que fabricas por el camino) se guarda con
+-- la lista: lo que llevas de ellos cuenta como su material (Status), como en la ruta.
 -- Devuelve la lista, o nil si no hay nada que comprar.
 function Shopping.Add(kind, title, items, opts)
   opts = opts or {}
@@ -46,7 +48,7 @@ function Shopping.Add(kind, title, items, opts)
       m.cost = m.cost + (it.unit or 0) * it.quantity
     end
   end
-  local list = { t = time(), kind = kind, key = opts.key, title = title, items = {} }
+  local list = { t = time(), kind = kind, key = opts.key, title = title, items = {}, conv = items and items.conv }
   for _, m in ipairs(order) do
     -- (lo que llevas no se resta aquí: se cuenta al enseñarla, ver Status)
     local need = math.ceil(m.quantity - 0.001)
@@ -175,7 +177,7 @@ function Shopping.PhaseList(profKey)
   if Shopping.ByPhase(profKey) then
     if not phase then return nil end
     list.phase = phase
-    list.title = string.format(L["%s: tramo %d-%d"], ES:ProfLabel(profKey), phase.from, phase.batchTo or phase.to)
+    list.title = string.format(phase.trip and L["%s: viaje %d-%d"] or L["%s: tramo %d-%d"], ES:ProfLabel(profKey), phase.from, phase.batchTo or phase.to)
       .. (phase.batchTo and L[" · por tandas (en verde)"] or "")
   else
     list.whole = true
@@ -205,7 +207,9 @@ end
 
 -- Estado de toda la lista:
 --   { lists = { { list, items = { { it, bought (lo que llevas para ella), left,
---       converted (de bought, lo que viene de lo ya convertido; solo en las de ruta),
+--       converted (de bought, lo que viene de lo ya convertido; en las de ruta y las que
+--         traen sus intermedios, list.conv), convertedFrom ({ { itemID del intermedio,
+--         n de ellos, units del material } }),
 --       mail (de bought, lo comprado en la AH que sigue en el correo),
 --       stale (precio por unidad de ahora si ya no está el de la lista: StalePrice) } }, done, total, cost } },
 --     done, total (materiales), cost (lo que falta, a los precios de cuando se añadió),
@@ -241,7 +245,8 @@ function Shopping.Status()
   -- intermedios que se cuentan se quitan de lo que llevas, para que no valgan también
   -- en otra lista (Discord: 108 Lesser Magic Essence convertidas no contaban como las 36
   -- Greater de la ruta y la lista volvía a pedirlas)
-  local function TakeConverted(conv, used, itemID, need)
+  -- from: si se da, apunta de qué intermedios sale ({ itemID, n intermedios, units })
+  local function TakeConverted(conv, used, itemID, need, from)
     local got = 0
     for _, x in ipairs(conv.inside[itemID] or {}) do
       if got >= need then break end
@@ -254,6 +259,7 @@ function Shopping.Status()
         Spend(top, spend) -- (lo convertido no se marca como correo: ya dice "de lo convertido")
         used[top] = (used[top] or 0) + spend
         got = got + units
+        if from then from[#from + 1] = { itemID = top, n = spend, units = units } end
       end
     end
     return got
@@ -263,10 +269,11 @@ function Shopping.Status()
     -- (primero lo que llevas tal cual de todos sus materiales; después, lo convertido)
     local have, fromMail = {}, {}
     for i, it in ipairs(list.items) do have[i], fromMail[i] = Take(it.itemID, it.need) end
-    local converted, used = {}, {}
+    local converted, used, from = {}, {}, {}
     if list.conv then
       for i, it in ipairs(list.items) do
-        converted[i] = TakeConverted(list.conv, used, it.itemID, it.need - have[i])
+        from[i] = {}
+        converted[i] = TakeConverted(list.conv, used, it.itemID, it.need - have[i], from[i])
         have[i] = have[i] + converted[i]
       end
     end
@@ -274,6 +281,7 @@ function Shopping.Status()
       local missing = it.need - have[i]
       s.items[#s.items + 1] = { it = it, bought = have[i], left = missing,
         converted = (converted[i] or 0) > 0 and converted[i] or nil,
+        convertedFrom = from[i] and #from[i] > 0 and from[i] or nil,
         mail = fromMail[i] > 0 and fromMail[i] or nil,
         -- (lo de la AH con un escaneo más nuevo que lo da bastante más caro: StalePrice)
         stale = it.source ~= "vendor" and missing > 0

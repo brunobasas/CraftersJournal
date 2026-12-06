@@ -202,9 +202,17 @@ function Craft:Refresh()
     local name, texture = ES.UI.ItemLabel(e.itemID, e.recipe.name)
     row.icon:SetTexture(texture or 134400)
     row.name:SetText(string.format("%d× %s", idea.crafts, name or e.recipe.name))
-    row.qty:SetText(idea.sellWhere == "ah" and string.format(L["vender en la AH · invierte %s"], ES.Money(idea.invest or 0))
-      or string.format(L["vender al vendedor · invierte %s"], ES.Money(idea.invest or 0)))
-    row.cost:SetText(GREEN .. "+" .. ES.Money(idea.profit or 0) .. "|r")
+    -- El beneficio, el del lote entero (las que ya tienes y las que faltan): no baja al
+    -- fabricar. Lo que llevas, como progreso: "tienes 3/15" (Earn.LotValue)
+    local made = idea.made or 0
+    if made > 0 then
+      local q = math.max(1, e.qty or 1)
+      row.qty:SetText(string.format(L["tienes %d/%d · AH · invierte %s"], made * q, (made + idea.crafts) * q, ES.Money(idea.invest or 0)))
+    else
+      row.qty:SetText(idea.sellWhere == "ah" and string.format(L["vender en la AH · invierte %s"], ES.Money(idea.invest or 0))
+        or string.format(L["vender al vendedor · invierte %s"], ES.Money(idea.invest or 0)))
+    end
+    row.cost:SetText(GREEN .. "+" .. ES.Money(idea.lotProfit or idea.profit or 0) .. "|r")
     row:Show()
   end
   for k = shown + 1, MAX_ROWS do

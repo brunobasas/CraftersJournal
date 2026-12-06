@@ -68,6 +68,62 @@ function Earn.SetMinLineStep(i)
   return true
 end
 
+-- Mínimo en porcentaje (CurseForge: «un 10% de rentabilidad: 10s por 1g, 50s por
+-- 5g»): lo que deja una línea sobre lo que inviertes en ella. Lo elige el jugador con
+-- el botón g / % de la cabecera:
+--   ES.db.earnMinMode = "pct" (sin él, solo oro), ES.db.earnMinPct = porcentaje
+-- En porcentaje sigue valiendo también el mínimo en oro (el del modo g): solo con el
+-- porcentaje se llenaba de líneas de cobres, que dejan un 80% de casi nada, y de
+-- materiales baratos para vender (lo que llevas no se invierte: solo tiene el de oro).
+-- Ese porcentaje es también el margen de cada fabricación (MIN_MARGIN, que si no es un
+-- 10% fijo): con un 5% salen las que dejan un 5%
+Earn.MIN_PCT_STEPS = { 0, 5, 10, 15, 20, 25, 30, 40, 50, 75, 100, 150, 200 }
+Earn.DEFAULT_MIN_PCT = 10
+function Earn.MinMode()
+  return ES.db and ES.db.earnMinMode == "pct" and "pct" or "flat"
+end
+function Earn.SetMinMode(mode)
+  mode = mode == "pct" and "pct" or nil
+  if ES.db.earnMinMode == mode then return false end
+  ES.db.earnMinMode = mode
+  Earn:Clear()
+  return true
+end
+function Earn.MinPct()
+  local v = ES.db and ES.db.earnMinPct
+  return type(v) == "number" and v >= 0 and v or Earn.DEFAULT_MIN_PCT
+end
+function Earn.MinPctStep()
+  local i = 1
+  for k, v in ipairs(Earn.MIN_PCT_STEPS) do if v <= Earn.MinPct() then i = k end end
+  return i
+end
+function Earn.SetMinPctStep(i)
+  local steps = Earn.MIN_PCT_STEPS
+  i = math.max(1, math.min(#steps, math.floor((i or 1) + 0.5)))
+  if ES.db.earnMinPct == steps[i] then return false end
+  ES.db.earnMinPct = steps[i]
+  Earn:Clear()
+  return true
+end
+
+-- Lo que se pide a una línea en oro (en los dos modos; el porcentaje, aparte: lo pide
+-- Earn.MeetsMin) y el margen de cada fabricación (fracción)
+function Earn.MinLine()
+  return Earn.MinLineProfit()
+end
+function Earn.Margin()
+  return Earn.MinMode() == "pct" and Earn.MinPct() / 100 or MIN_MARGIN
+end
+
+-- El mínimo como texto: "2g 50s", "10% · 10s", "10%" (sin oro) o "" (sin mínimo)
+function Earn.MinText()
+  local parts = {}
+  if Earn.MinMode() == "pct" and Earn.MinPct() > 0 then parts[1] = string.format("%d%%", Earn.MinPct()) end
+  if Earn.MinLineProfit() > 0 then parts[#parts + 1] = ES.Money(Earn.MinLineProfit()) end
+  return table.concat(parts, " · ")
+end
+
 ---------------------------------------------------------------------------
 -- Tiempo: fabricar también cuesta. 577 Linen Bag al vendedor dejan ~5g, pero son
 -- ~40 min de fabricar: farmeando se saca más (Discord). Las líneas de venta al
@@ -232,6 +288,7 @@ end
 -- para ("margin", "supply" o "max") y el coste { cost, reagents, extra, actions }.
 local function VendorCrafts(idea)
   local ctx, recipe, memo = idea.ctx, idea.e.recipe, {}
+  local margin = Earn.Margin()
   local function At(n)
     if n == 0 then return { cost = 0 } end
     local r = memo[n]
@@ -247,7 +304,7 @@ local function VendorCrafts(idea)
     if not cur.cost or not prev.cost then return false, "supply" end
     if not WithinSupply(ctx, cur.extra) then return false, "supply" end
     local marginal = cur.cost - prev.cost
-    if idea.sale - marginal < math.max(MIN_PROFIT, MIN_MARGIN * marginal) then return false, "margin" end
+    if idea.sale - marginal < math.max(MIN_PROFIT, margin * marginal) then return false, "margin" end
     return true
   end
   local ok, why = Fits(1)
@@ -287,6 +344,7 @@ function Earn.CostIdea(idea)
     idea.crafts, idea.limit, idea.why2, idea.fewer = n, limit, nil, nil
     idea.invest = at.cost or 0
     idea.profit = idea.sale * n - idea.invest
+    idea.made, idea.lotProfit, idea.lotInvest = 0, idea.profit, idea.invest
     idea.reagents, idea.extra, idea.actions = at.reagents or {}, at.extra or {}, at.actions
     Earn.Timing(idea)
     return
@@ -294,16 +352,19 @@ function Earn.CostIdea(idea)
   local haveCrafts = math.floor(idea.have / math.max(1, e.qty))
   local n = math.max(0, idea.wanted - haveCrafts)
   idea.why2 = haveCrafts > 0 and not idea.cooldown and string.format(L["Ya tienes %d: se fabrican solo las que faltan."], idea.have) or nil
+  -- Las del lote que ya tienes (las de enfriamiento son de una en una: no hay lote)
+  idea.made = idea.cooldown and 0 or haveCrafts
   if n == 0 then
     idea.crafts, idea.invest, idea.profit, idea.reagents, idea.extra = 0, 0, 0, {}, {}
     idea.seconds, idea.gph = 0, nil
+    Earn.LotValue(idea)
     return
   end
   local cost, reagents, extra, actions = ES.Planner.RecipeCost(idea.ctx, e.recipe, n, {})
-  local start = n
+  local start, margin = n, Earn.Margin()
   -- (cost es el de las n juntas: el margen se mide sobre él, el mínimo por fabricación).
   -- La cantidad elegida por ti no se reduce: se enseña lo que deja, aunque sea poco
-  while not idea.custom and n > 1 and (not cost or idea.sale * n - cost < math.max(MIN_PROFIT * n, MIN_MARGIN * cost)) do
+  while not idea.custom and n > 1 and (not cost or idea.sale * n - cost < math.max(MIN_PROFIT * n, margin * cost)) do
     n = math.max(1, math.floor(n / 2))
     cost, reagents, extra, actions = ES.Planner.RecipeCost(idea.ctx, e.recipe, n, {})
   end
@@ -311,6 +372,7 @@ function Earn.CostIdea(idea)
   idea.crafts = n
   idea.invest = cost or e.cost * n
   idea.profit = idea.sale * n - idea.invest
+  Earn.LotValue(idea)
   idea.reagents, idea.extra = reagents or e.reagents, extra or {}
   -- Lo que de verdad se compra: también los materiales de lo que fabricas tú por el
   -- camino (Bolt of Mageweave -> su Mageweave Cloth), no solo los de la receta
@@ -318,12 +380,37 @@ function Earn.CostIdea(idea)
   Earn.Timing(idea)
 end
 
--- Lo que deja una línea del lote: el beneficio de sus fabricaciones; si ya las
--- tienes hechas (no hay que fabricar), lo que dejan las que llevas
+-- El lote entero de una línea de la AH: las que faltan por fabricar (crafts, profit,
+-- invest) más las que ya tienes (made), a lo que cuesta una. Es lo que se enseña: al
+-- fabricar, las que faltan bajan, pero el lote (y su beneficio) sigue igual. Antes
+-- salía el beneficio de las que faltan y bajaba con cada fabricación, como si se
+-- perdiera dinero (Discord)
+function Earn.LotValue(idea)
+  local made, cost = idea.made or 0, idea.e.cost or 0
+  idea.lotProfit = (idea.profit or 0) + made * ((idea.sale or 0) - cost)
+  idea.lotInvest = (idea.invest or 0) + made * cost
+end
+
+-- Lo que deja una línea del lote: el beneficio del lote entero (lo que fabricas más lo
+-- que ya tienes); si ya las tienes todas (no hay que fabricar), lo que dejan las que llevas
 function Earn.LineValue(idea)
   if idea.sellWhere == "vendor" then return idea.profit or 0 end
-  if idea.crafts and idea.crafts > 0 then return idea.profit or 0 end
+  if idea.crafts and idea.crafts > 0 then return idea.lotProfit or idea.profit or 0 end
   return (idea.e.profit or 0) * math.floor((idea.have or 0) / math.max(1, idea.e.qty))
+end
+
+-- ¿Llega una línea al mínimo de la cabecera? Lo que deja (LineValue), en oro; y en
+-- porcentaje, además, lo que deja sobre lo que inviertes (si ya las tienes hechas, sobre
+-- lo que costaron)
+function Earn.MeetsMin(idea)
+  local value = Earn.LineValue(idea)
+  if value < Earn.MinLineProfit() then return false end
+  if Earn.MinMode() ~= "pct" then return true end
+  local invest = idea.lotInvest or idea.invest or 0
+  if idea.sellWhere ~= "vendor" and not (idea.crafts and idea.crafts > 0) then
+    invest = (idea.e.cost or 0) * math.floor((idea.have or 0) / math.max(1, idea.e.qty))
+  end
+  return value >= invest * Earn.MinPct() / 100 - 1e-6
 end
 
 -- Todas las ideas, ordenadas por puntuación. Caché por escaneo, reputación,
@@ -407,9 +494,14 @@ function Earn.FromBags(shopping)
 end
 
 -- Lo que hay que comprar (AH y vendedor) para unas ideas ya costeadas, juntando cada
--- material: { itemID, quantity, total, source, unit }, de más a menos caro
+-- material: { itemID, quantity, total, source, unit }, de más a menos caro.
+-- list.conv: los intermedios que fabricas por el camino (Planner.Conversions), para que
+-- la Lista de compra cuente lo que ya llevas de ellos como su material. Discord: 34 Bolt
+-- of Runecloth en las bolsas y la lista del lote seguía pidiendo los 500 Runecloth de
+-- los 100 Bolts de las Runecloth Reagent Bag (la de la ruta sí los contaba)
 function Earn.Shopping(ideas)
   local need, list = {}, {}
+  local crafted, craftedOf = {}, {}
   local function Need(itemID, source, qty, cost)
     local n = need[itemID]
     if not n then
@@ -423,8 +515,23 @@ function Earn.Shopping(ideas)
     if idea.actions then
       -- Las compras (AH y vendedor) de todas sus fabricaciones, también las de los
       -- materiales que fabricas tú (un Bolt of Mageweave se compra como Mageweave Cloth)
+      local ctx = idea.ctx
       for _, a in ipairs(idea.actions) do
-        if a.kind == "ah" or a.kind == "vendor" then Need(a.item, a.kind, a.qty, a.cost or 0) end
+        if a.kind == "ah" or a.kind == "vendor" then
+          Need(a.item, a.kind, a.qty, a.cost or 0)
+        elseif a.kind == "craft" and a.item ~= idea.itemID and (a.qty or 0) > 0 and ctx then
+          -- (las de otra profesión, Smelt Mithril para Herrería, están en ctx.foreign)
+          local r = (ctx.data and ctx.data.recipes and ctx.data.recipes[a.recipe]) or (ctx.foreign and ctx.foreign[a.recipe])
+          if r and r.r and r.out then
+            local c = craftedOf[a.item]
+            if not c then
+              c = { itemID = a.item, recipe = r, quantity = 0 }
+              craftedOf[a.item] = c
+              crafted[#crafted + 1] = c
+            end
+            c.quantity = c.quantity + a.qty
+          end
+        end
       end
     else
       -- idea.reagents ya va para todas sus fabricaciones
@@ -438,6 +545,10 @@ function Earn.Shopping(ideas)
     list[#list + 1] = n
   end
   table.sort(list, function(a, b) return a.total > b.total end)
+  if #crafted > 0 then
+    for _, c in ipairs(crafted) do c.quantity = math.ceil(c.quantity - 0.001) end
+    list.conv = ES.Planner.Conversions({ crafted = crafted })
+  end
   return list
 end
 
@@ -461,7 +572,7 @@ Earn.LEARN_MIN_LISTINGS = 3
 -- `cooldown`: receta con enfriamiento (Mooncloth): una al día, así que se cuenta 1
 -- fabricación y lo que cuesta aprenderla se recupera en días
 function Earn.AddLearnable(res, e, profKey, rank, minLine, cooldown)
-  if not (e.cost and e.profit and e.profit >= math.max(MIN_PROFIT, e.cost * MIN_MARGIN)) then return end
+  if not (e.cost and e.profit and e.profit >= math.max(MIN_PROFIT, e.cost * Earn.Margin())) then return end
   if cooldown and e.sellWhere ~= "ah" then return end
   local idea = { e = e, profKey = profKey, itemID = e.itemID, sellWhere = e.sellWhere, learnable = true,
     need = e.learn or 1, rank = rank, cooldown = cooldown or nil }
@@ -512,13 +623,13 @@ end
 
 function Earn:Ideas()
   local scan = ES.db.scans and ES.db.scans[ES:RealmKey()]
-  local minLine = Earn.MinLineProfit()
-  local stamp = table.concat({ scan and scan.time or 0, ES:RealmKey(), ES.repStamp or "", minLine,
+  local minLine, margin = Earn.MinLine(), Earn.Margin()
+  local stamp = table.concat({ scan and scan.time or 0, ES:RealmKey(), ES.repStamp or "", minLine, Earn.MinText(),
     ES.SpecStamp and ES:SpecStamp() or "" }, ":")
   -- (y si una con enfriamiento ya está lista desde entonces, otra vez)
   if cache and cache.stamp == stamp and not (cache.cdNext and time() >= cache.cdNext) then return cache end
   local res = { stamp = stamp, ideas = {}, avoided = {}, vendor = {}, learnable = {}, scanTime = scan and scan.time, profs = Earn.MyProfessions(), known = 0,
-    minLine = minLine, hidden = 0, removed = 0, cdProfit = {} }
+    minLine = minLine, minText = Earn.MinText(), hidden = 0, removed = 0, cdProfit = {} }
   for _, profKey in ipairs(res.profs) do
     local data = ES.Data[profKey]
     local rank = ES:GetProfessionSkill(data.skillLine) or 0
@@ -540,7 +651,7 @@ function Earn:Ideas()
         Earn.AddLearnable(res, e, profKey, rank, minLine, cooldown)
       elseif e.learnSource == "known" then
         res.known = res.known + 1
-        if usable and e.cost and e.profit and e.profit >= math.max(MIN_PROFIT, e.cost * MIN_MARGIN) then
+        if usable and e.cost and e.profit and e.profit >= math.max(MIN_PROFIT, e.cost * margin) then
           local idea = { e = e, profKey = profKey, itemID = e.itemID, sellWhere = e.sellWhere, unitCost = e.cost,
             cooldown = cooldown or nil, cdUnknown = cooldown and cdLeft == nil or nil }
           if idea.sellWhere == "ah" then
@@ -584,7 +695,7 @@ function Earn:Ideas()
           elseif idea.verdict ~= "avoid" and not idea.tsmAvoid then
             Earn.CostIdea(idea)
             -- (la que elegiste tú se queda aunque baje del mínimo: si no, desaparecía al pulsar −)
-            if idea.custom or Earn.LineValue(idea) >= minLine then
+            if idea.custom or Earn.MeetsMin(idea) then
               idea.score = idea.profit * ((idea.verdict == "watch" or idea.verdict == "unknown") and WATCH_WEIGHT or 1)
               res.ideas[#res.ideas + 1] = idea
             else
@@ -621,11 +732,12 @@ function Earn:Ideas()
     if #res.batch >= BATCH_SIZE then break end
     Earn.CostIdea(idea)
     -- (con los materiales que ya compran las anteriores puede quedarse por debajo del mínimo)
-    if idea.custom or ((idea.crafts == 0 or idea.profit > 0) and Earn.LineValue(idea) >= minLine) then
+    if idea.custom or ((idea.crafts == 0 or idea.profit > 0) and Earn.MeetsMin(idea)) then
       res.batch[#res.batch + 1] = idea
       idea.inBatch = true
       res.invest = res.invest + idea.invest
-      res.profit = res.profit + idea.profit
+      -- (lo que inviertes es lo que te falta por pagar; el beneficio, el del lote entero)
+      res.profit = res.profit + (idea.lotProfit or idea.profit)
       -- Lo que compra esta receta ya no está para las siguientes (en todas las profesiones)
       for key, q in pairs(idea.extra or {}) do
         if type(key) == "number" and key > 0 then
@@ -658,10 +770,10 @@ function Earn:Ideas()
   res.vendor = {}
   for _, idea in ipairs(vendor) do
     Earn.CostIdea(idea)
-    if idea.crafts > 0 and Earn.LineValue(idea) >= minLine and Earn.FastEnough(idea) then
+    if idea.crafts > 0 and Earn.MeetsMin(idea) and Earn.FastEnough(idea) then
       idea.shopping = Earn.Shopping({ idea })
       res.vendor[#res.vendor + 1] = idea
-    elseif idea.crafts > 0 and Earn.LineValue(idea) >= minLine then
+    elseif idea.crafts > 0 and Earn.MeetsMin(idea) then
       -- (no compensa el tiempo: no se cuenta en "por debajo del mínimo", que habla
       -- del beneficio mínimo de la cabecera)
       res.slow = (res.slow or 0) + 1
@@ -911,7 +1023,7 @@ function Earn:Leftovers()
   end
   local scan = ES.db.scans and ES.db.scans[ES:RealmKey()]
   local list, hidden = {}, 0
-  local minLine = Earn.MinLineProfit()
+  local minLine = Earn.MinLine()
   for id in pairs(BagItems()) do
     if not used[id] and ES.History:IsTracked(id) and not IsAmmo(id) and not Earn.IsItemHidden(id) then
       local count = ES:ItemCount(id)

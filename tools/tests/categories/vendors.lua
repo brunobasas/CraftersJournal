@@ -339,3 +339,125 @@ test("vender o comprar: la ventana del vendedor se repinta una vez", function()
   expect_eq(n, 1, "repintados de la ventana del vendedor por una venta")
   CloseMerchant()
 end, { state = "scan" })
+
+---------------------------------------------------------------------------
+-- Distancias entre PNJ con los mapas de verdad (tools/tests/maps.lua, UseRealMaps):
+-- sitios, cruzar de continente e instructores lejos (openspec fewer-route-trips, D1, D6)
+---------------------------------------------------------------------------
+local THATHUNG, WABANG, KORGELD = 8673, 8724, 3348 -- subastadores y vendedor de reactivos de Orgrimmar
+local SHUROME, ROGVAR, KYLANNA = 259585, 1386, 7948 -- Alquimia Artesano: Felwood, Stonard, Feathermoon
+local CRYSTAL_VIAL = 3371
+
+test("distancias: la AH y el vendedor de Orgrimmar son un sitio; Shurome, lejos de todo", function()
+  FACTION = "Horde"
+  Boot("scan")
+  UseRealMaps()
+  local WP = ES.Waypoints
+  local d = WP.Between(THATHUNG, KORGELD)
+  expect(d > 50 and d <= WP.PLACE_YARDS, "Thathung y Kor'geld a %.0f yd (mismo sitio: a menos de %d)", d, WP.PLACE_YARDS)
+  expect(WP.SamePlace(THATHUNG, WABANG), "dos subastadores de Orgrimmar no son el mismo sitio")
+  -- El buzón más cercano a la AH, en el mismo sitio
+  local box, boxD
+  for _, id in ipairs(ES.Data.Mailboxes or {}) do
+    local b = WP.Between(THATHUNG, id)
+    if not boxD or b < boxD then box, boxD = id, b end
+  end
+  expect(box and boxD <= WP.PLACE_YARDS, "sin buzón a menos de %d yd de la AH de Orgrimmar (%s)", WP.PLACE_YARDS, tostring(boxD))
+  -- Shurome (Felwood): ningún vendedor de Crystal Vial a menos de FAR_YARDS (el más
+  -- cercano, Dala Fairmaw en Mount Hyjal, a unas 600 yd: antes de que el simulador
+  -- tuviera los mapas de Forever, Mount Hyjal no tenía sitio y salía a más de 1000)
+  local near, nearest = math.huge, nil
+  for _, v in ipairs(WP.Vendors(CRYSTAL_VIAL) or {}) do
+    local b = WP.Between(SHUROME, v)
+    if b < near then near, nearest = b, v end
+  end
+  expect(near > WP.FAR_YARDS and near < math.huge, "el vendedor de viales más cercano a Shurome está a %.0f yd", near)
+  note("vendedor de viales más cercano a Shurome: %s", tostring(nearest and WP.NPC(nearest) and WP.NPC(nearest).name))
+  -- Otro continente: el coste de cruzar más lo que hay desde donde llegas
+  local cross = WP.Between(THATHUNG, ROGVAR)
+  expect(cross > WP.CROSS_YARDS and cross < WP.CROSS_YARDS + 5000, "de Orgrimmar a Stonard: %.0f yd", cross)
+  note("Thathung-Kor'geld %.0f yd, buzón %.0f yd, viales desde Shurome %.0f yd, a Stonard %.0f yd", d, boxD, near, cross)
+end, { boot = false })
+
+test("instructor lejos: Shurome, Rogvar y Kylanna sí; los de las capitales, no", function()
+  FACTION = "Horde"
+  Boot("scan")
+  UseRealMaps()
+  local WP = ES.Waypoints
+  expect_eq(WP.IsFar(SHUROME), true, "Shurome (Felwood)")
+  expect_eq(WP.IsFar(ROGVAR), true, "Rogvar (Stonard)")
+  -- Los instructores de Alquimia de Orgrimmar (la AH de la Horda a menos de FAR_YARDS)
+  local inCity = 0
+  for _, id in ipairs(WP.Trainers("Alchemy", 1)) do
+    local npc = WP.NPC(id)
+    if npc and npc.map == 1454 then
+      inCity = inCity + 1
+      expect_eq(WP.IsFar(id), false, "instructor de Alquimia de Orgrimmar " .. id)
+    end
+  end
+  expect(inCity > 0, "sin instructores de Alquimia en Orgrimmar")
+  FACTION = "Alliance"
+  Boot("scan")
+  UseRealMaps()
+  expect_eq(ES.Waypoints.IsFar(KYLANNA), true, "Kylanna Windwhisper (Feathermoon)")
+end, { boot = false })
+
+test("el más cercano en el otro continente: se elige uno (Artesano de la Alianza desde Stormwind)", function()
+  FACTION = "Alliance"
+  Boot("scan")
+  UseRealMaps()
+  local WP = ES.Waypoints
+  SIM_POS = NpcWorld(TripStart("Alliance"))
+  -- Los de Artesano de Alquimia de la Alianza están en Kalimdor: antes no se elegía
+  -- ninguno y la fila "Entrenar Artesano" se quedaba sin destino
+  local list = WP.Usable(WP.Trainers("Alchemy", 300))
+  local here = 0
+  for _, id in ipairs(list) do
+    local w = WP.WorldOf(id)
+    if w and w[1] == SIM_POS[1] then here = here + 1 end
+  end
+  expect(#list > 1 and here == 0, "la prueba quiere varios instructores, ninguno en tu continente (%d, %d aquí)", #list, here)
+  local pick = WP.Nearest(list)
+  expect(pick, "ningún instructor de Artesano elegido desde Stormwind")
+  -- El más cercano a donde llega el barco (Auberdine): Shurome, en Felwood, antes que Kylanna
+  expect_eq(pick, SHUROME, "instructor de Artesano desde Stormwind")
+end, { boot = false })
+
+-- Las filas «Entrenar Artesano» con un instructor y la de comprar los Crystal Vial, como
+-- las deja el asistente (ArrangeTrip), con el jugador en la AH de Orgrimmar
+local REAL_CRYSTAL_VIAL = 8925
+local function TrainerAndVials(trainer)
+  FACTION = "Horde"
+  Boot("scan")
+  UseRealMaps()
+  SIM_POS = NpcWorld(THATHUNG)
+  local train = { level = "225", rankCap = 300, current = true, title = "Entrenar Artesano",
+    go = function() return trainer end }
+  local vials = { level = "225", buyRow = "vendor", title = "Compra Crystal Vial",
+    buyItems = { { itemID = REAL_CRYSTAL_VIAL, quantity = 40 } }, go = function() return ES.Waypoints.VendorFor({ REAL_CRYSTAL_VIAL }) end }
+  local lines = { train, vials }
+  ES.UI.ArrangeTrip(lines, 225)
+  return lines, train, vials
+end
+
+test("vendedor junto al instructor: con Rogvar, los viales van detrás de él y al vendedor de Stonard", function()
+  local lines, train, vials = TrainerAndVials(ROGVAR)
+  local WP = ES.Waypoints
+  expect(lines[1] == train and lines[2] == vials, "la fila de los viales no va detrás de la de entrenar")
+  expect(vials.nearTrainer, "la fila de los viales no se tomó como del instructor")
+  local to = vials.go()
+  expect(to and WP.Between(to, ROGVAR) <= WP.NEAR_YARDS, "los viales llevan a %s, a %.0f yd de Rogvar",
+    tostring(to and WP.NPC(to).name), to and WP.Between(to, ROGVAR) or -1)
+  expect(train.current, "el paso actual no es entrenar (los viales son de allí)")
+end, { boot = false })
+
+test("vendedor junto al instructor: con Shurome, sin vendedor cerca, los viales se compran antes en la ciudad", function()
+  local lines, train, vials = TrainerAndVials(SHUROME)
+  local WP = ES.Waypoints
+  expect(lines[1] == vials, "la fila de los viales no va antes que la de entrenar")
+  expect(not vials.nearTrainer, "la fila de los viales se tomó como del instructor (Felwood no tiene)")
+  expect(vials.current, "el paso actual no es comprar los viales (estás en Orgrimmar)")
+  local to = vials.go()
+  expect(to and WP.Between(to, THATHUNG) <= WP.PLACE_YARDS, "los viales llevan a %s, a %.0f yd de la AH",
+    tostring(to and WP.NPC(to).name), to and WP.Between(to, THATHUNG) or -1)
+end, { boot = false })

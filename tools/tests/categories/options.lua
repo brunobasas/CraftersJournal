@@ -634,3 +634,44 @@ test("/cj sonda: apunta solo encendida", function()
   SlashCmdList.CRAFTERSJOURNAL("sonda borrar")
   expect_eq(#ES.db.devProbe.events, 0, "borrar")
 end)
+
+-- Profesiones: «Parar de fabricar al llegar al tope o al final de la ruta» (ES.db.noCraftStop,
+-- ES:CheckCraftStop). Activada por defecto; desactivada, la fabricación en serie sigue
+test("parar de fabricar al llegar al tope: se quita en las opciones", function()
+  local opt
+  for _, o in ipairs(ES.OPTIONS) do if o.key == "noCraftStop" then opt = o end end
+  expect(opt and opt.cat == "professions", "falta la opción en la categoría Profesiones")
+  local line = ES.Data.Alchemy.skillLine
+  local stopped = 0
+  C_TradeSkillUI = C_TradeSkillUI or {}
+  C_TradeSkillUI.GetRecipeRepeatCount = function() return 5 end
+  C_TradeSkillUI.StopRecipeRepeat = function() stopped = stopped + 1 end
+  local function ReachCap()
+    SKILLS[line] = { 148, 150 }
+    ES:CheckCraftStop()
+    SKILLS[line] = { 150, 150 }
+    ES:CheckCraftStop()
+  end
+  -- Por defecto: para al llegar al tope
+  expect(ES.db.noCraftStop == nil, "debería venir activada")
+  ReachCap()
+  expect_eq(stopped, 1, "activada: para al llegar al tope")
+  -- Desmarcada en la ventana de opciones: no para ni avisa
+  ES:OpenOptions("professions")
+  RunTimers()
+  local cb
+  for _, c in ipairs(ES:OptionsWindow().checks) do if c.option.key == "noCraftStop" then cb = c end end
+  expect(cb and cb:GetChecked(), "la casilla debería salir marcada")
+  cb:SetChecked(false)
+  cb:GetScript("OnClick")(cb)
+  expect_eq(ES.db.noCraftStop, true, "guardada desactivada")
+  for i = #PRINTS, 1, -1 do PRINTS[i] = nil end
+  ReachCap()
+  expect_eq(stopped, 1, "desactivada: no debería parar")
+  expect(not table.concat(PRINTS, "\n"):find("parado", 1, true), "desactivada: no debería avisar")
+  -- Otra vez marcada: vuelve a parar
+  cb:SetChecked(true)
+  cb:GetScript("OnClick")(cb)
+  ReachCap()
+  expect_eq(stopped, 2, "activada otra vez: para")
+end)

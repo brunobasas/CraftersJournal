@@ -157,6 +157,11 @@ SCROLL_SKILL_HOTFIXES = {
 TOOL_HOTFIXES = {
     1263056: 375,  # Arcane Salvager: Runed Golden Rod (era Runed Truesilver Rod), 10 nov
 }
+# Recetas que solo aprende una clase: {spell: clase de UnitClass}. En el cliente no se ve
+# (la ClassMask de SkillLineAbility es 0): la clase la pide el pergamino o su misión
+CLASS_ONLY = {
+    9513: "ROGUE",  # Thistle Tea: misión de pícaro (Recipe: Thistle Tea), 5 dic
+}
 # Ya no se ligan al recogerlo (10 nov): Swiftfeather Arrow, Swiftstrike Shot
 NOT_BOP_HOTFIXES = {274387, 274388}
 FOREVER_FEES = HERE / "forever" / "trainer_fees.csv"
@@ -772,6 +777,7 @@ def main():
         "-- r = { {itemID, cantidad} }; out = { itemID, cantidad }",
         "-- sq / oq = calidad del pergamino / de lo fabricado (0 pobre, 1 común, 2 poco común, 3 raro, 4 épico)",
         "-- faction = bando que puede aprenderla, si solo es de uno",
+        "-- class = clase que puede aprenderla, si solo es de una (UnitClass, en inglés y mayúsculas)",
         "-- bop = lo fabricado se liga al recogerlo: no se puede vender en la AH (sí al vendedor)",
         "-- favor / favorRep = se compra con Merchant's Favor en el campamento de tu bando, y la reputación que pide",
         "-- train ajustado a Forever: nivel de Classic menos lo que Forever bajó la amarilla de esa receta",
@@ -905,6 +911,8 @@ def main():
         faction = faction_of(sla[sid])
         if faction:
             parts.append(f'faction = "{faction}"')
+        if sid in CLASS_ONLY:
+            parts.append(f'class = "{CLASS_ONLY[sid]}"')
         parts.append("r = { " + ", ".join("{ %d, %d }" % rq for rq in reagents) + " }")
         if sid in tools:
             parts.append(f"tool = {tools[sid]}")

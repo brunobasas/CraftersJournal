@@ -178,7 +178,7 @@ local function GoFor(e, s)
   if (s.kind == "vendor" or s.kind == "rep" or (s.kind == "favor" and #s.vendors > 0)) and e.recipe.scroll then
     return WP.Target("vendor", e.recipe.scroll)
   end
-  if s.kind == "quest" then return function() return WP.Nearest(s.quest.starters) end end
+  if s.kind == "quest" then return function() return WP.QuestStarter(s.quest) end end
   if s.kind == "drop" and s.drops.npcs[1] then return function() return WP.Nearest(s.drops.npcs) end end
 end
 
