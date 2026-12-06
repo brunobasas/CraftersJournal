@@ -217,6 +217,36 @@ local function RowMatchesBuy(r)
     "la fila pide %d (son %s de material) y la compra %d", r.row, tostring(r.row * r.per), r.buy)
 end
 
+-- Pasado el paso que lo fabrica, el intermedio que aún falta para los siguientes es el
+-- paso actual (Bolt of Silk Cloth del paso de 120 estando en 131: el asistente seguía en
+-- el paso de 131 sin poder fabricarlo)
+test("ruta empezada: el intermedio de un paso ya pasado que aún falta es el paso actual", function()
+  local r = PrepRoute(false)
+  local c = r.plan.crafted[1]
+  local at
+  for _, l in ipairs(r.page.lines or {}) do
+    if l.item == r.item and l.stepRecipe then at = tonumber(l.level) break end
+  end
+  local passed
+  for _, st in ipairs(r.plan.steps) do
+    if st.from == at then passed = st end
+  end
+  expect(passed and passed.to < 150, "no hay paso de %s antes de 150 tras el que seguir", tostring(at))
+  KNOWN_SPELLS[c.recipe.id] = true
+  BAGS[r.raw] = c.recipe.r[1][2]
+  SKILLS[ES.Data.Tailoring.skillLine] = { passed.to, 150 }
+  FireEvent("SKILL_LINES_CHANGED")
+  RunTimers()
+  local row, cur
+  -- (sin las filas de compra: al empezar el tramo, comprar va delante)
+  for _, l in ipairs(ES:RouteLines("Tailoring") or {}) do
+    if l.item == r.item and l.stepRecipe and not row then row = l end
+    if l.current and not cur then cur = l end
+  end
+  row = expect(row, "a %d ya no sale la fila de fabricar %d", passed.to, r.item)
+  expect(row == cur, "a %d el paso actual es «%s», no «%s»", passed.to, tostring(cur and cur.title), tostring(row.title))
+end, { state = "scan" })
+
 test("ruta empezada por tramos: la fila del intermedio pide lo del tramo, como la compra", function()
   local r = PrepRoute(nil)
   expect(r.row < r.whole, "la fila pide %d, los de toda la ruta (%d), no los del tramo", r.row, r.whole)
