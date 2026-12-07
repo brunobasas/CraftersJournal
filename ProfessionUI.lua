@@ -4626,6 +4626,9 @@ local function RouteLines(plan, page, opts)
   local prepShown = {} -- (la fila de aprender la receta de un intermedio, una vez)
   local learnLeft = {} -- [receta] = paso ya pasado que llevaba la fila de aprenderla
   local routeSecs = 0 -- lo que queda de fabricar en toda la ruta (fila del total)
+  -- Lo de antes de un paso ya pasado que aún falta (los Bolt of Silk Cloth del paso de
+  -- 120 estando en 131): es el paso actual, por delante del paso en el que estás
+  local carryPrep = false
   for i, st in ipairs(plan.steps) do
     while events[ev] and events[ev].skill <= st.from do AddEvent(events[ev]) ev = ev + 1 end
     -- Ruta fijada: los pasos que ya has pasado se marcan hechos (sin fila de aprender)
@@ -4634,7 +4637,7 @@ local function RouteLines(plan, page, opts)
     local inStep = locked and not done and (page.from or 0) >= st.from and (page.from or 0) < st.to
     -- Lo que hay que fabricar antes: en el paso actual, la primera que te falta es
     -- el paso en el que estás (antes que aprender la receta o fabricarla)
-    local prepPending = false
+    local prepPending = carryPrep
     local afterStep = {} -- (lo que se fabrica más tarde: después de la fila del paso)
     for _, c0 in ipairs(craftBefore[i] or {}) do
       -- Ruta empezada: lo que gastan los niveles que te QUEDAN, no los de toda la ruta
@@ -4701,6 +4704,12 @@ local function RouteLines(plan, page, opts)
       local current, prepLater
       if later then
         current = locked and not rankPending and (page.from or 0) >= later and (page.from or 0) < st.to and missing > 0
+      elseif done then
+        -- (sin materiales para ni uno: no para la ruta; la compra lo pide al hacer falta)
+        current = not carryPrep and not rankPending and missing > 0 and not conversion and recipeID
+          and ES:IsRecipeKnown(recipeID) and not (ES.CraftableFromBags and ES.CraftableFromBags(recipeID) == 0)
+          and true or false
+        if current then carryPrep = true end
       else
         current = inStep and not rankPending and not prepPending and missing > 0
         -- No puedes fabricar ni uno (sin sus materiales) pero sí el paso: no te quedas

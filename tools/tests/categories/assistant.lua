@@ -142,11 +142,28 @@ test("ojeando una compra de la AH con la AH abierta: el clic compra", function()
   f.banner._scripts.OnClick(f.banner, "LeftButton")
   expect_eq(bought, 1, "compras abiertas con el clic")
   expect_eq(other, 0, "clics al paso actual")
-  -- Ojeando un paso sin compra: el clic vuelve al actual
+  -- Ojeando un paso sin clic propio: el clic vuelve al actual
   f.arrows.next._scripts.OnClick(f.arrows.next)
   expect_eq(st.peek, 3, "paso ojeado")
   f.banner._scripts.OnClick(f.banner, "LeftButton")
-  expect(st.peek == nil, "el clic ojeando la fabricación no vuelve al paso actual")
+  expect(st.peek == nil, "el clic ojeando un paso sin clic propio no vuelve al paso actual")
+end)
+
+test("ojeando un paso de fabricar: el clic fabrica", function()
+  A = ES.Assistant
+  SecretNav()
+  local crafted = 0
+  ES.RouteLines = function() return {
+    { level = "120", title = "Fabrica 27× Bolt of Silk Cloth", icon = 134400, stepRecipe = "bolt",
+      onClick = function() crafted = crafted + 1 end },
+    { level = "131", title = "Fabrica 9× Small Silk Pack", current = true, icon = 134400, stepRecipe = "pack" },
+  } end
+  A.Update()
+  local f, st = A.Frame(), A.State()
+  f.arrows.prev._scripts.OnClick(f.arrows.prev)
+  expect_eq(st.peek, 1, "paso ojeado")
+  f.banner._scripts.OnClick(f.banner, "LeftButton")
+  expect_eq(crafted, 1, "fabricaciones con el clic")
 end)
 
 test("sin ruta empezada no sale", function()
