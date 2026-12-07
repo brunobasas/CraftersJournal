@@ -139,6 +139,47 @@ test("una receta de Magnus Frostwake avisa de que es un fantasma (Spectral Essen
   expect(text:find(short, 1, true), "la ficha de %s no avisa de que Magnus es un fantasma («%s»)", tostring(e.recipe.name), short)
 end)
 
+-- Un jugador (Discord, 7/12): en Recetas, al pasar el ratón por el icono de un
+-- encantamiento no salía nada (no fabrica un objeto: el tooltip era solo el del objeto).
+-- Ahora sale el del hechizo de la receta, que dice qué hace; con objeto, el del objeto
+local function IconTooltip(profKey, recipeID)
+  SKILLS[ES.Data[profKey].skillLine] = { 300, 300 }
+  OpenPage("patterns")
+  ES:SelectPage("pattern:" .. profKey)
+  RunTimers()
+  local frame = ES:GetMainFrame().pages["pattern:" .. profKey].collectionFrame
+  expect(frame and frame.data, "la colección de %s no se ha pintado", profKey)
+  local e
+  for _, x in ipairs(frame.data.entries) do if x.id == recipeID then e = x end end
+  e = expect(e, "la receta %d no está en la colección de %s", recipeID, profKey)
+  ES:SelectCollectionEntry(frame, e)
+  RunTimers()
+  local shown = {}
+  local saved = { GameTooltip.SetHyperlink, GameTooltip.SetSpellByID, GameTooltip.Show }
+  GameTooltip.SetHyperlink = function(_, link) shown[#shown + 1] = link end
+  GameTooltip.SetSpellByID = function(_, id) shown[#shown + 1] = "spell:" .. id end
+  GameTooltip.Show = function() shown.visible = true end
+  local icon = frame.detail.icon
+  local ok, err = pcall(icon:GetScript("OnEnter"), icon)
+  GameTooltip.SetHyperlink, GameTooltip.SetSpellByID, GameTooltip.Show = saved[1], saved[2], saved[3]
+  if not ok then error(err, 0) end
+  return shown, e
+end
+
+test("Recetas: el icono de un encantamiento enseña qué hace (el tooltip del hechizo)", function()
+  local shown, e = IconTooltip("Enchanting", 20035) -- Enchant 2H Weapon - Major Spirit
+  expect(not e.itemID, "Enchant 2H Weapon - Major Spirit fabrica un objeto: la prueba no prueba nada")
+  expect(shown.visible, "pasar el ratón por el icono del encantamiento no enseña nada")
+  expect_eq(shown[1], "spell:20035", "tooltip del icono")
+end)
+
+test("Recetas: el icono de lo que fabrica un objeto enseña el objeto", function()
+  local shown, e = IconTooltip("Alchemy", 17636) -- Flask of Distilled Wisdom
+  expect(e.itemID, "Flask of Distilled Wisdom no fabrica un objeto")
+  expect(shown.visible, "pasar el ratón por el icono no enseña nada")
+  expect_eq(shown[1], "item:" .. e.itemID, "tooltip del icono")
+end)
+
 -- Spec recipe-search: en español la receta 6695 se llama «Mochila negra de seda» (como en
 -- la ventana de profesión), pero lo que fabrica es la «Talega de seda negra» (5765)
 local function SearchTailoring(text)

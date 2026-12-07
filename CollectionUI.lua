@@ -521,10 +521,18 @@ local function CreateDetail(frame)
   d.icon:SetPoint("TOPLEFT", 12, -12)
   d.icon.tex = d.icon:CreateTexture(nil, "ARTWORK")
   d.icon.tex:SetAllPoints()
+  -- El tooltip de lo que fabrica; sin objeto (los encantamientos, p. ej. Enchant 2H Weapon
+  -- - Major Spirit), el del hechizo de la receta, que dice qué hace (antes no salía nada)
   d.icon:SetScript("OnEnter", function(self)
-    if not self.item then return end
+    if not (self.item or self.spell) then return end
     GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
-    GameTooltip:SetHyperlink("item:" .. self.item)
+    if self.item then
+      GameTooltip:SetHyperlink("item:" .. self.item)
+    elseif GameTooltip.SetSpellByID then
+      GameTooltip:SetSpellByID(self.spell)
+    else
+      GameTooltip:SetHyperlink("spell:" .. self.spell)
+    end
     GameTooltip:Show()
   end)
   d.icon:SetScript("OnLeave", function() GameTooltip:Hide() end)
@@ -563,6 +571,7 @@ function ES:RenderCollectionDetail(frame)
   d.used, d.y = 0, 0
   if not e then
     d.icon.tex:SetTexture(nil)
+    d.icon.item, d.icon.spell = nil, nil
     d.title:SetText("")
     d.sub:SetText("")
     d.status:SetText(GREY .. L["Elige una receta de la lista."] .. "|r")
@@ -574,6 +583,7 @@ function ES:RenderCollectionDetail(frame)
   local _, _, texture = ES:GetItemData(e.itemID or 0)
   SetIcon(d.icon.tex, texture or ES.Collection.SOURCE_ICON[e.main])
   d.icon.item = e.itemID
+  d.icon.spell = e.id -- (el hechizo de la receta: sin objeto, su tooltip)
   d.title:SetText(r.name or "?")
   d.sub:SetText((r.scroll and (RecipeWord(r) .. ES.SEP) or (L["Instructor"] .. ES.SEP)) .. profName .. " " .. e.level
     .. GREY .. "  " .. ES.SEP .. "  |r" .. Thresholds({ e.level, r.t[2], r.t[3], r.t[4] })) -- naranja = nivel para aprenderla

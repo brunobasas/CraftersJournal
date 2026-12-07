@@ -36,6 +36,13 @@ local SHOTS = "Interface\\AddOns\\CraftersJournal\\Media\\WhatsNew\\"
 ES.WHATS_NEW_SHOTS = SHOTS -- (las pruebas montan una versión con imágenes)
 ES.WHATS_NEW = {
   {
+    version = "0.77.1",
+    items = {
+      { icon = "Interface\\Icons\\Trade_Engraving", title = "Los encantamientos dicen qué hacen",
+        text = "En la Colección de recetas, al pasar el ratón por el icono de un encantamiento sale qué hace, como en los objetos." },
+    },
+  },
+  {
     version = "0.77.0",
     items = {
       { icon = "Interface\\Icons\\INV_Misc_Coin_02", top = true, title = "Ganar dinero: Empezar lote",

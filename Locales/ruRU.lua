@@ -1793,4 +1793,7 @@ ES.Locales.ru = {
   ["Ganar dinero ya no propone a la vez dos recetas que comparten enfriamiento (Arcanite Bar y Legionite Bar): solo la que deja más."] = "Заработок больше не предлагает одновременно два рецепта с общим временем восстановления (Arcanite Bar и Legionite Bar): только тот, что приносит больше.",
   ["Las cantidades de la ruta cuadran"] = "Количества маршрута сходятся",
   ["La Lista de compra, la vista Materiales y el asistente dan el mismo total de cada material (la suma de los pasos) y el margen aparte. Las barras que llevas ya no piden más mineral."] = "Список покупок, вид «Материалы» и помощник показывают одинаковое количество каждого материала (сумму шагов), а запас — отдельно. Слитки в сумках больше не требуют лишней руды.",
+  -- Novedades 0.77.1
+  ["Los encantamientos dicen qué hacen"] = "Чары показывают, что они делают",
+  ["En la Colección de recetas, al pasar el ratón por el icono de un encantamiento sale qué hace, como en los objetos."] = "В коллекции рецептов при наведении на значок чар теперь видно, что они делают, как у предметов.",
 }

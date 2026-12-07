@@ -1,5 +1,9 @@
 # Crafter's Journal
 
+## 0.77.1
+
+- **Enchants show what they do again.** In the Patterns tab, hovering over the icon of an enchant (Enchant 2H Weapon - Major Spirit) showed nothing, because enchants don't create an item. It now shows the enchant's own tooltip, with what it does. Recipes that create an item still show the item. (Discord)
+
 ## 0.77.0
 
 - **Make money: Start batch.** The "Add to shopping list" button is now "Start batch", like "Start route". It locks today's batch: its lines and prices no longer change with a new scan or with what you carry. Its list on the Shopping list is worked out as you go, like a started route's: it asks only for what's missing for the crafts you have left. Before, the list was a snapshot, so once you crafted the final item and its materials left your bags, the list asked for them again. Intermediates you carry (Bolts of Runecloth) count towards their materials.

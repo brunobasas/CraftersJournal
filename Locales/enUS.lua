@@ -1793,4 +1793,7 @@ ES.Locales.en = {
   ["Ganar dinero ya no propone a la vez dos recetas que comparten enfriamiento (Arcanite Bar y Legionite Bar): solo la que deja más."] = "Make money no longer suggests two recipes that share a cooldown at the same time (Arcanite Bar and Legionite Bar): only the one that makes more.",
   ["Las cantidades de la ruta cuadran"] = "Route quantities add up",
   ["La Lista de compra, la vista Materiales y el asistente dan el mismo total de cada material (la suma de los pasos) y el margen aparte. Las barras que llevas ya no piden más mineral."] = "The Shopping list, the Materials view and the assistant give the same total for each material (the sum of the steps), with the extra shown separately. Bars you carry no longer ask for more ore.",
+  -- Novedades 0.77.1
+  ["Los encantamientos dicen qué hacen"] = "Enchants show what they do",
+  ["En la Colección de recetas, al pasar el ratón por el icono de un encantamiento sale qué hace, como en los objetos."] = "In the Patterns tab, hovering over an enchant's icon now shows what it does, just like items.",
 }

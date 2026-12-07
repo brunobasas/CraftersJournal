@@ -1792,4 +1792,7 @@ ES.Locales.fr = {
   ["Ganar dinero ya no propone a la vez dos recetas que comparten enfriamiento (Arcanite Bar y Legionite Bar): solo la que deja más."] = "Gagner de l'or ne propose plus en même temps deux recettes qui partagent un temps de recharge (Arcanite Bar et Legionite Bar) : seulement celle qui rapporte le plus.",
   ["Las cantidades de la ruta cuadran"] = "Les quantités du parcours concordent",
   ["La Lista de compra, la vista Materiales y el asistente dan el mismo total de cada material (la suma de los pasos) y el margen aparte. Las barras que llevas ya no piden más mineral."] = "La Liste de courses, la vue Matériaux et l'assistant donnent le même total pour chaque matériau (la somme des étapes), la marge à part. Les barres que vous portez ne demandent plus de minerai en plus.",
+  -- Novedades 0.77.1
+  ["Los encantamientos dicen qué hacen"] = "Les enchantements montrent ce qu'ils font",
+  ["En la Colección de recetas, al pasar el ratón por el icono de un encantamiento sale qué hace, como en los objetos."] = "Dans la Collection de recettes, survoler l'icône d'un enchantement montre maintenant ce qu'il fait, comme pour les objets.",
 }

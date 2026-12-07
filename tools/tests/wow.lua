@@ -539,7 +539,7 @@ for name in ([[
   SetBackdropBorderColor SetBackdropColor SetBlendMode SetClampedToScreen SetColorTexture
   SetDesaturated SetDisabledTexture SetDuration SetEnabled SetFocus SetFont SetFontObject
   SetFrameLevel SetFrameStrata SetFromAlpha SetGradient SetHeight SetHighlightTexture
-  SetHyperlink SetItemByID SetJustifyH SetJustifyV SetLooping SetMaxLetters SetMinMaxValues
+  SetHyperlink SetItemByID SetSpellByID SetJustifyH SetJustifyV SetLooping SetMaxLetters SetMinMaxValues
   SetMotionScriptsWhileDisabled SetMouseClickEnabled SetMovable SetNormalTexture SetNumeric
   SetObeyStepOnDrag SetOrder SetOrientation SetOwner SetPoint SetPropagateMouseClicks
   SetPushedTexture SetScrollChild SetShadowOffset SetSize SetSpacing SetStatusBarColor

@@ -1792,4 +1792,7 @@ ES.Locales.de = {
   ["Ganar dinero ya no propone a la vez dos recetas que comparten enfriamiento (Arcanite Bar y Legionite Bar): solo la que deja más."] = "Geld verdienen schlägt nicht mehr gleichzeitig zwei Rezepte mit gemeinsamer Abklingzeit vor (Arcanite Bar und Legionite Bar): nur das, das mehr einbringt.",
   ["Las cantidades de la ruta cuadran"] = "Die Mengen der Route stimmen",
   ["La Lista de compra, la vista Materiales y el asistente dan el mismo total de cada material (la suma de los pasos) y el margen aparte. Las barras que llevas ya no piden más mineral."] = "Einkaufsliste, Materialansicht und Assistent nennen für jedes Material dieselbe Gesamtmenge (die Summe der Schritte), den Puffer getrennt. Barren in deinen Taschen verlangen kein zusätzliches Erz mehr.",
+  -- Novedades 0.77.1
+  ["Los encantamientos dicen qué hacen"] = "Verzauberungen zeigen, was sie bewirken",
+  ["En la Colección de recetas, al pasar el ratón por el icono de un encantamiento sale qué hace, como en los objetos."] = "In der Rezeptsammlung zeigt der Mauszeiger über dem Symbol einer Verzauberung jetzt, was sie bewirkt, wie bei Gegenständen.",
 }
