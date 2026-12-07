@@ -58,10 +58,30 @@ function Craft.OpenProfession()
   return nil
 end
 
--- Las líneas de Ganar dinero de esa profesión que hay que fabricar: { idea }
+-- Con un lote empezado (Earn.ActiveBatch), lo que falta de él en esa profesión: los
+-- pasos de fabricar del asistente (ES:BatchLines: los intermedios y cada línea con su
+-- «hechas»), los mismos que sigue el asistente. { { step = fila } }, o nil sin lote
+function Craft:BatchList(profKey)
+  local batch = ES.Earn and ES.Earn.ActiveBatch and ES.Earn.ActiveBatch()
+  if not (batch and profKey and ES.BatchLines) then return nil end
+  local list = {}
+  local ok, lines = pcall(ES.BatchLines, ES)
+  for _, line in ipairs(ok and lines or {}) do
+    if line.stepRecipe and line.craftCount and not line.done and line.onClick then
+      local _, key = ES:RecipeByID(line.stepRecipe)
+      if key == profKey then list[#list + 1] = { step = line } end
+    end
+  end
+  return list
+end
+
+-- Las líneas de Ganar dinero de esa profesión que hay que fabricar: { idea }. Con un
+-- lote empezado, las suyas (Craft:BatchList)
 function Craft:List(profKey)
   local list = {}
   if not (profKey and ES.Earn) then return list end
+  local batchList = self:BatchList(profKey)
+  if batchList then return batchList end
   local ok, res = pcall(ES.Earn.Ideas, ES.Earn)
   if not ok or not res then return list end
   for _, idea in ipairs(res.batch or {}) do
@@ -74,6 +94,10 @@ function Craft:List(profKey)
 end
 
 local function RowClick(self, button)
+  if self.step then
+    if button ~= "RightButton" then self.step.onClick(self) end
+    return
+  end
   local idea = self.idea
   if not idea then return end
   if button == "RightButton" then
@@ -90,6 +114,10 @@ local function RowClick(self, button)
 end
 
 local function RowEnter(self)
+  if self.step then
+    if self.step.tooltip then self.step.tooltip(self) end
+    return
+  end
   if not self.idea then return end
   if ES.UI.EarnTooltip then ES.UI.EarnTooltip(self.idea)(self) end
 end
@@ -188,16 +216,29 @@ function Craft:Refresh()
   panel:ClearAllPoints()
   panel:SetPoint("TOPLEFT", frame, "TOPRIGHT", Craft.SideTabsGap(frame), -12)
   if panel.SetFrameStrata and frame.GetFrameStrata then panel:SetFrameStrata(frame:GetFrameStrata()) end
-  panel.sub:SetText(string.format(L["Ganar dinero · %s: lo que da beneficio fabricar"], ES:ProfLabel(profKey)))
+  local inBatch = list[1].step ~= nil
+  panel.sub:SetText(string.format(inBatch and L["Ganar dinero · %s: lo que te queda del lote"]
+    or L["Ganar dinero · %s: lo que da beneficio fabricar"], ES:ProfLabel(profKey)))
   local function H(fs) return math.min(tonumber(fs:GetStringHeight()) or 12, 40) end
   local y = -(10 + H(panel.title) + 3 + H(panel.sub) + 8)
   local shown = math.min(#list, MAX_ROWS)
   for i = 1, shown do
     local row, idea = panel.rows[i], list[i]
-    row.idea = idea
+    row.idea, row.step = not idea.step and idea or nil, idea.step
     row:ClearAllPoints()
     row:SetPoint("TOPLEFT", 8, y)
     y = y - ROW_H
+    if idea.step then
+      -- (el lote: la fila del asistente; el beneficio, el de su línea, solo en la final)
+      local step = idea.step
+      local item = step.item and ES.UI.ItemLabel(step.item, ES:DataItemName(step.item))
+      row.icon:SetTexture(step.icon or 134400)
+      row.name:SetText(string.format("%d× %s", step.craftCount, item or step.title))
+      row.qty:SetText(step.sub or "")
+      local profit = step.batchLine and tonumber(step.batchLine.profit)
+      row.cost:SetText(profit and (GREEN .. "+" .. ES.Money(profit) .. "|r") or "")
+      row:Show()
+    else
     local e = idea.e
     local name, texture = ES.UI.ItemLabel(e.itemID, e.recipe.name)
     row.icon:SetTexture(texture or 134400)
@@ -214,9 +255,10 @@ function Craft:Refresh()
     end
     row.cost:SetText(GREEN .. "+" .. ES.Money(idea.lotProfit or idea.profit or 0) .. "|r")
     row:Show()
+    end
   end
   for k = shown + 1, MAX_ROWS do
-    panel.rows[k].idea = nil
+    panel.rows[k].idea, panel.rows[k].step = nil, nil
     panel.rows[k]:Hide()
   end
   panel.hint:ClearAllPoints()

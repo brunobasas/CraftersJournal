@@ -5,7 +5,7 @@
 # y en CraftersJournal.toc la línea  ## X-Curse-Project-ID: <número del proyecto>
 #
 # El empaquetador (BigWigsMods/packager) arma el zip según .pkgmeta y lo sube con
-# las notas de CHANGELOG.md. La versión de juego es la de WoW Forever (1.60.1).
+# las notas de la versión de CHANGELOG.md (tools/release_notes.py). La versión de juego es la de WoW Forever (1.60.1).
 name: Publicar en CurseForge
 
 on:
@@ -35,6 +35,12 @@ jobs:
           echo "$version" | grep -Eq '^[0-9]+(\.[0-9]+)+$' || { echo "Etiqueta sin versión válida: $GITHUB_REF_NAME"; exit 1; }
           sed -i "s/^## Version: @project-version@/## Version: $version/" CraftersJournal.toc
           grep -q "^## Version: $version\s*$" CraftersJournal.toc || { echo "No se pudo poner la versión en el .toc"; exit 1; }
+
+      # Las notas, solo las de esta versión: con todo CHANGELOG.md, GitHub rechazaba la
+      # versión (su cuerpo admite como mucho 125000 caracteres; pasó en la 0.76.0, que sí
+      # subió a CurseForge). Sin la sección «## <versión>» en CHANGELOG.md, no se publica
+      - name: Notas de esta versión
+        run: python3 tools/release_notes.py "${GITHUB_REF_NAME#v}"
 
       - uses: BigWigsMods/packager@v2
         with:

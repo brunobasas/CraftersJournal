@@ -201,7 +201,7 @@ end
 -- { itemID, count, keep, vendorN, vendorUnit, ahN, ahUnit (neto por unidad), listPrice,
 --   value, rise (subida respecto a su referencia, 0.4 = +40%), ref, verdict, fair }
 function Inventory:List()
-  local scan = ES.db.scans and ES.db.scans[ES:RealmKey()]
+  local scan = ES:CurrentScan()
   local need = RouteNeeds()
   local list = {}
   for id, it in pairs(BagContents()) do
@@ -345,13 +345,13 @@ function ES.UI.ListPage(page, title, icon, stats)
   strip:SetPoint("TOPLEFT", head, "BOTTOMLEFT", 4, -6)
   strip:SetPoint("TOPRIGHT", head, "BOTTOMRIGHT", -4, -6)
   strip:SetHeight(46)
-  page.stats = {}
+  page.stats, page.statLabels = {}, {} -- (las etiquetas, para la página que las cambia)
   for i, s in ipairs(stats) do
     local label = Label(strip, s.label, "GameFontDisableSmall")
     label:SetPoint("TOPLEFT", (i - 1) * 220 + 6, -2)
     local value = Label(strip, "", "GameFontHighlightLarge")
     value:SetPoint("TOPLEFT", label, "BOTTOMLEFT", 0, -3)
-    page.stats[s.key] = value
+    page.stats[s.key], page.statLabels[s.key] = value, label
   end
   page.status = Label(page, "", "GameFontHighlightSmall")
   page.status:SetPoint("TOPLEFT", strip, "BOTTOMLEFT", 2, -2)
@@ -402,7 +402,7 @@ local function Tooltip(e, noActions)
         GameTooltip:AddLine(string.format(L["Guarda las otras %d: no se sabe si se venden bien, así que anuncia unas pocas y, cuando se vendan, las siguientes (aunque sea en varios días). En la AH valen más que en el vendedor."], e.ahLater), 1, 0.82, 0, true)
       end
       -- De cuándo es ese precio (viejo: en naranja; puede haber bajado)
-      local scan = ES.db.scans and ES.db.scans[ES:RealmKey()]
+      local scan = ES:CurrentScan()
       if e.priceSource then
         GameTooltip:AddLine(e.priceAge and e.priceAge > 0 and string.format(L["Precio de %s (hace %d días): tu escaneo no tenía este objeto."], e.priceSource, e.priceAge)
           or string.format(L["Precio de %s: tu escaneo no tenía este objeto."], e.priceSource), 0.6, 0.6, 0.6, true)
@@ -657,7 +657,7 @@ function ES:RenderInventory()
   page.stats.vendor:SetText(tVendor > 0 and Signed(-tVendor) or (GREY .. "—|r"))
   page.stats.rising:SetText(tostring(#rising))
 
-  local scan = ES.db.scans and ES.db.scans[ES:RealmKey()]
+  local scan = ES:CurrentScan()
   local postState = ES.Ledger:PostPriceState()
   if postState == "scanning" or (scan and postState == "old" and ES:IsAuctionHouseOpen()) then
     -- Al anunciar: escaneando (el clic no anuncia hasta que acabe) o precios de hace más

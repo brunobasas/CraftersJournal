@@ -784,6 +784,8 @@ function ES:RefreshAllViews()
   if self.Favor then self.Favor.Clear() end                     -- Merchant's Favor (precios de cajas y paquetes)
   if self.RenderFavor then self:RenderFavor() end
   if self.AuctionSell and self.AuctionSell.Refresh then self.AuctionSell:Refresh() end -- ventana de vender junto a la AH
+  -- (y el asistente: el paso de anunciar el lote, al precio de este escaneo)
+  if self.Assistant and self.Assistant.Refresh then pcall(self.Assistant.Refresh) end
 end
 
 -- Menú de addons del minimapa (compartment)
@@ -1008,11 +1010,27 @@ ES.SafeRegister(events, "AUCTION_HOUSE_SHOW")
 ES.SafeRegister(events, "AUCTION_HOUSE_CLOSED")
 ES.SafeRegister(events, "UPDATE_FACTION")
 
+-- Farmeo (pestaña, panel, aviso de zona, opción y grabación: Farm.lua, FarmUI.lua) está
+-- en desarrollo: solo existe en la copia del desarrollador, la que carga DevTools.lua
+-- (no se publica: #@do-not-package@). Ahí está encendido salvo que se apague con
+-- /cj farmeo off (ES.db.devFarm = false). En lo publicado, siempre apagado, aunque haya
+-- un devFarm guardado. Se decide al cargar (ES.farmOn, en ADDON_LOADED: para entonces
+-- ya se han cargado todos los archivos, DevTools.lua también): el cambio vale tras
+-- /reload. Apagado, nada de Farmeo se crea, se escucha ni se graba
+function ES.FarmEnabled() return ES.farmOn == true end
+
+-- Exportar a la web (Export.lua: botón de la cabecera, su ventana y su opción): la web
+-- aún no está publicada (la dirección es la del servidor local), así que, como Farmeo,
+-- solo en la copia del desarrollador, la que carga DevTools.lua. En lo publicado, nada
+function ES.WebEnabled() return ES.devToolsLoaded == true end
+
 events:SetScript("OnEvent", function(_, event, arg1)
   if event == "ADDON_LOADED" and arg1 == ADDON_NAME then
     CraftersJournalDB = CraftersJournalDB or {}
     ApplyDefaults(CraftersJournalDB, DEFAULTS)
     ES.db = CraftersJournalDB
+    -- Farmeo (en desarrollo): solo en la copia del desarrollador (ver ES.FarmEnabled)
+    ES.farmOn = ES.devToolsLoaded == true and ES.db.devFarm ~= false
     -- La clave de la AH y del personaje, y lo guardado con las de antes a las nuevas
     -- (Keys.lua: el cliente ya no da el reino)
     ES.Keys.Refresh()
@@ -1125,6 +1143,9 @@ SlashCmdList.CRAFTERSJOURNAL = function(msg)
     end
   elseif msg == "opciones" or msg == "options" or msg == "config" then
     ES:OpenOptions()
+  elseif (msg == "farm" or msg == "farmeo") and ES.FarmEnabled() then
+    -- El panel de la sesión de farmeo (FarmUI.lua)
+    ES.FarmUI.TogglePanel()
   elseif msg == "mini" and ES.Assistant then
     -- El asistente de la ruta empezada (Assistant.lua). Aún solo en la copia de
     -- desarrollo: no se publica (#@do-not-package@ en el .toc)

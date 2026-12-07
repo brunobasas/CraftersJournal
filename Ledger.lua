@@ -1020,7 +1020,7 @@ function Ledger:PostPriceState()
   if ES.Scanner and ES.Scanner:IsBusy() then
     return "scanning", math.floor((ES.Scanner.progress or 0) * 100)
   end
-  local scan = ES.db.scans and ES.db.scans[ES:RealmKey()]
+  local scan = ES:CurrentScan()
   if scan and scan.time and time() - scan.time > Ledger.OLD_PRICES then
     return "old", math.floor((time() - scan.time) / 3600)
   end

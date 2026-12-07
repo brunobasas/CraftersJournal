@@ -170,7 +170,7 @@ end
 local DEPTH_MAX_AGE = 12 * 3600
 local function DepthLine(itemID, price)
   if PH.Available() then return nil end
-  local scan = price and ES.db and type(ES.db.scans) == "table" and ES.db.scans[ES:RealmKey()]
+  local scan = price and ES.db and ES:CurrentScan()
   local item = type(scan) == "table" and type(scan.items) == "table" and scan.items[itemID]
   local ladder = type(item) == "table" and item.ladder
   if type(ladder) ~= "table" or #ladder < 2 or not scan.time or time() - scan.time > DEPTH_MAX_AGE then return nil end
@@ -813,7 +813,7 @@ local function Candidates()
       end)
     end
   else
-    local scan = ES.db.scans and ES.db.scans[ES:RealmKey()]
+    local scan = ES:CurrentScan()
     for id in pairs(scan and scan.items or {}) do set[id] = true end
   end
   if next(set) == nil then

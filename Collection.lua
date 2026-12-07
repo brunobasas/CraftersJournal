@@ -113,7 +113,7 @@ function Collection:Build(profKey)
     all = true, hours = 24, neutral = ES:IsNeutralAH(),
     sourcedScrolls = ES.Waypoints.SOURCED_PROFESSIONS[profKey] or nil,
   })
-  local scan = ES.db.scans and ES.db.scans[ES:RealmKey()]
+  local scan = ES:CurrentScan()
   local prices = scan and scan.items or {}
   local altSets = AltSets(profKey)
   local res = { entries = {}, total = 0, known = 0, by = {}, skill = skill }

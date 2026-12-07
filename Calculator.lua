@@ -308,7 +308,7 @@ function Calc:Compute(c)
   local data = ES.Data[c.prof]
   local recipe = data and data.recipes and data.recipes[c.recipe]
   if not recipe then return nil end
-  local scan = ES.db.scans and ES.db.scans[ES:RealmKey()]
+  local scan = ES:CurrentScan()
   local discount, city = Calc.CityDiscount()
   local need, order, made = {}, {}, {}
   -- Un precio escrito a mano vale hasta que llega un escaneo posterior con ese objeto:

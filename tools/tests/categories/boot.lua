@@ -111,6 +111,15 @@ local BROKEN = {
   { "ruta guardada con recetas que no son números", function(db) db.characters = { [UnitGUID("player")] = { prof = { Tailoring = { lastRoute = { key = "x", reached = 75, choice = { [1] = "Linen" }, bags = 3 } } } } } end,
     check = function() ES:CachedPlan("Tailoring", 1, 75) expect(ES.db.prof.Tailoring.lastRoute == nil, "la ruta guardada rota sigue guardada") end },
   { "lista de compra sin materiales", function(db) db.characters = { [UnitGUID("player")] = { shopping = { { kind = "money", title = "x", items = {} } } } } end },
+  -- Lote empezado de Ganar dinero (Earn.ActiveBatch)
+  { "lote empezado que no es una tabla", function(db) db.characters = { [UnitGUID("player")] = { batch = true } } end,
+    check = function() expect(ES.Earn.ActiveBatch() == nil, "el lote roto cuenta como empezado") end },
+  { "lote empezado con líneas rotas", function(db) db.characters = { [UnitGUID("player")] = { batch = { started = 5, lines = { "x", { recipeID = 2152 } } } } } end,
+    check = function() expect(ES.Earn.ActiveBatch() == nil, "el lote roto cuenta como empezado") end },
+  { "lote empezado bueno: se queda", function(db) db.characters = { [UnitGUID("player")] = { batch = { started = 5, scanTime = 1,
+      lines = { { recipeID = 2152, profKey = "Leatherworking", itemID = 2304, qty = 1, crafts = 4, done = 1, sellWhere = "ah", price = 1000, have0 = 0,
+        buy = { { itemID = 2318, per = 1, source = "ah", unit = 25 }, "roto" }, made = {} } } } } } end,
+    check = function() expect(ES.Earn.ActiveBatch() and ES.Earn.ActiveBatch().lines[1].done == 1, "se quitó un lote empezado bueno") end },
   { "cálculos vacíos", function(db) db.calcs = {} end,
     check = function() expect(ES.Calc:Add("Leatherworking", 2152).id == 1, "el primer cálculo no es el 1") end },
   { "cálculos con lista pero sin número siguiente", function(db) db.calcs = { list = { { id = 4, prof = "Leatherworking", recipe = 2152, qty = 1, prices = {} } } } end,
@@ -137,6 +146,43 @@ for _, case in ipairs(BROKEN) do
     if case.check then case.check() end
   end, { boot = false, known = case[3] })
 end
+
+-- Lo publicado (sin DevTools.lua) -----------------------------------------------
+-- Farmeo y Exportar a la web están en desarrollo: solo en la copia del desarrollador
+-- (ES.FarmEnabled y ES.WebEnabled, Core.lua). Las pruebas cargan DevTools.lua: para
+-- arrancar como el zip de CurseForge se quita su marca antes de Boot
+local function OptionKeys()
+  ES:OpenOptions("general")
+  RunTimers()
+  local keys = {}
+  for _, cb in ipairs(ES:OptionsWindow().checks) do keys[cb.option.key] = true end
+  return keys
+end
+
+test("lo publicado (sin DevTools.lua): ni pestaña de Farmeo ni botón Exportar a la web, ni sus opciones", function()
+  ES.devToolsLoaded, ES.DevCommand = nil, nil
+  Boot("full")
+  expect(not ES.FarmEnabled(), "Farmeo encendido en lo publicado")
+  expect(not ES.WebEnabled(), "Exportar a la web encendido en lo publicado")
+  local main = OpenMain()
+  expect_eq(main.pages.farm, nil, "página de Farmeo")
+  for _, tab in ipairs(main.tabs) do expect(tab.key ~= "farm", "pestaña de Farmeo") end
+  expect_eq(main.exportButton, nil, "botón Exportar a la web")
+  expect_eq(_G.CraftersJournalExportDialog, nil, "ventana de exportar")
+  local keys = OptionKeys()
+  expect(not keys.noExportButton, "la opción del botón Exportar a la web sale en las opciones")
+  expect(not keys.noFarmZoneNotice, "la opción del aviso de zona de farmeo sale en las opciones")
+end, { boot = false })
+
+test("la copia del desarrollador (con DevTools.lua): con Farmeo y el botón Exportar a la web", function()
+  Boot("full")
+  expect(ES.devToolsLoaded, "las pruebas no cargan DevTools.lua")
+  local main = OpenMain()
+  expect(main.pages.farm, "sin página de Farmeo")
+  expect(main.exportButton and main.exportButton:IsShown(), "sin botón Exportar a la web")
+  local keys = OptionKeys()
+  expect(keys.noExportButton, "sin la opción del botón Exportar a la web")
+end, { boot = false })
 
 -- Eventos ------------------------------------------------------------------------
 

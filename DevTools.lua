@@ -15,7 +15,16 @@ local _, ES = ...
 --   /cj cpu reset           vuelve a empezar
 --   /cj sonda               enciende / apaga la sonda del botín (change add-farming-tab,
 --                           tarea 1.1); /cj sonda borrar vacía lo apuntado
+--   /cj farmeo on | off     enciende / apaga Farmeo, en desarrollo (pestaña, panel, aviso
+--                           de zona, su opción y la grabación; ES.FarmEnabled, Core.lua).
+--                           Con este archivo cargado está encendido por defecto; off se
+--                           guarda en la cuenta (ES.db.devFarm = false) y vale tras
+--                           /reload. Con Farmeo apagado, /cj farmeo dice cómo está
 ---------------------------------------------------------------------------
+
+-- Esta es la copia del desarrollador: Farmeo encendido salvo /cj farmeo off (Core.lua lo
+-- mira en ADDON_LOADED, cuando ya se han cargado todos los archivos)
+ES.devToolsLoaded = true
 
 -- Bytes aproximados de un valor y lo que cuelga de él (Lua 5.1 de 64 bits: tabla 56,
 -- casilla de array 16, nodo del hash 40 redondeado a potencia de 2, cadena 24 + largo).
@@ -359,8 +368,34 @@ local function ProbeCommand(arg)
 end
 ES.ProbeCommand = ProbeCommand -- (pruebas)
 
+---------------------------------------------------------------------------
+-- /cj farmeo on | off: el interruptor de Farmeo (en desarrollo). Aquí, encendido por
+-- defecto (nada guardado); off guarda false. Para los jugadores no existe (este archivo
+-- no se publica): Farmeo queda apagado y no hay nada de él
+---------------------------------------------------------------------------
+local function FarmSwitchCommand(arg)
+  local L = ES.L
+  if arg == "on" or arg == "off" then
+    if arg == "off" then ES.db.devFarm = false else ES.db.devFarm = nil end
+  elseif arg ~= "" then
+    ES:Print(L["Uso: /cj farmeo on | off"])
+    return
+  end
+  local on = ES.db.devFarm ~= false
+  ES:Print(on and L["Farmeo (en desarrollo): activado."] or L["Farmeo (en desarrollo): desactivado."])
+  if on ~= ES.FarmEnabled() then
+    ES:Print(L["Haz /reload para aplicar el cambio."])
+  elseif arg == "" then
+    ES:Print(L["Uso: /cj farmeo on | off"])
+  end
+end
+ES.FarmSwitchCommand = FarmSwitchCommand -- (pruebas)
+
 -- Lo llama el comando /cj (Core.lua) antes que los suyos. Devuelve true si era de aquí
 function ES.DevCommand(msg)
+  -- (con Farmeo encendido, /cj farmeo a secas abre el panel, como /cj farm)
+  local farmArg = msg:match("^farmeo%s+(%S+)%s*$")
+  if farmArg or (msg == "farmeo" and not ES.FarmEnabled()) then FarmSwitchCommand(farmArg or "") return true end
   local probeArg = msg:match("^sonda%s*(%S*)%s*$") or msg:match("^probe%s*(%S*)%s*$")
   if probeArg then ProbeCommand(probeArg) return true end
   if msg:match("^mem%s*$") then MemoryReport() return true end

@@ -36,6 +36,23 @@ local SHOTS = "Interface\\AddOns\\CraftersJournal\\Media\\WhatsNew\\"
 ES.WHATS_NEW_SHOTS = SHOTS -- (las pruebas montan una versión con imágenes)
 ES.WHATS_NEW = {
   {
+    version = "0.77.0",
+    items = {
+      { icon = "Interface\\Icons\\INV_Misc_Coin_02", top = true, title = "Ganar dinero: Empezar lote",
+        text = "Fija el lote de hoy: su lista de compra pide solo lo que falta para lo que queda por fabricar. Cada fabricación cuenta para su línea (\"3/15 hechas\") y el lote termina al anunciarlo o venderlo todo." },
+      { icon = "Interface\\Icons\\INV_Misc_Spyglass_02", title = "El asistente sigue el lote",
+        text = "El botón Asistente del lote abre un banner pequeño que te guía: comprar, sacar del banco, fabricar (también lo intermedio) y anunciar o vender. Junto a la ventana de la profesión ves lo que falta del lote." },
+      { icon = "Interface\\Icons\\INV_Misc_Coin_01", title = "El lote se anuncia al precio de hoy",
+        text = "Lo del lote se anuncia al precio del último escaneo. Si el escaneo tiene más de una hora, antes pregunta si anuncias igual o escaneas (se quita en las opciones). Sus subastas duran 2 h por defecto (2, 8 o 24 h en el asistente)." },
+      { icon = "Interface\\Icons\\INV_Misc_PocketWatch_01", title = "Calendario de lotes",
+        text = "Cada lote terminado se apunta: el calendario de Ganar dinero marca con un tick los días con lote y su beneficio previsto." },
+      { icon = "Interface\\Icons\\Trade_Alchemy", title = "Enfriamientos compartidos",
+        text = "Ganar dinero ya no propone a la vez dos recetas que comparten enfriamiento (Arcanite Bar y Legionite Bar): solo la que deja más." },
+      { icon = "Interface\\Icons\\INV_Misc_Bag_10", title = "Las cantidades de la ruta cuadran",
+        text = "La Lista de compra, la vista Materiales y el asistente dan el mismo total de cada material (la suma de los pasos) y el margen aparte. Las barras que llevas ya no piden más mineral." },
+    },
+  },
+  {
     version = "0.73.1",
     items = {
       { icon = "Interface\\Icons\\INV_Potion_62", title = "Inversiones: lo que fabricas con tu cartera",

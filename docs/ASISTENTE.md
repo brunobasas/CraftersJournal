@@ -68,6 +68,48 @@ lee de `page` (nivel, tope detectado, ajustes, datos de la profesión).
   ninguna, se cierra.
 - **Ruta terminada:** muestra "¡Ruta completada!" y **no se cierra solo**.
 
+### El lote de Ganar dinero
+
+También sigue el **lote empezado** de Ganar dinero (botón «Empezar lote»; openspec
+`start-money-batch`). Lo que sigue lo decide `A.Following()`: **lo último que
+empezaste** (o abriste con `/cj mini`), una ruta (`lock.started` o `assistantPicked`) o
+el lote (`batch.started` o `batch.assistantPicked`). Devuelve `{ kind = "route", profKey }`
+o `{ kind = "batch", profKey = A.BATCH }`; el lote va en `state.profKey` con la clave
+`A.BATCH` (`"batch"`). Al dejar o terminar el lote vuelve a la ruta, si hay una.
+
+- `A.Update` pide las filas con `ES:RouteLines` (ruta) o `ES:BatchLines({ buy = true })`
+  (lote, `ProfessionUI.lua`). Como con la ruta, el asistente no decide nada: enseña esas
+  filas.
+- La ✕ se guarda en el lote (`batch.assistantHidden = batch.started`).
+- Sin modo de compra (la bolsa y la caja de la pestaña de arriba no salen): el lote se
+  compra entero, desde la ciudad.
+- La franja de nivel enseña el avance de la línea («3/15»: fabricaciones hechas de las del
+  lote, contadas con `UNIT_SPELLCAST_SUCCEEDED`, `Earn.BatchCrafted`).
+
+Las filas del lote, en este orden:
+
+1. **Comprar, sacar del banco y recoger el correo**: las mismas filas que la ruta
+   (`AddBuyLines`, `AddMailLine`, sección 3), con lo que falta para las fabricaciones
+   que quedan (`Shopping.BatchList` y `BuyNeed`; lo que llevas de un intermedio cuenta
+   como su material). Sus visitas van en `ES.routeBuyVisits.batch`, con la clave
+   `"batch:" .. started`.
+2. **Fabricar**: por cada línea con fabricaciones pendientes, «Fabrica N× producto» (antes,
+   los intermedios que te falten para ella, como Bolt of Runecloth). El clic fabrica las
+   que quedan (`ES:CraftRecipe`).
+3. **Anunciar o vender**, con todo fabricado: por cada línea, lo que llevas de más de lo
+   que tenías al empezar. Con la AH abierta, «Anunciar N en la AH a X»; con el vendedor
+   abierto, «Vender N al vendedor»; si no, al subastador o al vendedor más cercano (la
+   regla de `SaleAction` de la vista Profit). El precio de anunciar es el del último
+   escaneo (`Earn.BatchPostPrice`: `Market:FairPrice` + `Market.ListPrice`, como la venta
+   de la ruta), no el guardado al empezar: un lote dura horas o días. Sin el objeto en el
+   escaneo, el de cuando empezaste. Si ha bajado desde entonces, la fila lo dice en
+   naranja con el precio de entonces (y se puede anunciar igual). Las cifras del lote en
+   Ganar dinero siguen siendo las de cuando lo empezaste.
+
+`ArrangeTrip` ordena los recados de la ciudad (AH, buzón, vendedor, banco) como en la
+ruta. El lote termina (y el asistente lo deja) cuando todo está fabricado y lo
+fabricado ya no está en tus bolsas, o al pulsar «Dejar lote».
+
 ---
 
 ## 2. Aspecto (variante A)

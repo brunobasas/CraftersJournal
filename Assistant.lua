@@ -35,6 +35,7 @@ local TOP_GAP = 7    -- aire entre los iconos de la pestaña de arriba
 -- Modo de compra: bolsa (por tramos) y caja (la ruta entera)
 local MODE_ICON, MODE_GAP, MODE_BORDER = 22, 4, 1 -- (MODE_BORDER: grosor del marco)
 local MODE_STAGE_ICON = "Interface\\Icons\\INV_Misc_Bag_10"
+local BATCH_HOURS, HOUR_W = { 2, 8, 24 }, 26 -- duración de las subastas del lote (A.BatchHours)
 local MODE_ROUTE_ICON = "Interface\\Icons\\INV_Crate_02"
 local HELP_ICON = "Interface\\GossipFrame\\ActiveQuestIcon" -- el ? amarillo de las misiones
 -- Pestaña de ◀ ▶: margen dentro, cuánto se mete bajo el marco, distancia al borde derecho
@@ -70,6 +71,7 @@ A.Num = Num -- (pruebas)
 
 -- La profesión que sigue: la de la última ruta empezada o abierta con el botón del
 -- asistente en la ventana (settings.assistantPicked); las rutas son de cada personaje
+-- (devuelve también desde cuándo: la hora en que se empezó o se abrió)
 function A.Profession()
   local best, newest
   for _, p in ipairs(ES.PROFESSIONS or {}) do
@@ -82,17 +84,67 @@ function A.Profession()
       if at and (not newest or at > newest) then best, newest = p.key, at end
     end
   end
-  return best
+  return best, newest
 end
 
--- ¿Cerrado (×) para la ruta que sigue? Se guarda con la ruta: otra ruta vuelve a sacarlo
+-- Horas de las subastas que anuncia el asistente del lote (su selector, en la pestaña de
+-- arriba): 2, 8 o 24; por defecto 2
+function A.BatchHours()
+  local h = ES.db and ES.db.assistant and ES.db.assistant.batchHours
+  return (h == 8 or h == 24) and h or 2
+end
+
+-- El lote empezado de Ganar dinero (Earn.ActiveBatch) va en el estado del asistente con
+-- esta clave en lugar de una profesión (openspec start-money-batch, D6)
+A.BATCH = "batch"
+local function ActiveBatch() return ES.Earn and ES.Earn.ActiveBatch and ES.Earn.ActiveBatch() end
+
+-- Lo que sigue el asistente: lo último que empezaste (o abriste con /cj mini), una ruta
+-- o el lote de Ganar dinero. { kind = "route", profKey } o { kind = "batch", profKey =
+-- A.BATCH }, o nil
+function A.Following()
+  local profKey, at = A.Profession()
+  local batch = ActiveBatch()
+  if batch then
+    local bat
+    if DB().noAuto then bat = batch.assistantPicked else bat = math.max(batch.started or 0, batch.assistantPicked or 0) end
+    if bat and (not at or bat >= at) then return { kind = "batch", profKey = A.BATCH, batch = batch } end
+  else
+    -- Recién terminado (Earn.LastBatch): un último paso que lo dice, hasta cerrarlo con la X
+    -- o empezar otra ruta
+    local last = ES.Earn and ES.Earn.LastBatch and ES.Earn.LastBatch()
+    if last and not last.assistantHidden and (not at or last.finished >= at) then
+      return { kind = "batch", profKey = A.BATCH, done = last }
+    end
+  end
+  if profKey then return { kind = "route", profKey = profKey } end
+  return nil
+end
+
+-- ¿Cerrado (×) para la ruta (o el lote) que sigue? Se guarda con la ruta: otra ruta
+-- vuelve a sacarlo
 local function Hidden(profKey)
+  if profKey == A.BATCH then
+    local batch = ActiveBatch()
+    if not batch then
+      local last = ES.Earn and ES.Earn.LastBatch and ES.Earn.LastBatch()
+      return last ~= nil and last.assistantHidden == true
+    end
+    return batch.assistantHidden ~= nil and batch.assistantHidden == batch.started
+  end
   local settings = ES.db.prof and ES.db.prof[profKey]
   local lock = ES:RouteLock(profKey)
   return settings ~= nil and lock ~= nil and settings.assistantHidden ~= nil and settings.assistantHidden == lock.started
 end
 
 local function SetHidden(profKey, hidden)
+  if profKey == A.BATCH then
+    local batch = ActiveBatch()
+    if batch then batch.assistantHidden = hidden and batch.started or nil return end
+    local last = ES.Earn and ES.Earn.LastBatch and ES.Earn.LastBatch()
+    if last then last.assistantHidden = hidden or nil end
+    return
+  end
   local settings = ES.db.prof and ES.db.prof[profKey]
   local lock = ES:RouteLock(profKey)
   if settings and lock then settings.assistantHidden = hidden and lock.started or nil end
@@ -1199,9 +1251,71 @@ local function CreateUI()
   seg.stage, seg.route = Part(true), Part(false)
   seg.stage:SetPoint("LEFT", seg, "LEFT", 0, 0)
   seg.route:SetPoint("LEFT", seg.stage, "RIGHT", MODE_GAP, 0)
-  top:SetSize(TAB_INSET * 2 + MODE_ICON * 2 + MODE_GAP + TOP_GAP + 2 + GEAR_SIZE + TOP_GAP + WIN_SIZE + TOP_GAP + CLOSE_SIZE, TAB_H)
+  -- Con el lote de Ganar dinero, en el sitio del modo de compra (el lote se compra entero):
+  -- la duración de sus subastas, 2 h, 8 h o 24 h (A.BatchHours; por defecto 2 h: menos
+  -- depósito, y si te hacen undercut vuelves a anunciar antes)
+  local dur = CreateFrame("Frame", nil, top)
+  frame.duration = dur
+  dur:SetSize(HOUR_W * #BATCH_HOURS + MODE_GAP * (#BATCH_HOURS - 1), MODE_ICON)
+  dur:SetPoint("RIGHT", help, "LEFT", -TOP_GAP - 2, 0)
+  dur.buttons = {}
+  for i, hours in ipairs(BATCH_HOURS) do
+    local b = CreateFrame("Button", nil, dur)
+    b.hours = hours
+    b:SetSize(HOUR_W, MODE_ICON)
+    if i == 1 then b:SetPoint("LEFT", dur, "LEFT", 0, 0) else b:SetPoint("LEFT", dur.buttons[i - 1], "RIGHT", MODE_GAP, 0) end
+    b.border = b:CreateTexture(nil, "BACKGROUND")
+    b.border:SetAllPoints()
+    b.inner = b:CreateTexture(nil, "BORDER")
+    b.inner:SetPoint("TOPLEFT", MODE_BORDER, -MODE_BORDER)
+    b.inner:SetPoint("BOTTOMRIGHT", -MODE_BORDER, MODE_BORDER)
+    b.inner:SetColorTexture(0.08, 0.07, 0.05, 1)
+    b.text = b:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+    b.text:SetPoint("CENTER", 0, 0)
+    b.text:SetText(hours .. "h")
+    local hl = b:CreateTexture(nil, "HIGHLIGHT")
+    hl:SetAllPoints(b.inner)
+    hl:SetColorTexture(1, 0.82, 0.25, 0.2)
+    b:SetScript("OnClick", function(self)
+      DB().batchHours = self.hours ~= 2 and self.hours or nil
+      A.FitTopTab()
+      A.Refresh()
+    end)
+    b:SetScript("OnEnter", function(self)
+      GameTooltip:SetOwner(self, "ANCHOR_TOP")
+      GameTooltip:AddLine(string.format(L["Subastas del lote: %d h"], self.hours))
+      GameTooltip:AddLine(L["Lo que anuncia el asistente del lote dura esto en la AH. Más corta, depósito más barato: si te hacen undercut, vuelves a anunciar antes."], 0.8, 0.8, 0.8, true)
+      if self.active then GameTooltip:AddLine(L["Es la de ahora."], 0.4, 1, 0.4)
+      else GameTooltip:AddLine(L["Clic: anunciar con esta duración."], 0.5, 0.8, 1) end
+      GameTooltip:Show()
+    end)
+    b:SetScript("OnLeave", function() GameTooltip:Hide() end)
+    dur.buttons[i] = b
+  end
+  -- (la pestaña, del ancho de lo que lleva: va anclada por la derecha)
+  local TOP_W_BASE = TAB_INSET * 2 + GEAR_SIZE + TOP_GAP + WIN_SIZE + TOP_GAP + CLOSE_SIZE + TOP_GAP + 2
+  local TOP_W = TOP_W_BASE + MODE_ICON * 2 + MODE_GAP
+  local TOP_W_BATCH = TOP_W_BASE + dur:GetWidth()
+  top:SetSize(TOP_W, TAB_H)
   -- Encendido el del modo de ahora
   function A.FitTopTab()
+    -- (el lote de Ganar dinero no tiene modo de compra: se compra entero; en su sitio, la
+    -- duración de sus subastas)
+    local withMode = state.profKey ~= A.BATCH
+    seg:SetShown(withMode)
+    dur:SetShown(not withMode)
+    top:SetWidth(withMode and TOP_W or TOP_W_BATCH)
+    local hours = A.BatchHours()
+    for _, b in ipairs(dur.buttons) do
+      b.active = b.hours == hours
+      if b.active then
+        b.border:SetColorTexture(1, 0.78, 0.2, 1)
+        b.text:SetTextColor(1, 0.82, 0)
+      else
+        b.border:SetColorTexture(0.25, 0.2, 0.12, 1)
+        b.text:SetTextColor(0.6, 0.6, 0.6)
+      end
+    end
     local byPhase = (not state.profKey or ES.Shopping.ByPhase(state.profKey)) and true or false
     seg.byPhase = byPhase
     for _, b in ipairs({ seg.stage, seg.route }) do
@@ -1312,6 +1426,8 @@ local function CreateUI()
     GameTooltip:SetOwner(self, "ANCHOR_TOP")
     GameTooltip:AddLine(npc.name)
     GameTooltip:AddLine(ES.Waypoints.LocationText(npc), 0.8, 0.8, 0.8)
+    local _, note = ES.Waypoints.NPCNote(state.navNpc)
+    if note then GameTooltip:AddLine(note, 1, 0.6, 0.2, true) end
     if self.hint then GameTooltip:AddLine(self.hint, 1, 0.82, 0, true) end
     GameTooltip:AddLine(L["Clic: seleccionarlo y marcarlo con una estrella (si está cerca)."], 0.5, 0.8, 1, true)
     GameTooltip:Show()
@@ -1389,31 +1505,56 @@ end
 -- La profesión cuyas filas rehace A.Update (las mismas condiciones), o nil
 function A.BuildsFor()
   if not (ES.db and A.Enabled()) then return nil end
-  local profKey = A.Profession()
+  local f = A.Following()
+  local profKey = f and f.profKey
   if profKey and not Hidden(profKey) then return profKey end
   return nil
 end
 
 function A.Update()
   if not ES.db then return end
-  local profKey = A.Enabled() and A.Profession()
+  local f = A.Enabled() and A.Following()
+  local profKey = f and f.profKey
   if not profKey or Hidden(profKey) then
     if frame then frame:Hide() end
     state.profKey = nil
     return
   end
   if not frame then CreateUI() end
-  local data = ES.Data[profKey]
-  local lock = ES:RouteLock(profKey)
-  local rank = data.skillLine and ES:GetProfessionSkill(data.skillLine) or nil
-  -- Las filas de la vista Ruta, más las de compra (solo el asistente: la ventana tiene
-  -- Materiales y la Lista de compra)
-  local lines, plan = ES:RouteLines(profKey, { buy = true, lean = true })
-  -- Los avisos de tramo en el chat salen de estas mismas filas (ES:PhaseNotices, solo si
-  -- ya tienen estado: el primero lo pone la subida de nivel); así no se rehacen aparte
-  if lines and ES.phaseState and ES.phaseState[profKey] and ES.PhaseNotices then
-    local ok, err = pcall(ES.PhaseNotices, ES, profKey, lines, plan)
-    if not ok and ES.RecordError then ES:RecordError("avisos de tramo", err) end
+  local lines, lock, rank
+  if f.kind == "batch" and f.done then
+    -- El lote recién terminado: un solo paso que lo dice, con lo que esperabas ganar
+    local done = f.done
+    lock = { to = "", started = done.started }
+    local title = L["Lote terminado"]
+    local sub = string.format(L["Beneficio previsto del lote: %s"], ES.Money(math.max(0, done.profit or 0)))
+    lines = { { level = "", icon = "Interface\\Icons\\INV_Misc_Coin_02", title = title, sub = sub, bannerSub = sub,
+      batchDone = true, current = true,
+      onClick = function() ES:ShowMainFrame("money") end,
+      tooltip = function(row)
+        GameTooltip:SetOwner(row, "ANCHOR_RIGHT")
+        GameTooltip:AddLine(title)
+        GameTooltip:AddLine(L["Todo fabricado y anunciado o vendido. Ciérralo con la X; el lote de mañana, en Ganar dinero."], 0.8, 0.8, 0.8, true)
+        GameTooltip:Show()
+      end } }
+  elseif f.kind == "batch" then
+    -- El lote de Ganar dinero: sus filas (ES:BatchLines), con las de compra
+    lock = { to = "", started = f.batch.started }
+    lines = ES:BatchLines({ buy = true })
+  else
+    local data = ES.Data[profKey]
+    lock = ES:RouteLock(profKey)
+    rank = data.skillLine and ES:GetProfessionSkill(data.skillLine) or nil
+    -- Las filas de la vista Ruta, más las de compra (solo el asistente: la ventana tiene
+    -- Materiales y la Lista de compra)
+    local plan
+    lines, plan = ES:RouteLines(profKey, { buy = true, lean = true })
+    -- Los avisos de tramo en el chat salen de estas mismas filas (ES:PhaseNotices, solo si
+    -- ya tienen estado: el primero lo pone la subida de nivel); así no se rehacen aparte
+    if lines and ES.phaseState and ES.phaseState[profKey] and ES.PhaseNotices then
+      local ok, err = pcall(ES.PhaseNotices, ES, profKey, lines, plan)
+      if not ok and ES.RecordError then ES:RecordError("avisos de tramo", err) end
+    end
   end
   lines = lines or {}
   -- Los pasos de la ruta: las filas con nivel (sin el total, avisos ni citas)
@@ -1467,7 +1608,12 @@ function A.Update()
   for _, p in ipairs(ES.PROFESSIONS or {}) do if p.key == profKey then prof = p end end
   state.profKey, state.lock, state.rank, state.steps, state.index = profKey, lock, rank, steps, index
   state.line, state.completed = index and steps[index] or nil, completed
-  state.profName, state.profIcon = ES:ProfLabel(profKey), prof and prof.icon or ES.ICON
+  if f.kind == "batch" then
+    state.profName, state.profIcon = L["Lote de Ganar dinero"], "Interface\\Icons\\INV_Misc_Coin_02"
+  else
+    state.profName, state.profIcon = ES:ProfLabel(profKey), prof and prof.icon or ES.ICON
+  end
+  if A.FitTopTab then A.FitTopTab() end
   if state.peek and state.peek > #steps then state.peek = nil end
   -- Destino de la flecha: el PNJ del paso (instructor, vendedor, subastador...), el más
   -- cercano AL EMPEZAR el paso; mientras dura, solo cambia si otro queda claramente más
@@ -1585,6 +1731,7 @@ end
 function A.OpenWindow(view)
   local profKey = state.profKey
   if not profKey then ES:ShowMainFrame() return end
+  if profKey == A.BATCH then ES:ShowMainFrame("money") return end -- (el lote: Ganar dinero)
   if ES.db.prof[profKey] then ES.db.prof[profKey].view = view or "route" end
   for _, page in ipairs(ES.professionPages or {}) do
     if page.profKey == profKey then
@@ -1599,7 +1746,8 @@ end
 -- en ella, la cierra
 function A.ToggleWindow()
   local main = CraftersJournalMainFrame
-  if main and main:IsShown() and state.profKey and ES.db.lastPage == state.profKey then
+  local page = state.profKey == A.BATCH and "money" or state.profKey
+  if main and main:IsShown() and page and ES.db.lastPage == page then
     ES:HideMainFrame()
   else
     A.OpenWindow()
@@ -1615,7 +1763,13 @@ end
 -- /cj mini: lo abre (aunque lo cerraras para esta ruta) o lo cierra
 function A.Toggle()
   if not A.Enabled() then return end
-  local profKey = A.Profession()
+  local f = A.Following()
+  local profKey = f and f.profKey
+  if not profKey and ActiveBatch() then
+    -- (con "no sacarlo solo": el lote empezado, que pasa a ser lo que sigue)
+    ActiveBatch().assistantPicked = time() + 0.5
+    profKey = A.BATCH
+  end
   if not profKey then
     -- (con "no sacarlo solo": la última ruta empezada, que pasa a ser la que sigue)
     local newest
@@ -1692,9 +1846,22 @@ function A.Retarget()
   NavTick()
 end
 
--- El botón del asistente en la ventana (junto a Dejar ruta): si ya sigue esta ruta y se
--- ve, lo cierra; si no, lo abre con esta (sustituye a la que siguiera)
+-- El botón del asistente en la ventana (junto a Dejar ruta, o junto a Dejar lote en Ganar
+-- dinero con profKey = A.BATCH): si ya sigue esta ruta (o el lote) y se ve, lo cierra; si
+-- no, lo abre con ella (sustituye a lo que siguiera), aunque lo cerraras con la X
 function A.ToggleFor(profKey)
+  if profKey == A.BATCH then
+    local batch = ActiveBatch()
+    if not (batch and A.Enabled()) then return end
+    if frame and frame:IsShown() and state.profKey == A.BATCH then
+      A.Close()
+      return
+    end
+    batch.assistantPicked = time() + 0.5 -- (gana a una ruta empezada en el mismo segundo)
+    SetHidden(A.BATCH, false)
+    A.Update()
+    return
+  end
   if not (profKey and ES:RouteLock(profKey) and A.Enabled()) then return end
   if frame and frame:IsShown() and state.profKey == profKey then
     A.Close()

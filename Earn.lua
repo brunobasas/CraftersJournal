@@ -238,7 +238,7 @@ Earn.Batch = Batch -- (pruebas)
 Earn.MAX_CUSTOM = 200
 
 local function ScanTime()
-  local scan = ES.db.scans and ES.db.scans[ES:RealmKey()]
+  local scan = ES:CurrentScan()
   return scan and scan.time or 0
 end
 
@@ -552,6 +552,226 @@ function Earn.Shopping(ideas)
   return list
 end
 
+---------------------------------------------------------------------------
+-- El lote empezado (openspec start-money-batch): «Empezar lote» fija las líneas del
+-- lote de hoy y ya no cambian con un escaneo nuevo ni con lo que llevas. Por personaje:
+--   ES.charData.batch = { started, scanTime, assistantHidden, lines = { { recipeID,
+--     profKey, itemID, qty (unidades por fabricación), crafts, done, sellWhere, price
+--     (por unidad: el de anunciar o el del vendedor), have0 (lo que llevabas al
+--     empezar), sale, invest, profit,
+--     buy = { { itemID, per, source, unit } } (lo que compra cada fabricación),
+--     made = { { itemID, recipeID, per } } (los intermedios de cada fabricación) } } }
+-- El avance (done) cuenta fabricaciones (Earn.BatchCrafted), no lo que llevas: anunciar
+-- o vender lo fabricado no lo deshace. Lo que pide su Lista de compra: Shopping.BatchList
+---------------------------------------------------------------------------
+-- (lo guardado roto, como si no hubiera lote: cada línea con su receta, su producto y
+-- sus fabricaciones)
+local function ValidBatch(b)
+  if type(b) ~= "table" or type(b.lines) ~= "table" or not b.lines[1] then return false end
+  for _, line in ipairs(b.lines) do
+    if type(line) ~= "table" or type(line.recipeID) ~= "number" or type(line.itemID) ~= "number"
+        or type(line.crafts) ~= "number" then
+      return false
+    end
+    if type(line.done) ~= "number" then line.done = 0 end
+    if type(line.buy) ~= "table" then line.buy = {} end
+    if type(line.made) ~= "table" then line.made = {} end
+  end
+  if type(b.started) ~= "number" then b.started = 0 end
+  return true
+end
+function Earn.ActiveBatch()
+  local b = type(ES.charData) == "table" and ES.charData.batch
+  if ValidBatch(b) then return b end
+  return nil
+end
+
+-- Precio por unidad al que anunciar lo de una línea del lote (openspec
+-- batch-post-current-price): el del último escaneo, como la venta de la ruta (1 cobre por
+-- debajo de la más barata, o el realista si está inflado). Un lote dura horas o días: con
+-- el guardado al empezar se anunciaba al precio de entonces. Sin el objeto en el escaneo,
+-- el de cuando empezaste. Devuelve el precio de ahora y el de cuando empezaste
+function Earn.BatchPostPrice(line)
+  local start = tonumber(line.price) or 0
+  local scan = ES:CurrentScan()
+  local entry = scan and type(scan.items) == "table" and scan.items[line.itemID]
+  local now = entry and entry.minUnit and ES.Market.ListPrice(ES.Market:FairPrice(line.itemID, entry.minUnit))
+  return now or start, start
+end
+
+-- Las líneas que se fijan de unas ideas ya costeadas (el lote de hoy): las que aún
+-- tienen fabricaciones. Lo que compra cada una se reparte por fabricación (sus acciones
+-- entre sus fabricaciones): aquí solo hacen falta cantidades (D1)
+function Earn.BatchLinesFrom(ideas)
+  local lines = {}
+  for _, idea in ipairs(ideas or {}) do
+    local e, crafts = idea.e, idea.crafts or 0
+    if crafts > 0 and e and e.id and e.itemID then
+      local line = { recipeID = e.id, profKey = idea.profKey, itemID = e.itemID, qty = math.max(1, e.qty or 1),
+        crafts = crafts, done = 0, sellWhere = idea.sellWhere,
+        price = idea.sellWhere == "ah" and idea.price or e.vendor or 0,
+        have0 = ES:ItemCount(e.itemID) or 0, sale = idea.sale, invest = idea.invest, profit = idea.profit,
+        buy = {}, made = {} }
+      local buyOf, madeOf = {}, {}
+      local function Buy(itemID, source, qty, cost)
+        local b = buyOf[itemID]
+        if not b then
+          b = { itemID = itemID, per = 0, source = source, cost = 0 }
+          buyOf[itemID] = b
+          line.buy[#line.buy + 1] = b
+        end
+        b.per = b.per + qty / crafts
+        b.cost = b.cost + (cost or 0)
+      end
+      if idea.actions then
+        for _, a in ipairs(idea.actions) do
+          if (a.kind == "ah" or a.kind == "vendor") and (a.qty or 0) > 0 then
+            Buy(a.item, a.kind, a.qty, a.cost)
+          elseif a.kind == "craft" and a.item ~= e.itemID and (a.qty or 0) > 0 and a.recipe then
+            local m = madeOf[a.item]
+            if not m then
+              m = { itemID = a.item, recipeID = a.recipe, per = 0 }
+              madeOf[a.item] = m
+              line.made[#line.made + 1] = m
+            end
+            m.per = m.per + a.qty / crafts
+          end
+        end
+      else
+        -- (sin acciones: los materiales de la receta, ya para todas sus fabricaciones)
+        for _, rg in ipairs(idea.reagents or {}) do
+          local source = rg.kinds and (rg.kinds.ah and "ah" or rg.kinds.vendor and "vendor")
+          if source and (rg.qty or 0) > 0 then Buy(rg.item, source, rg.qty, rg.cost) end
+        end
+      end
+      for _, b in ipairs(line.buy) do
+        b.unit = b.cost / math.max(1e-9, b.per * crafts)
+        b.cost = nil
+      end
+      lines[#lines + 1] = line
+    end
+  end
+  return lines
+end
+
+-- Ganar dinero, la Lista de compra y el asistente, después de un cambio del lote
+function Earn.BatchChanged()
+  if ES.RenderEarn then pcall(ES.RenderEarn, ES) end
+  if ES.RenderShopping then pcall(ES.RenderShopping, ES) end
+  if ES.Assistant and ES.Assistant.Refresh then pcall(ES.Assistant.Refresh) end
+  if ES.CraftWindow and ES.CraftWindow.Refresh then pcall(ES.CraftWindow.Refresh, ES.CraftWindow) end
+end
+
+-- Empieza el lote de hoy (el que enseña Ganar dinero). nil sin líneas o con uno ya empezado
+function Earn.StartBatch()
+  if type(ES.charData) ~= "table" or Earn.ActiveBatch() then return nil end
+  local res = Earn:Ideas()
+  local lines = Earn.BatchLinesFrom(res.batch)
+  if not lines[1] then return nil end
+  local batch = { started = time(), scanTime = res.scanTime, lines = lines }
+  ES.charData.batch = batch
+  ES:Print(L["Lote empezado: su lista está en la Lista de compra y el asistente te guía."])
+  if ES.FlashTab then pcall(ES.FlashTab, ES, "shopping", true) end
+  Earn.BatchChanged()
+  return batch
+end
+
+-- Deja el lote (o lo termina: `finished`). Su lista sale de la Lista de compra
+-- Terminado, queda apuntado en ES.charData.lastBatch = { started, finished, day
+-- ("%Y-%m-%d"), lines, invest, profit (lo previsto al empezar), assistantHidden }: Ganar
+-- dinero dice que el de hoy ya está hecho y el asistente lo cierra con un último paso
+function Earn.StopBatch(finished)
+  if type(ES.charData) ~= "table" or not ES.charData.batch then return end
+  local batch = ES.charData.batch
+  if finished then
+    local invest, profit = 0, 0
+    for _, line in ipairs(batch.lines or {}) do
+      invest, profit = invest + (tonumber(line.invest) or 0), profit + (tonumber(line.profit) or 0)
+    end
+    local now = time()
+    local day = Earn.Day(now)
+    ES.charData.lastBatch = { started = batch.started, finished = now, day = day,
+      lines = #(batch.lines or {}), invest = invest, profit = profit }
+    -- (y en el calendario de Ganar dinero: Earn.BatchDay)
+    local history = type(ES.charData.batchHistory) == "table" and ES.charData.batchHistory or {}
+    ES.charData.batchHistory = history
+    local d = history[day] or { batches = 0, lines = 0, invest = 0, profit = 0 }
+    history[day] = d
+    d.batches, d.lines = d.batches + 1, d.lines + #(batch.lines or {})
+    d.invest, d.profit = d.invest + invest, d.profit + profit
+  end
+  ES.charData.batch = nil
+  ES:Print(finished and L["Lote terminado: todo fabricado y anunciado o vendido."] or L["Has dejado el lote."])
+  Earn.BatchChanged()
+end
+
+-- Día "%Y-%m-%d" de un momento, con el reloj del ordenador (date() del juego; fuera del
+-- juego, os.date)
+function Earn.Day(when)
+  local fmt = date or (os and os.date)
+  return fmt and fmt("%Y-%m-%d", when or time()) or ""
+end
+
+-- El último lote terminado (Earn.StopBatch), o nil. today: solo si fue hoy
+function Earn.LastBatch(today)
+  local last = type(ES.charData) == "table" and ES.charData.lastBatch
+  if type(last) ~= "table" or type(last.finished) ~= "number" then return nil end
+  if today and last.day ~= Earn.Day(time()) then return nil end
+  return last
+end
+
+-- Lo de un día del calendario ("%Y-%m-%d"): { batches, lines, invest, profit } de los
+-- lotes que terminaste ese día (Earn.StopBatch), o nil
+function Earn.BatchDay(day)
+  local history = type(ES.charData) == "table" and ES.charData.batchHistory
+  local d = type(history) == "table" and history[day]
+  return type(d) == "table" and d or nil
+end
+
+-- Fabricaciones que quedan de una línea
+function Earn.BatchLeft(line)
+  return math.max(0, (line.crafts or 0) - (line.done or 0))
+end
+
+-- Una fabricación con éxito de una receta (UNIT_SPELLCAST_SUCCEEDED del jugador,
+-- ProfessionUI.lua): suma a su línea del lote, hasta sus fabricaciones. true si contó
+function Earn.BatchCrafted(spellID)
+  local batch = Earn.ActiveBatch()
+  if not batch then return false end
+  for _, line in ipairs(batch.lines) do
+    if line.recipeID == spellID and (line.done or 0) < (line.crafts or 0) then
+      line.done = (line.done or 0) + 1
+      -- (el producto llega a las bolsas después del hechizo: el fin, con BAG_UPDATE_DELAYED)
+      Earn.BatchChanged()
+      return true
+    end
+  end
+  return false
+end
+
+-- ¿Ha terminado el lote? Todas sus líneas fabricadas y, de cada producto, como mucho lo
+-- que llevabas al empezar (lo demás está anunciado, vendido o en el banco)
+function Earn.BatchFinished(batch)
+  batch = batch or Earn.ActiveBatch()
+  if not batch then return false end
+  for _, line in ipairs(batch.lines) do
+    if (line.done or 0) < (line.crafts or 0) then return false end
+    if (ES:ItemCount(line.itemID) or 0) > (line.have0 or 0) then return false end
+  end
+  return true
+end
+
+-- Termina el lote si ya está (después de cada fabricación y al cambiar las bolsas)
+function Earn.CheckBatchEnd()
+  if Earn.BatchFinished() then Earn.StopBatch(true) return true end
+  return false
+end
+do
+  local f = CreateFrame("Frame")
+  ES.SafeRegister(f, "BAG_UPDATE_DELAYED")
+  f:SetScript("OnEvent", function() Earn.CheckBatchEnd() end)
+end
+
 -- Recetas que no sabes pero puedes conseguir (instructor, vendedor, pergamino en la
 -- AH o en tus bolsas, misión, Merchant's Favor) y darían beneficio: para decidir qué
 -- aprender. Las de origen desconocido o con reputación que no tienes, no.
@@ -622,7 +842,7 @@ function Earn.HiddenList()
 end
 
 function Earn:Ideas()
-  local scan = ES.db.scans and ES.db.scans[ES:RealmKey()]
+  local scan = ES:CurrentScan()
   local minLine, margin = Earn.MinLine(), Earn.Margin()
   local stamp = table.concat({ scan and scan.time or 0, ES:RealmKey(), ES.repStamp or "", minLine, Earn.MinText(),
     ES.SpecStamp and ES:SpecStamp() or "" }, ":")
@@ -653,7 +873,8 @@ function Earn:Ideas()
         res.known = res.known + 1
         if usable and e.cost and e.profit and e.profit >= math.max(MIN_PROFIT, e.cost * margin) then
           local idea = { e = e, profKey = profKey, itemID = e.itemID, sellWhere = e.sellWhere, unitCost = e.cost,
-            cooldown = cooldown or nil, cdUnknown = cooldown and cdLeft == nil or nil }
+            cooldown = cooldown or nil, cdUnknown = cooldown and cdLeft == nil or nil,
+            cdGroup = cooldown and ES.Planner.CooldownGroup(e.recipe, e.id) or nil }
           if idea.sellWhere == "ah" then
             idea.signals = ES.Market:Signals(e.itemID)
             idea.verdict = idea.signals.verdict
@@ -720,6 +941,19 @@ function Earn:Ideas()
     return a.e.profit > b.e.profit
   end)
 
+  -- Las que comparten enfriamiento (Arcanite y Legionite: ver Planner.CooldownGroup):
+  -- solo se puede fabricar una, así que se propone la que más deja; las otras no entran
+  -- en el lote ni en "Más opciones" (sharedWith: la elegida)
+  local bestOfGroup = {}
+  for _, idea in ipairs(res.ideas) do
+    local best = idea.cdGroup and bestOfGroup[idea.cdGroup]
+    if idea.cdGroup and (not best or idea.profit > best.profit) then bestOfGroup[idea.cdGroup] = idea end
+  end
+  for _, idea in ipairs(res.ideas) do
+    local best = idea.cdGroup and bestOfGroup[idea.cdGroup]
+    idea.sharedWith = best ~= idea and best or nil
+  end
+
   -- Lote de hoy: de mejor a peor, cada receta se vuelve a costear contando lo que
   -- ya compran las anteriores (si dos usan el mismo material, la segunda paga las
   -- subastas siguientes, más caras).
@@ -732,7 +966,7 @@ function Earn:Ideas()
     if #res.batch >= BATCH_SIZE then break end
     Earn.CostIdea(idea)
     -- (con los materiales que ya compran las anteriores puede quedarse por debajo del mínimo)
-    if idea.custom or ((idea.crafts == 0 or idea.profit > 0) and Earn.MeetsMin(idea)) then
+    if not idea.sharedWith and (idea.custom or ((idea.crafts == 0 or idea.profit > 0) and Earn.MeetsMin(idea))) then
       res.batch[#res.batch + 1] = idea
       idea.inBatch = true
       res.invest = res.invest + idea.invest
@@ -928,6 +1162,15 @@ do
       end
       if not (r and store and ES.Planner.Cooldown(r, spellID)) then return end
       store[spellID] = time() + 3600 -- (provisional, hasta leer el de verdad)
+      -- (y las que comparten su enfriamiento, igual: ver Planner.CooldownGroup)
+      local group = ES.Planner.CooldownGroup(r, spellID)
+      if group then
+        for _, p in ipairs(ES.PROFESSIONS or {}) do
+          for id, other in pairs(KnownCooldowns(p.key)) do
+            if id ~= spellID and ES.Planner.CooldownGroup(other, id) == group then store[id] = store[spellID] end
+          end
+        end
+      end
       Earn:Clear(true)
       if ES.RenderEarn then pcall(ES.RenderEarn, ES) end
       if C_Timer then C_Timer.After(1, Read) end
@@ -948,10 +1191,15 @@ function Earn:Cooldowns()
   for _, profKey in ipairs(Earn.MyProfessions()) do
     for id, r in pairs(KnownCooldowns(profKey)) do
       local left = Earn.CooldownLeft(id)
-      local inBatch = false
+      local inBatch, sharedWith = false, nil
       for _, idea in ipairs(res and res.batch or {}) do if idea.e.id == id then inBatch = true end end
+      -- (lista, pero comparte enfriamiento con otra que deja más: Planner.CooldownGroup)
+      for _, idea in ipairs(res and res.ideas or {}) do
+        if idea.e.id == id and idea.sharedWith then sharedWith = idea.sharedWith.e.itemID end
+      end
       list[#list + 1] = { recipe = r, id = id, profKey = profKey, ready = left == 0, unknown = left == nil,
-        left = left or 0, profit = res and res.cdProfit and res.cdProfit[id], inBatch = inBatch }
+        left = left or 0, profit = res and res.cdProfit and res.cdProfit[id], inBatch = inBatch,
+        sharedWith = sharedWith }
     end
   end
   -- (listas primero; luego las que antes estarán)
@@ -1021,7 +1269,7 @@ function Earn:Leftovers()
       end
     end
   end
-  local scan = ES.db.scans and ES.db.scans[ES:RealmKey()]
+  local scan = ES:CurrentScan()
   local list, hidden = {}, 0
   local minLine = Earn.MinLine()
   for id in pairs(BagItems()) do

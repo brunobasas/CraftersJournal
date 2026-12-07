@@ -116,6 +116,8 @@ local function WhereSource(e, s, short)
     local npc = v and WP.NPC(v)
     local text = npc and (L["Vendedor: "] .. npc.name .. ES.SEP .. WP.LocationText(npc))
       or (s.vendors and #s.vendors > 0 and L["Vendedor del otro bando"]) or L["Vendedor"]
+    local note = npc and WP.NPCNote(v)
+    if note then text = text .. ES.SEP .. ORANGE .. note .. "|r" end
     if e.recipe.rep then text = RepShort(e.recipe.rep) .. ES.SEP .. text end
     return text
   end
@@ -772,7 +774,7 @@ end
 function ES:RefreshCollection(frame)
   if not frame:IsVisible() then return end
   frame.data = ES.Collection:Build(frame.profKey)
-  local scan = ES.db.scans and ES.db.scans[ES:RealmKey()]
+  local scan = ES:CurrentScan()
   frame.data.scanned = scan ~= nil
   for _, e in ipairs(frame.data.entries) do
     e.profKey = frame.profKey

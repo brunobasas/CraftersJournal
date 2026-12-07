@@ -64,6 +64,13 @@ local function Needs()
       end
     end
   end
+  -- Y lo de vendedor del lote empezado de Ganar dinero (lo que le queda: Shopping.BatchList)
+  local batchList = ES.Shopping and ES.Shopping.BatchList and ES.Shopping.BatchList()
+  for _, it in ipairs(batchList and batchList.items or {}) do
+    if it.source == "vendor" and (it.need or 0) > 0 then
+      need[it.itemID] = (need[it.itemID] or 0) + it.need
+    end
+  end
   -- Lo intermedio que ya has fabricado (Bolt of Silk Cloth, Cured Light Hide...) y
   -- llevas encima ya no necesita sus materiales: si no, se volvían a comprar (la sal
   -- del cuero curado, por ejemplo)

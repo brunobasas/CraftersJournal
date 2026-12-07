@@ -204,11 +204,21 @@ local function Need(plan, from, to, z, green)
   -- Blasting Powder), en fabricaciones enteras de ese intermedio: 105 Solid Stone daban
   -- para 52 de las 53 que pedía la fila "Fabrica 53×" y la ruta se atascaba
   local inter = {}
+  -- Los intermedios que fabrica la ruta, con su receta (Mithril Bar de Smelt Mithril). Lo
+  -- que pide de ellos (las barras de tus bolsas y las que fundes) se cuenta junto, con su
+  -- colchón, en InterTotal; aquí solo se reparte: lo de tus bolsas, sin colchón, y lo que
+  -- falta, en su material (abajo). Antes el colchón de las 294 barras de tus bolsas pedía
+  -- 84 barras más (que la ruta no fabrica ni compra) y el mineral llevaba otro colchón
+  -- aparte (CurseForge: "Mithril Bar 294/350", "Mithril Ore 5/7" sin mineral)
+  local craftedR, tools = {}, {}
+  for _, tl in ipairs(plan.tools or {}) do tools[tl.item] = true end
   for _, c in ipairs(plan.crafted or {}) do
     local cr = c.recipe
+    local key = "made:" .. tostring(cr and cr.id or c.itemID)
     for _, rq in ipairs(cr and cr.r or {}) do
-      inter[rq[1]] = inter[rq[1]] or { id = "made:" .. tostring(cr.id or c.itemID), per = rq[2] }
+      inter[rq[1]] = inter[rq[1]] or { id = key, per = rq[2], item = c.itemID }
     end
+    if plan.pointUse and cr and cr.r and cr.out then craftedR[c.itemID] = { recipe = cr, key = key } end
   end
   for s = from, to - 1 do
     local id = plan.choice and plan.choice[s]
@@ -218,12 +228,59 @@ local function Need(plan, from, to, z, green)
     for itemID, q in pairs(plan.pointNeed and plan.pointNeed[s] or {}) do
       local a = Item(itemID)
       a.expected = a.expected + q
-      if g then a.varGreen = a.varGreen + q * q * (1 - p) else a.var = a.var + q * q * (1 - p) end
+      -- (de un intermedio, lo que sale de tus bolsas: tal cual, sin colchón ni redondeo)
+      local u = craftedR[itemID] and plan.pointUse[s] and plan.pointUse[s][itemID]
+      local own = u and math.min(q, u.owned or 0) or 0
+      if own > 0 then a.other, q = a.other + own, q - own end
       local per = DirectQty(r, itemID)
       local made = not per and inter[itemID]
-      if per then Share(a, id, per, q)
+      -- (el material de un intermedio: su colchón va en el del intermedio, InterTotal; una
+      -- herramienta, sin colchón: no se gasta. Pedía 2 Blacksmith Hammer)
+      if q > 0 and not (made and craftedR[made.item]) and not tools[itemID] then
+        if g then a.varGreen = a.varGreen + q * q * (1 - p) else a.var = a.var + q * q * (1 - p) end
+      end
+      if q <= 0 then -- (todo de tus bolsas)
+      elseif per then Share(a, id, per, q)
       elseif made then Share(a, made.id, made.per, q)
       else a.other = a.other + q end
+    end
+  end
+  -- Lo que falta del intermedio (lo que piden los pasos, en fabricaciones enteras de cada
+  -- paso, con el colchón, menos lo de tus bolsas), en fabricaciones enteras suyas y en su
+  -- material. `base`: lo mismo sin colchón (lo que piden los pasos, para explicarlo)
+  -- Solo en lo que de su material se compra (si su material sale de un paso anterior o
+  -- también se fabrica, eso no cambia): lo de más que piden las fabricaciones enteras
+  -- y el colchón, sobre lo que ya pedía
+  local bought
+  for itemID, cm in pairs(craftedR) do
+    local t, t0, owned, crafted = Planner.InterTotal(plan, itemID, from, to, z, green)
+    if t then
+      local cr = cm.recipe
+      local ownedT = math.ceil(owned - 0.001)
+      local outN = math.max(1, cr.out[2] or 1)
+      local n = math.max(0, math.ceil((t - ownedT) / outN - 0.001))
+      local n0 = math.max(0, math.ceil((t0 - ownedT) / outN - 0.001))
+      local c = crafted / outN -- (las fabricaciones de media, lo que ya pedía)
+      for _, rq in ipairs(cr.r) do
+        local a = acc[rq[1]]
+        local sh = a and a.shares[cm.key]
+        if sh then
+          local q = sh.q
+          sh.q = math.max(q, q + (n - c) * rq[2])
+          sh.base = math.ceil(math.max(q, q + (n0 - c) * rq[2]) / sh.per - 0.001) * sh.per
+        elseif n > 0 then
+          -- (sin fundir nada en el tramo, pero con colchón: si su material se compra)
+          if not bought then
+            bought = {}
+            for _, it in ipairs(plan.shopping or {}) do bought[it.itemID] = true end
+          end
+          if bought[rq[1]] then
+            a = Item(rq[1])
+            a.shares[cm.key] = { q = n * rq[2], per = rq[2], base = n0 * rq[2] }
+            a.first = a.first or cm.key
+          end
+        end
+      end
     end
   end
   -- (y lo que hicieron pasos ya pasados: tienes que llevarlo; ver MadeNeed), con la
@@ -243,14 +300,20 @@ local function Need(plan, from, to, z, green)
   local out = {}
   for itemID, a in pairs(acc) do
     -- El colchón, con la primera receta que lo gasta (es la que fabricas antes)
+    -- base: sin el colchón, en fabricaciones enteras (lo que piden los pasos)
     local margin = Margin(a.var, a.varGreen, z)
+    local base = math.ceil(a.other - 0.001)
+    for _, sh in pairs(a.shares) do
+      base = base + (sh.base or math.ceil(sh.q / sh.per - 0.001) * sh.per)
+    end
     if a.first then a.shares[a.first].q = a.shares[a.first].q + margin else a.other = a.other + margin end
     local target = math.ceil(a.other - 0.001)
     for _, sh in pairs(a.shares) do
       target = target + math.ceil(sh.q / sh.per - 0.001) * sh.per
     end
+    base = math.min(base, target)
     -- made: la parte que es lo hecho en pasos ya pasados (ver ShortMade)
-    if target > 0 then out[itemID] = { expected = a.expected, target = target, made = a.made } end
+    if target > 0 then out[itemID] = { expected = a.expected, target = target, base = base, made = a.made } end
   end
   return out
 end
@@ -286,6 +349,7 @@ local function ShortMade(plan, need, raw)
       local r = st.recipe
       local crafts = math.ceil(short / math.max(1, r.out[2] or 1) - 0.001)
       n.target, n.expected = n.target - short, math.max(0, n.expected - short)
+      if n.base then n.base = math.max(0, n.base - short) end
       n.made = math.max(0, n.made - short)
       for _, rq in ipairs(r.r) do add[rq[1]] = (add[rq[1]] or 0) + crafts * rq[2] end
     end
@@ -294,8 +358,9 @@ local function ShortMade(plan, need, raw)
     local n = need[itemID]
     if n then
       n.target, n.expected = n.target + q, n.expected + q
+      if n.base then n.base = n.base + q end
     else
-      need[itemID] = { target = q, expected = q }
+      need[itemID] = { target = q, expected = q, base = q }
     end
   end
   for itemID, n in pairs(need) do if n.target <= 0 then need[itemID] = nil end end
@@ -688,21 +753,70 @@ end
 -- Cuántos de un intermedio de plan.crafted (Bolt of Silk Cloth) gastan los niveles de
 -- `from` a `to`, los fabricados y los que salen de tus bolsas, con el colchón de Need
 -- (z desviaciones; en los niveles green(s), como mucho GREEN_Z). nil si el plan no lo
--- sabe (sin pointUse)
-function Planner.CraftedNeedIn(plan, itemID, from, to, z, green)
+-- sabe (sin pointUse). `craftOnly`: solo lo fabricado, sin lo que sale de tus bolsas (lo
+-- que pide su material en la compra, con el mismo colchón: ver Planner.Conversions)
+-- Lo que piden de un intermedio (Mithril Bar) los niveles de `from` a `to`: lo que fundes
+-- y lo que sale de tus bolsas, juntos. En fabricaciones enteras de cada paso que lo gasta
+-- (como dice el paso: 22 Dazzling Mithril Rapier × 14 = 308 barras; con la media, 304, la
+-- fila decía otro total que la suma de los pasos: CurseForge) y con el colchón (z
+-- desviaciones; en los niveles green(s), como mucho GREEN_Z) en el primero.
+-- Devuelve total con colchón, total sin él, lo que sale de tus bolsas y lo fabricado de
+-- media (o nil sin pointUse)
+function Planner.InterTotal(plan, itemID, from, to, z, green)
   if not plan.pointUse then return nil end
-  local expected, var, varGreen = 0, 0, 0
+  local recipes = plan.ctx and plan.ctx.data and plan.ctx.data.recipes or {}
+  local shares, order, other, owned, crafted, var, varGreen = {}, {}, 0, 0, 0, 0, 0
+  local steps = plan.steps or {}
+  local si = 1
   for s = from, to - 1 do
     local u = plan.pointUse[s] and plan.pointUse[s][itemID]
     if u then
       local q = (u.craft or 0) + (u.owned or 0)
-      local p = plan.pointChance and plan.pointChance[s] or 1
-      expected = expected + q
-      if green and green(s) then varGreen = varGreen + q * q * (1 - p) else var = var + q * q * (1 - p) end
+      if q > 0 then
+        owned, crafted = owned + (u.owned or 0), crafted + (u.craft or 0)
+        local p = plan.pointChance and plan.pointChance[s] or 1
+        if green and green(s) then varGreen = varGreen + q * q * (1 - p) else var = var + q * q * (1 - p) end
+        local id = plan.choice and plan.choice[s]
+        local per = id and DirectQty(recipes[id], itemID)
+        while steps[si] and steps[si].to <= s do si = si + 1 end
+        if per then
+          local key = (steps[si] and steps[si].from <= s and steps[si].from or s) .. ":" .. id
+          local sh = shares[key]
+          if not sh then sh = { q = 0, per = per } shares[key] = sh order[#order + 1] = key end
+          sh.q = sh.q + q
+        else
+          other = other + q
+        end
+      end
     end
   end
-  if expected <= 0 then return 0 end
-  return math.ceil(expected + Margin(var, varGreen, z or 0) - 0.001)
+  local margin = Margin(var, varGreen, z or 0)
+  local t, t0 = 0, 0
+  for i, key in ipairs(order) do
+    local sh = shares[key]
+    t0 = t0 + math.ceil(sh.q / sh.per - 0.001) * sh.per
+    t = t + math.ceil((sh.q + (i == 1 and margin or 0)) / sh.per - 0.001) * sh.per
+  end
+  t0 = t0 + math.ceil(other - 0.001)
+  t = t + math.ceil(other + (order[1] and 0 or margin) - 0.001)
+  return t, math.min(t0, t), owned, crafted
+end
+
+-- Lo que la ruta entera pide de un intermedio de plan.crafted, como lo dicen sus pasos
+-- (sin colchón). nil si el plan no lo sabe
+function Planner.CraftedStepsTotal(plan, itemID)
+  local _, t0 = Planner.InterTotal(plan, itemID, plan.from or 1, plan.reached or plan.to or 1)
+  return t0
+end
+
+function Planner.CraftedNeedIn(plan, itemID, from, to, z, green, craftOnly)
+  local t, t0, owned = Planner.InterTotal(plan, itemID, from, to, z, green)
+  if not t then return nil end
+  if craftOnly then
+    local own = math.ceil(owned - 0.001)
+    return math.max(0, t - own), math.max(0, t0 - own)
+  end
+  return t, t0
 end
 
 -- Lo mismo para el tramo (o la tanda en verde) de `level`, el que compra la Lista de
@@ -712,13 +826,15 @@ end
 function Planner.PhaseCraftedNeed(plan, itemID, level)
   local _, phase = Planner.PhaseNeed(plan, level)
   if not phase then return nil end
-  if phase.waitRecipe then return 0, phase end
-  return Planner.CraftedNeedIn(plan, itemID, phase.from, phase.batchTo or phase.to, Planner.PHASE_Z,
-    function(s) return GreenPoint(plan, s) end), phase
+  if phase.waitRecipe then return 0, phase, 0 end
+  local t, t0 = Planner.CraftedNeedIn(plan, itemID, phase.from, phase.batchTo or phase.to, Planner.PHASE_Z,
+    function(s) return GreenPoint(plan, s) end)
+  return t, phase, t0
 end
 
 -- Lo mismo con «ruta entera», de `from` a `to`: con el colchón de la compra de la ruta
--- entera (Planner.RouteNeed), para que la fila "Fabrica N×" cuadre con el paño comprado
+-- entera (Planner.RouteNeed), para que la fila "Fabrica N×" cuadre con el paño comprado.
+-- Devuelve también lo mismo sin el colchón (lo que piden los pasos)
 function Planner.WholeCraftedNeed(plan, itemID, from, to)
   return Planner.CraftedNeedIn(plan, itemID, from, to, Planner.PHASE_Z, function(s) return GreenPoint(plan, s) end)
 end
@@ -914,7 +1030,7 @@ function Planner.RouteNeed(profKey, plan, level, opts)
       -- (sin pedir: lo que llevas tal cual, que es lo que cuenta la Lista de compra)
       if hold then target = math.min(target, Raw(itemID)) end
       if Have(itemID) < target then all = false end
-      if target > 0 then out[itemID] = { need = target, expected = n.expected } end
+      if target > 0 then out[itemID] = { need = target, expected = n.expected, base = math.min(n.base or target, target) } end
     end
     -- La herramienta que piden los pasos del tramo y no llevas (ver AddMissingTools;
     -- esperando la receta del paso, tampoco: ver Phase)
@@ -953,7 +1069,7 @@ function Planner.RouteNeed(profKey, plan, level, opts)
   local made = route and not hold and MadeNeed(plan, level, upTo) or {}
   local need = upTo > level and Need(plan, level, upTo, Planner.PHASE_Z, function(s) return GreenPoint(plan, s) end) or {}
   for itemID, n in pairs(need) do
-    whole[itemID] = { target = n.target, expected = n.expected, made = made[itemID] }
+    whole[itemID] = { target = n.target, expected = n.expected, base = n.base, made = made[itemID] }
   end
   if route and not hold then ShortMade(plan, whole, Raw) end
   for itemID, w in pairs(whole) do
@@ -962,7 +1078,7 @@ function Planner.RouteNeed(profKey, plan, level, opts)
     if n > 0 then
       any = true
       if route and Have(itemID) < n then all = false end
-      out[itemID] = { need = n, expected = w.expected }
+      out[itemID] = { need = n, expected = w.expected, base = math.min(w.base or n, n) }
     end
   end
   if Planner.AddMissingTools(profKey, plan, level, upTo, out) then any, all = true, false end
@@ -1006,12 +1122,18 @@ end
 --   son de pasos pasados } }
 function Planner.Conversions(plan, level)
   local made, cap = {}, {}
+  local last = plan.reached or plan.to
+  local function Green(s) return GreenPoint(plan, s) end
   for _, c in ipairs(plan.crafted or {}) do
     if c.recipe and c.recipe.r and c.recipe.out then
       made[c.itemID] = c.recipe
-      local rem = level and Planner.CraftedNeedFrom(plan, c.itemID, level)
       -- (solo lo fabricado: lo de tus bolsas al calcular la ruta no pidió su material)
-      cap[c.itemID] = rem and math.ceil(rem - 0.001) or c.quantity
+      -- Con el colchón de la compra (PHASE_Z): su material se compra con él, y lo hecho
+      -- con el del colchón también es material de la ruta. Sin él, al fundir las 337
+      -- Mithril Ore compradas solo contaban 268 barras y la compra volvía a pedir 69
+      -- de mineral, cada vez (CurseForge, Big Black Mace)
+      local rem = level and last and Planner.CraftedNeedIn(plan, c.itemID, level, last, Planner.PHASE_Z, Green, true)
+      cap[c.itemID] = rem or c.quantity
     end
   end
   -- (lo que la ruta da por hecho en pasos pasados, Planner.MadeNeed, ya es de esos pasos:
@@ -1019,6 +1141,18 @@ function Planner.Conversions(plan, level)
   -- contaban también como Medium Hide y la compra pedía una menos de las que faltaban)
   local reserved = {}
   for itemID, q in pairs(level and Planner.MadeNeed(plan, level) or {}) do reserved[itemID] = math.ceil(q - 0.001) end
+  -- (ni lo que la ruta saca de tus bolsas tal cual: esas barras ya son las suyas. Contaban
+  -- también como mineral: "Mithril Ore 5/7" sin mineral, con las barras en la bolsa)
+  if level and last and plan.pointUse then
+    for itemID in pairs(made) do
+      local own = 0
+      for s = level, last - 1 do
+        local u = plan.pointUse[s] and plan.pointUse[s][itemID]
+        if u then own = own + (u.owned or 0) end
+      end
+      if own > 0 then reserved[itemID] = (reserved[itemID] or 0) + math.ceil(own - 0.001) end
+    end
+  end
   local inside = {}
   local function Walk(top, itemID, per, depth)
     local r = made[itemID]
@@ -1143,6 +1277,19 @@ function Planner.Cooldown(r, id)
   return COOLDOWN[id] or (r.nameEN or r.name or ""):find("^Transmute") ~= nil
 end
 
+-- Recetas que comparten enfriamiento: fabricar una pone en marcha el de las otras de su
+-- grupo, así que de cada grupo solo se puede hacer una (Ganar dinero proponía Arcanite
+-- Bar y Legionite Bar a la vez en el lote de hoy). Grupo: una clave cualquiera;
+-- r.cdGroup, si los datos lo traen, manda. nil: no comparte con ninguna
+local COOLDOWN_GROUP = {
+  [17187] = "arcanite",   -- Transmute: Arcanite
+  [1317279] = "arcanite", -- Transmute: Legionite
+}
+function Planner.CooldownGroup(r, id)
+  if r and r.cdGroup ~= nil then return r.cdGroup or nil end
+  return COOLDOWN_GROUP[id]
+end
+
 -- Donde la ruta se para (no hay materiales para un punto entero: Rough Grinding
 -- Stone al 62% pide 1,6 fabricaciones y llevas piedra para 1), lo que puedes
 -- intentar con lo que llevas: la receta que sabes con más probabilidad de subir
@@ -1205,7 +1352,7 @@ local function Sourced(recipe, opts)
 end
 
 local function ScanPrices()
-  local scan = ES.db and ES.db.scans and ES.db.scans[ES:RealmKey()]
+  local scan = ES.db and ES:CurrentScan()
   return scan and scan.items or {}
 end
 
@@ -1682,7 +1829,7 @@ Planner.Ladder, Planner.LadderSupply, Planner.LadderCost = Ladder, LadderSupply,
 local NONE = {} -- (tabla vacía compartida: no se escribe en ella)
 local function NewContext(data, opts)
   Annotate(data)
-  local scan = ES.db.scans[ES:RealmKey()]
+  local scan = ES:CurrentScan()
   local ctx = {
     data = data,
     opts = opts,

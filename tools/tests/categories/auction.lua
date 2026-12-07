@@ -2640,6 +2640,51 @@ test("duración de las opciones: lo que anuncia la ruta va con ella (sin fijar, 
   end)
 end, { state = "scan" })
 
+-- Con precios de hace más de una hora (Ledger.OLD_PRICES), antes de anunciar: ¿igual o
+-- escaneas antes? Una sola pregunta, también con una unidad; su casilla la apaga
+test("precios viejos: antes de anunciar pregunta si anuncias igual o escaneas", function()
+  PostingAH({ commodity = true }, function(ah)
+    local scan = ES.db.scans[ES:RealmKey()]
+    local when, start = scan.time, ES.Scanner.Start
+    local scans = 0
+    ES.Scanner.Start = function() scans = scans + 1 end
+    local ok, err = pcall(function()
+      scan.time = time() - 2 * 3600 - 60
+      ES.db.noPostConfirm, ES.db.noOldPricesConfirm = nil, nil
+      ES.AuctionSell.Post(POST_ITEM, 1, 899, 8)
+      local d = expect(ES.ConfirmFrame(), "no sale la pregunta de los precios viejos")
+      if not d then return end
+      expect(d._shown, "la pregunta de los precios viejos no se ve")
+      expect_eq(tostring(d.title:GetText()), ES.L["Precios de la AH viejos"], "título")
+      local text = tostring(d.text:GetText())
+      expect(text:find("2 h", 1, true) and text:find(ES.Money(899), 1, true), "la pregunta no dice las horas y el precio: %s", text)
+      expect(#ah.calls == 0, "anuncia sin esperar a la respuesta")
+      -- «Escanear antes»: escanea y no anuncia
+      d.pending.onNo()
+      expect_eq(scans, 1, "«Escanear antes» no escanea")
+      expect(#ah.calls == 0, "«Escanear antes» anuncia")
+      d:Hide()
+      -- «Anunciar igual»: anuncia a ese precio, sin otra pregunta
+      ES.Ledger.pendingPost = nil
+      ES.AuctionSell.Post(POST_ITEM, 2, 899, 8)
+      d = ES.ConfirmFrame()
+      expect_eq(tostring(d.title:GetText()), ES.L["Precios de la AH viejos"], "título con dos unidades")
+      d.pending.onYes()
+      local call = expect(ah.calls[1], "«Anunciar igual» no anuncia")
+      if call then expect_eq(call[5], 899, "precio anunciado") end
+      d:Hide()
+      -- Apagada (su casilla u opciones): anuncia sin preguntar
+      ES.db.noOldPricesConfirm = true
+      ES.Ledger.pendingPost = nil
+      ES.AuctionSell.Post(POST_ITEM, 1, 899, 8)
+      expect(ah.calls[2], "con el aviso apagado no anuncia directamente")
+    end)
+    scan.time, ES.Scanner.Start = when, start
+    ES.db.noOldPricesConfirm = nil
+    if not ok then error(err, 0) end
+  end)
+end, { state = "scan" })
+
 test("la AH pide confirmar un anuncio del addon: sale su pregunta, sin «no confirmó»", function()
   PostingAH({ needs = true }, function(ah)
     local from = #PRINTS
@@ -2895,3 +2940,56 @@ test("acción del mando bloqueada con el modo seguro puesto: sin aviso", functio
   end
   for i = #RECORDED_ERRORS, 1, -1 do table.remove(RECORDED_ERRORS, i) end
 end, { state = "scan" })
+-- Precios de la comunidad (CommunityPrices.lua): para los miembros, la app escribe en
+-- CraftersJournalData el último escaneo de la comunidad de cada Casa de Subastas -----
+
+-- CraftersJournalPrices con un escaneo de la comunidad de `key`, `lead` s más nuevo que el tuyo
+local function CommunityPrices(lead, key, extra)
+  key = key or ES:RealmKey()
+  local own = ES.db.scans and ES.db.scans[key]
+  local t = (own and own.time or NOW - 7200) + lead
+  CraftersJournalPrices = { v = 1, region = "eu", generated = t + 60,
+    houses = { [key] = { time = t, total = 3, items = ";2318:999:40:4:1100:1050;2589:15:200:9:0:0;" } } }
+  for k, v in pairs(extra or {}) do CraftersJournalPrices[k] = v end
+  return t
+end
+
+test("precios de la comunidad: sin el addon de datos, el escaneo es el tuyo", function()
+  CraftersJournalPrices = nil
+  expect(ES:CurrentScan() == ES.db.scans[ES:RealmKey()], "no es tu escaneo")
+  for _, bad in ipairs({ "texto", 7, {}, { v = 2, houses = {} }, { v = 1, houses = { [ES:RealmKey()] = { time = "x", items = 5 } } } }) do
+    CraftersJournalPrices = bad
+    no_error(function() expect(ES:CurrentScan() == ES.db.scans[ES:RealmKey()], "rota: no es tu escaneo") end)
+  end
+end, { state = "scan" })
+
+test("precios de la comunidad: más nuevos que tu escaneo, mandan (sin guardarse en lo tuyo)", function()
+  local own = ES.db.scans[ES:RealmKey()]
+  local t = CommunityPrices(2 * 3600)
+  local scan = ES:CurrentScan()
+  expect(scan and scan.community, "no usa el de la comunidad")
+  expect_eq(scan.time, t, "hora del escaneo de la comunidad")
+  expect_eq(scan.items[2318].minUnit, 999, "mínimo")
+  expect_eq(scan.items[2318].median, 1100, "mediana")
+  expect_eq(scan.items[2589].median, nil, "mediana 0: no se sabe")
+  expect_eq(scan.unique, 2, "objetos")
+  local _, _, ah = ES.Farm.ItemValue(2318)
+  expect_near(ah, 999 * (1 - ES.Farm.AH_CUT), 0.01, "valor en la AH del farmeo")
+  expect(ES.db.scans[ES:RealmKey()] == own, "ha tocado tu escaneo guardado")
+  OpenMain()
+  ES:UpdateLastScan()
+  local text = ES:GetMainFrame().lastScan:GetText() or ""
+  expect(text:find(ES.L[" (comunidad)"], 1, true), "la cabecera no dice que es de la comunidad: %s", text)
+end, { state = "scan" })
+
+test("precios de la comunidad: con tu escaneo de hace menos de 1 h más, el tuyo", function()
+  CommunityPrices(1800)
+  expect(ES:CurrentScan() == ES.db.scans[ES:RealmKey()], "no es tu escaneo")
+end, { state = "scan" })
+
+test("precios de la comunidad: sin escaneo tuyo, el de la comunidad; otra Casa de Subastas, nada", function()
+  ES.db.scans = {}
+  CommunityPrices(0)
+  expect(ES:CurrentScan() and ES:CurrentScan().community, "sin escaneo tuyo no usa el de la comunidad")
+  expect_eq(ES:CurrentScan("gm15-Horde"), nil, "otra Casa de Subastas")
+end, { state = "empty" })

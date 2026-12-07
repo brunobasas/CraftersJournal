@@ -1365,6 +1365,45 @@ test("la fila de fundir dice que es con Minería, abre Smelt Mithril y su X hace
   expect(not Find(actions, "craft", BAR), "tras la X se sigue fundiendo")
 end, { state = "scan" })
 
+-- CurseForge (Big Black Mace): la compra pedía el mineral con su colchón (337 Mithril Ore)
+-- y la fila de fundir, las barras sin él (268). Fundido todo, las 69 barras del colchón
+-- no contaban como mineral y la compra volvía a pedir 69 Mithril Ore (y así cada vez)
+test("ruta que funde: la fila de fundir pide lo que da el mineral comprado y fundirlo todo no pide más mineral", function()
+  SetPrice(ORE, 300)
+  SetPrice(BAR, 1210)
+  Know({ SMELT })
+  local _, plan = StartRoute("Blacksmithing", 235, 245)
+  plan = LearnRouteRecipes("Blacksmithing")
+  local c = expect(Crafted(plan, BAR), "la ruta de 235 a 245 no funde: la prueba no prueba nada")
+  local need = ES.Planner.RouteNeed("Blacksmithing", plan, 235, { phase = true })
+  local ore = expect(need[ORE], "la compra no pide Mithril Ore").need
+  expect(ore > ES.Planner.CraftedTotal(c), "la compra no lleva colchón (%d mineral, funde %d): la prueba no prueba nada",
+    ore, ES.Planner.CraftedTotal(c))
+  local function Lines()
+    local smelt, buysOre
+    for _, l in ipairs(ES:RouteLines("Blacksmithing", { buy = true }) or {}) do
+      if l.item == BAR and l.craftProf then smelt = l end
+      for _, it in ipairs(l.buyRow and l.buyItems or {}) do
+        if it.itemID == ORE then buysOre = it.quantity end
+      end
+    end
+    return smelt, buysOre
+  end
+  -- Con el mineral comprado: la fila funde todo lo comprado
+  BAGS[ORE] = ore
+  RunTimers()
+  local smelt, buysOre = Lines()
+  smelt = expect(smelt, "no hay fila de fundir")
+  expect_eq(buysOre, nil, "con el mineral comprado, Mithril Ore que pide comprar")
+  expect_eq(smelt.craftCount, ore, "barras que pide fundir con %d Mithril Ore comprado", ore)
+  -- Fundido todo: no pide más mineral
+  BAGS[ORE], BAGS[BAR] = 0, ore
+  RunTimers()
+  smelt, buysOre = Lines()
+  expect_eq(buysOre, nil, "fundido todo, Mithril Ore que pide comprar")
+  expect_eq(smelt and smelt.craftCount, nil, "fundido todo, barras que pide fundir")
+end, { state = "scan" })
+
 -- Lo que la ruta explica de sus cifras (spec route-explanations) ------------------
 -- CurseForge: "is -11g after the vendor sale or only materials?", "why you suggest
 -- something". Las cifras ya eran buenas; no se veía de dónde salían
@@ -1558,7 +1597,7 @@ end, { state = "scan" })
 
 -- El margen de la compra en los tooltips de Materiales y de las filas de compra del
 -- asistente. Ruta de Sastrería 120-150 empezada con el modo `byPhase` (nil: por tramos)
-local MARGIN_PREFIX = Plain(ES.L["De media hacen falta %d y se piden %d (%d de margen), por si los puntos tardan en subir. Si te sobran, sirven para el tramo siguiente."]):match("^(.-)%%d")
+local MARGIN_PREFIX = Plain(ES.L["Los pasos piden %d y se compran %d (%d de margen), por si los puntos tardan en subir. Si te sobran, sirven para el tramo siguiente."]):match("^(.-)%%d")
 local function MarginTooltips(byPhase)
   ES.db.prof.Tailoring = ES.db.prof.Tailoring or {}
   ES.db.prof.Tailoring.byPhase = byPhase
@@ -1588,7 +1627,7 @@ local function MarginTooltips(byPhase)
   return found, need, rows
 end
 
-test("compra por tramos: el tooltip explica el margen (de media, lo que se pide y la diferencia)", function()
+test("compra por tramos: el tooltip explica el margen (lo que piden los pasos, lo que se compra y la diferencia)", function()
   local found, need, rows = MarginTooltips(nil)
   expect(rows > 0, "no hay filas de compra: la prueba no prueba nada")
   expect(#found > 0, "ninguna fila de compra explica el margen")
@@ -1596,7 +1635,7 @@ test("compra por tramos: el tooltip explica el margen (de media, lo que se pide 
     expect_eq(f.ask - f.avg, f.extra, "margen de «" .. f.text .. "»")
     local ok = false
     for _, n in pairs(need) do
-      if n.expected and n.need == f.ask and math.ceil(n.expected - 0.001) == f.avg then ok = true end
+      if n.expected and n.need == f.ask and (n.base or math.ceil(n.expected - 0.001)) == f.avg then ok = true end
     end
     expect(ok, "«%s» no cuadra con lo que pide la compra del tramo", f.text)
   end
@@ -1609,13 +1648,13 @@ test("con ruta entera, el tooltip explica el margen y no habla del tramo siguien
   local found, need, rows = MarginTooltips(false)
   expect(rows > 0, "no hay filas de compra: la prueba no prueba nada")
   expect(#found > 0, "ninguna fila de compra explica el margen")
-  local nextPhase = Plain(ES.L["De media hacen falta %d y se piden %d (%d de margen), por si los puntos tardan en subir. Si te sobran, sirven para el tramo siguiente."]):match("%.%s*(.-)$")
+  local nextPhase = Plain(ES.L["Los pasos piden %d y se compran %d (%d de margen), por si los puntos tardan en subir. Si te sobran, sirven para el tramo siguiente."]):match("%.%s*(.-)$")
   for _, f in ipairs(found) do
     expect_eq(f.ask - f.avg, f.extra, "margen de «" .. f.text .. "»")
     expect(not f.text:find(nextPhase, 1, true), "«%s» habla del tramo siguiente", f.text)
     local ok = false
     for _, n in pairs(need) do
-      if n.expected and n.need == f.ask and math.ceil(n.expected - 0.001) == f.avg then ok = true end
+      if n.expected and n.need == f.ask and (n.base or math.ceil(n.expected - 0.001)) == f.avg then ok = true end
     end
     expect(ok, "«%s» no cuadra con lo que pide la compra", f.text)
   end
@@ -2562,4 +2601,114 @@ test("herramienta cuya receta no es de instructor: no atasca el paso", function(
   for _, l in ipairs(lines) do
     expect(not l.toolCraft, "con la receta de vendedor y sin saberla, «%s» pide fabricarla", TripPlain and TripPlain(l.title) or tostring(l.title))
   end
+end, { state = "scan" })
+
+-- Cantidades de un material, iguales en todas las vistas -----------------------------
+-- CurseForge (Herrería 250-300 con Minería y barras en la bolsa): los pasos sumaban 308
+-- Mithril Bar, la fila «Fabrica 5× Mithril Bar» decía 299 en total, Materiales «Mithril
+-- Ore 5/7» sin mineral y «Mithril Bar 294/350». Lo mismo con el Thorium (800, 784, 715)
+
+-- Herrería 250-300 con la ruta del jugador (Dazzling Mithril Rapier, Ornate Thorium
+-- Handaxe, Thorium Leggings: se quitan las demás recetas con la ✕), Minería para fundir,
+-- «usar lo de las bolsas» y 294 Mithril Bar y 97 Thorium Bar en las bolsas
+local BARS = { mithril = 3860, mithrilOre = 3858, thorium = 12359, thoriumOre = 10620 }
+local function SmithBars(byPhase)
+  BAGS[BARS.mithril], BAGS[BARS.thorium] = 294, 97
+  SKILLS[186] = { 250, 300 } -- Minería
+  KNOWN_SPELLS[10097], KNOWN_SPELLS[16153] = true, true -- Smelt Mithril, Smelt Thorium
+  if ES.CheckLearned then ES.CheckLearned() end
+  SKILLS[ES.Data.Blacksmithing.skillLine] = { 250, 300 }
+  ES.db.prof.Blacksmithing = ES.db.prof.Blacksmithing or {}
+  local set = ES.db.prof.Blacksmithing
+  set.byPhase, set.useBags, set.excluded = byPhase, true, {}
+  local want = { [10005] = true, [10013] = true, [16969] = true, [16662] = true }
+  for id in pairs(want) do KNOWN_SPELLS[id] = true end
+  for _ = 1, 30 do
+    local again = false
+    for _, st in ipairs(PlanRoute("Blacksmithing", 250, 300).steps) do
+      if not want[st.id] then set.excluded[st.id], again = true, true end
+    end
+    if not again then break end
+  end
+  OpenPage("Blacksmithing")
+  local page = ProfessionPage("Blacksmithing")
+  page.toBox._text = "300"
+  page.toBox._scripts.OnEnterPressed(page.toBox)
+  RunTimers()
+  local plan = page.plan
+  local crafted = {}
+  for _, c in ipairs(plan.crafted or {}) do crafted[c.itemID] = c end
+  expect(crafted[BARS.mithril] and crafted[BARS.thorium], "la ruta no funde Mithril ni Thorium: la prueba no prueba nada")
+  return page, plan
+end
+
+-- Lo que dicen los pasos de un material: la suma de "Materiales de este paso"
+local function StepsSay(plan, itemID)
+  local n = 0
+  for _, st in ipairs(plan.steps) do
+    for _, rg in ipairs(st.reagents or {}) do
+      if rg.item == itemID then n = n + math.ceil(rg.qty - 0.001) end
+    end
+  end
+  return n
+end
+
+test("intermedio: la fila «Fabrica» dice en total lo que suman los pasos", function()
+  local page, plan = SmithBars(false)
+  ES:SelectProfessionView(page, "route")
+  RunTimers()
+  for _, id in ipairs({ BARS.mithril, BARS.thorium }) do
+    local row
+    for _, l in ipairs(page.lines or {}) do
+      if l.item == id and l.stepRecipe then row = l end
+    end
+    expect(row, "no hay fila «Fabrica» de %d", id)
+    if row then
+      local total = tonumber(Plain(tostring(row.sub)):match("(%d+) "))
+      expect_eq(total, StepsSay(plan, id), "total de la fila de " .. id .. " frente a la suma de los pasos")
+      expect_eq(tonumber(Plain(tostring(row.title)):match("(%d+)×")), StepsSay(plan, id) - BAGS[id], "fabricaciones de " .. id)
+    end
+  end
+end, { state = "scan" })
+
+for _, mode in ipairs({ { "por tramos", nil }, { "ruta entera", false } }) do
+  test("intermedio con barras en la bolsa (" .. mode[1] .. "): el mineral es solo el mineral y el margen va en él", function()
+    local _, plan = SmithBars(mode[2])
+    local buy = ES.RouteBuy(plan, "Blacksmithing", 250, { preview = true })
+    -- Sin mineral en las bolsas: las barras no cuentan también como mineral
+    expect_eq(buy.Have(BARS.mithrilOre), 0, "Mithril Ore que tienes (sin mineral, con 294 barras)")
+    expect_eq(buy.Have(BARS.thoriumOre), 0, "Thorium Ore que tienes (sin mineral, con 97 barras)")
+    -- De las barras, solo las tuyas: el margen no pide barras que la ruta no fabrica
+    expect_eq(buy.need[BARS.mithril], 294, "Mithril Bar que pide")
+    -- Y el mineral da para lo que suman los pasos (sin el margen, lo que dice "para los pasos")
+    expect_eq(buy.base[BARS.mithrilOre], StepsSay(plan, BARS.mithril) - 294, "Mithril Ore para los pasos")
+    expect(buy.need[BARS.mithrilOre] >= buy.base[BARS.mithrilOre], "el mineral con margen (%s) es menos que sin él (%s)",
+      tostring(buy.need[BARS.mithrilOre]), tostring(buy.base[BARS.mithrilOre]))
+    if mode[2] == false then
+      expect_eq(buy.need[BARS.thorium], 97, "Thorium Bar que pide")
+      expect_eq(buy.base[BARS.thoriumOre], StepsSay(plan, BARS.thorium) - 97, "Thorium Ore para los pasos")
+    end
+  end, { state = "scan" })
+end
+
+test("Materiales: cada fila de compra dice una sola cuenta (lo que compras es lo que falta)", function()
+  local page = SmithBars(false)
+  ES:SelectProfessionView(page, "shop")
+  RunTimers()
+  local rows = 0
+  for _, l in ipairs(page.lines or {}) do
+    local sub = l.sub and Plain(tostring(l.sub)) or ""
+    local have, need = sub:match("^(%d+)/(%d+)", (sub:find("%d")))
+    local buyN = l.level and tostring(l.level):match("^×(%d+)$")
+    if have and buyN and not l.section then
+      rows = rows + 1
+      local missing = math.max(0, tonumber(need) - tonumber(have))
+      if missing > 0 then
+        expect_eq(tonumber(buyN), missing, "fila " .. Plain(tostring(l.title)) .. ": ×N frente a lo que falta (" .. sub .. ")")
+      end
+      -- Una herramienta, una vez: no lleva margen
+      if l.item == 5956 then expect_eq(tonumber(need), 1, "Blacksmith Hammer que pide") end
+    end
+  end
+  expect(rows > 3, "solo %d filas con cuenta en Materiales", rows)
 end, { state = "scan" })

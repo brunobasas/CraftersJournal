@@ -314,10 +314,13 @@ end)
 
 test("ruta empezada: las esencias convertidas de más no cuentan", function()
   local plan = ConvertedRoute(600)
-  local cap = math.ceil(ES.Planner.CraftedNeedFrom(plan, LESSER_MAGIC, 110) - 0.001)
+  -- (lo que aún gasta la ruta con el colchón de la compra: el material se compra con él)
+  local cap = ES.Planner.Conversions(plan, 110).cap[LESSER_MAGIC]
+  local bare = math.ceil(ES.Planner.CraftedNeedFrom(plan, LESSER_MAGIC, 110) - 0.001)
   local e = PhaseRow(GREATER_MAGIC)
-  note("la ruta aún gasta %d Lesser; con 600 tienes %d Greater de %d", cap, e.bought, e.it.need)
+  note("la ruta aún gasta %d Lesser (%d con colchón); con 600 tienes %d Greater de %d", bare, cap, e.bought, e.it.need)
   expect(cap < 600, "la ruta gasta %d Lesser Magic Essence", cap)
+  expect(cap >= bare, "el tope (%d) es menos de lo que gasta la ruta (%d)", cap, bare)
   expect_eq(e.bought, math.min(e.it.need, math.floor(cap / 3)), "Greater Magic Essence que tienes")
 end)
 
@@ -403,6 +406,72 @@ test("panel de la AH: lo que tienes cabe en la fila y el tooltip dice de dónde 
   expect(tip:find(string.format(L["%d en las bolsas"], 2), 1, true), "el tooltip no dice los de las bolsas:\n%s", tip)
   expect(tip:find(string.format(L["%d de tus %d× %s"], 170, 34, ES.UI.ItemLabel(BOLT_RUNECLOTH, "")), 1, true),
     "el tooltip no dice los Bolts:\n%s", tip)
+end)
+
+---------------------------------------------------------------------------
+-- El lote empezado de Ganar dinero (openspec start-money-batch): su lista es viva,
+-- como la de la ruta. Con la lista guardada «money», fabricar el producto gastaba los
+-- materiales y la lista volvía a pedirlos
+---------------------------------------------------------------------------
+local LIGHT_LEATHER, KIT_RECIPE = 2318, 2152
+local function SetBatch(lines)
+  ES.charData.batch = { started = NOW, scanTime = NOW, lines = lines }
+  return ES.charData.batch
+end
+local function KitLine(crafts)
+  return { recipeID = KIT_RECIPE, profKey = "Leatherworking", itemID = ES.Data.Leatherworking.recipes[KIT_RECIPE].out[1], qty = 1,
+    crafts = crafts, done = 0, sellWhere = "ah", price = 1000, have0 = 0,
+    buy = { { itemID = LIGHT_LEATHER, per = 1, source = "ah", unit = 25 } }, made = {} }
+end
+
+test("lote empezado: fabricar no vuelve a pedir los materiales", function()
+  local line = KitLine(15)
+  SetBatch({ line })
+  BAGS[LIGHT_LEATHER] = 15
+  local e = expect(ItemsOf(ES.Shopping.Status(), "batch")[LIGHT_LEATHER], "la lista del lote no pide Light Leather")
+  expect(e and e.it.need == 15 and e.left == 0, "con todo comprado: pide %s y faltan %s", tostring(e and e.it.need), tostring(e and e.left))
+  -- Fabrica 5: gasta 5 Light Leather
+  for _ = 1, 5 do FireEvent("UNIT_SPELLCAST_SUCCEEDED", "player", "Cast-1", KIT_RECIPE) end
+  BAGS[LIGHT_LEATHER] = 10
+  expect_eq(line.done, 5, "fabricaciones hechas")
+  for itemID, it in pairs(ItemsOf(ES.Shopping.Status(), "batch")) do
+    expect_eq(it.left, 0, "falta de " .. itemID .. " tras fabricar 5 de 15")
+  end
+  expect_eq(ItemsOf(ES.Shopping.Status(), "batch")[LIGHT_LEATHER].it.need, 10, "Light Leather para las 10 que quedan")
+  -- Todo fabricado: el lote ya no pide nada
+  for _ = 1, 10 do FireEvent("UNIT_SPELLCAST_SUCCEEDED", "player", "Cast-1", KIT_RECIPE) end
+  BAGS[LIGHT_LEATHER] = 0
+  expect(ES.Shopping.BatchList() == nil, "con todo fabricado el lote aún pide algo")
+end)
+
+test("lote empezado: los Bolts que llevas cuentan como su Runecloth", function()
+  local BOLT_RECIPE, BAG_RECIPE, RUNECLOTH_BAG = 18401, 18405, 14046
+  SetBatch({ { recipeID = BAG_RECIPE, profKey = "Tailoring", itemID = RUNECLOTH_BAG, qty = 1, crafts = 20, done = 0,
+    sellWhere = "ah", price = 50000, have0 = 0,
+    buy = { { itemID = RUNECLOTH, per = 25, source = "ah", unit = 476 }, { itemID = RUNE_THREAD, per = 1, source = "vendor", unit = 4431 } },
+    made = { { itemID = BOLT_RUNECLOTH, recipeID = BOLT_RECIPE, per = 5 } } } })
+  BAGS[RUNECLOTH], BAGS[BOLT_RUNECLOTH] = 2, 34
+  local e = expect(ItemsOf(ES.Shopping.Status(), "batch")[RUNECLOTH], "la lista del lote no pide Runecloth")
+  if not e then return end
+  expect_eq(e.it.need, 500, "Runecloth del lote")
+  expect_eq(e.converted, 170, "Runecloth que vienen de los 34 Bolts")
+  expect_eq(e.left, 328, "Runecloth que faltan")
+  local thread = ItemsOf(ES.Shopping.Status(), "batch")[RUNE_THREAD]
+  expect(thread and thread.it.source == "vendor", "el Rune Thread no se compra al vendedor")
+end)
+
+test("lote empezado: lo comprado en la AH para el lote avisa; lo demás, no", function()
+  SetBatch({ KitLine(15) })
+  expect(ES.Shopping.Wants(LIGHT_LEATHER), "comprar Light Leather del lote no cuenta")
+  expect(not ES.Shopping.Wants(2589), "comprar Linen Cloth (no es del lote) cuenta")
+  -- Y el panel de la AH lo compra: lo siguiente que comprar es lo del lote
+  local id, n = ES.Shopping.NextToBuy(ES.Shopping.Status())
+  expect_eq(id, LIGHT_LEATHER, "lo siguiente que comprar en la AH")
+  expect_eq(n, 15, "cuántas")
+  -- Dejar el lote quita su lista
+  ES.Earn.StopBatch()
+  expect(ES.Shopping.BatchList() == nil, "la lista del lote sigue tras dejarlo")
+  expect(not ES.Shopping.Wants(LIGHT_LEATHER), "sin lote, comprar Light Leather cuenta")
 end)
 
 test("con lo convertido, el botón de la AH compra solo lo que falta", function()

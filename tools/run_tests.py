@@ -44,6 +44,7 @@ REQUIRED = {
     "options": "Opciones",
     "whatsnew": "Novedades",
     "trips": "Viajes del asistente",
+    "farm": "Farmeo",
 }
 TEST_UI = "test_ui"
 MARK = "@@CJ "

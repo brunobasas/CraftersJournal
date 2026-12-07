@@ -146,6 +146,8 @@ end
 -- Simular ADDON_LOADED a mano (el mock no dispara eventos)
 CraftersJournalDB = { scans = {} }
 ES.db = CraftersJournalDB
+-- (Farmeo, en desarrollo: como Core.lua en ADDON_LOADED. Esta copia carga DevTools.lua)
+ES.farmOn = ES.devToolsLoaded == true and ES.db.devFarm ~= false
 ES.db.assistant = {}
 -- (C_Timer.After no hace nada aquí: sin espera, el paso siguiente se pinta al momento)
 if ES.Assistant then ES.Assistant.CELEBRATE_HOLD = 0 end
@@ -789,19 +791,21 @@ step("ganar dinero (sin correo)", function()
   assert(ES.Earn.MinLineProfit() == 0, "deslizador al principio: sin mínimo")
   page.minSlider.SetValue = nil
   C_Timer.After = savedAfter
-  -- Añadir el lote a la lista de compra (una lista por día)
+  -- Empezar y dejar el lote (openspec start-money-batch): su lista, viva, en la Lista de compra
   local savedChar = ES.charData
   ES.charData = { shopping = {} }
   local savedFlash, earnFlashed = ES.FlashTab, nil
   ES.FlashTab = function(_, key, sound) earnFlashed = key == "shopping" and sound end
   ES.earnPage.addButton._scripts.OnClick(ES.earnPage.addButton)
+  local started = ES.Earn.ActiveBatch()
+  local toCraft = 0
+  for _, idea in ipairs(ES.Earn:Ideas().batch) do if (idea.crafts or 0) > 0 then toCraft = toCraft + 1 end end
+  assert((toCraft == 0 and not started) or (started and #started.lines == toCraft and earnFlashed),
+    "empezar lote: " .. toCraft .. " líneas que fabricar, lote " .. tostring(started and #started.lines))
   ES.earnPage.addButton._scripts.OnClick(ES.earnPage.addButton)
+  assert(not ES.Earn.ActiveBatch(), "dejar lote: el lote sigue")
+  assert(#ES.Shopping.Lists() == 0, "el lote añadió una lista guardada")
   ES.FlashTab = savedFlash
-  local lists = ES.Shopping.Lists()
-  assert(#lists == 0 or earnFlashed, "Ganar dinero añade a la lista sin sonido ni brillo")
-  local needed = 0
-  for _, it in ipairs(res.shopping) do if it.source ~= "craft" and it.quantity > 0 then needed = needed + 1 end end
-  assert((needed == 0 and #lists == 0) or (#lists == 1 and lists[1].kind == "money"), "lote a la lista: " .. #lists)
   ES.charData = savedChar
   -- Con TSM: no se proponen más de las que se venden en la región en 2 días
   local function B(sold, qty, verdict)
@@ -1545,7 +1549,7 @@ step("portada: tarjetas de profesiones", function()
   assert(tostring(lw.level._text):find("%d+|r / %d+"), "nivel no mostrado: " .. tostring(lw.level._text))
   -- Pestañas laterales: cada una abre su página y queda marcada
   local mf = ES:GetMainFrame()
-  assert(#mf.tabs == 8, "pestañas: " .. #mf.tabs)
+  assert(#mf.tabs == 9, "pestañas: " .. #mf.tabs) -- (con Farmeo: en desarrollo, encendido en esta copia, que carga DevTools.lua)
   for _, tab in ipairs(mf.tabs) do
     tab._scripts.OnClick(tab)
     assert(ES.db.lastPage == tab.key, "la pestaña " .. tab.key .. " no abre su página")
@@ -4735,7 +4739,11 @@ end)
 step("sin modo desarrollo: ni Subastas, ni Flipping, ni Pesca, ni buscador", function()
   assert(ES.DEV == nil and ES.DEV_BUILD == nil, "queda el modo desarrollo")
   local f = ES:GetMainFrame()
-  assert(#f.tabs == 8, "pestañas: " .. #f.tabs) -- portada, lista de compra, ganar dinero, inventario, inversiones, Merchant's Favor, calculadora y colección
+  -- portada, lista de compra, ganar dinero, farmeo, inventario, inversiones, Merchant's Favor,
+  -- calculadora y colección. (Farmeo, en desarrollo, sale porque esta copia carga DevTools.lua;
+  -- en lo publicado no: categoría farm de tools/run_tests.py)
+  assert(#f.tabs == 9, "pestañas: " .. #f.tabs)
+  assert(f.pages.farm and ES.FarmEnabled(), "la copia de desarrollo (con DevTools.lua) sin Farmeo")
   assert(not f.globalSearch, "queda el buscador de la cabecera")
   assert(not ES.optionsPanel, "queda el panel de Opciones (con el interruptor de vista de jugador)")
   -- Lo guardado de versiones anteriores (la última página) vuelve a la portada
@@ -5637,7 +5645,11 @@ step("opciones: engranaje de la cabecera y categorías", function()
     count[o.cat] = count[o.cat] + 1
   end
   for k, n in pairs(count) do assert(n > 0, "categoría sin opciones: " .. k) end
-  assert(#w.checks == #ES.OPTIONS and #w.categoryButtons == #ES.OPTION_CATEGORIES, "todas las opciones y categorías en la ventana")
+  -- (sin las de algo apagado: las de Farmeo, en desarrollo, con `available`)
+  local shown = 0
+  for _, o in ipairs(ES.OPTIONS) do if not o.available or o.available() then shown = shown + 1 end end
+  assert(shown == #ES.OPTIONS, "opciones apagadas en la copia de desarrollo: " .. (#ES.OPTIONS - shown))
+  assert(#w.checks == shown and #w.categoryButtons == #ES.OPTION_CATEGORIES, "todas las opciones y categorías en la ventana")
   -- Cambiar de categoría: se ve solo la suya, con su nombre arriba y marcada a la izquierda
   local ab
   for _, b in ipairs(w.categoryButtons) do if b.key == "auction" then ab = b end end
@@ -6018,10 +6030,13 @@ step("ruta: filas de compra (paran al empezar el tramo o sin poder fabricar)", f
         local total = ES.Planner.WholeCraftedNeed(plan, c1.itemID, math.max(120, plan.from or 0), plan.reached or plan.to)
         assert(total and total >= c1.quantity, "con margen, al menos lo de la ruta: " .. tostring(total) .. " / " .. c1.quantity)
         assert(tostring(prep.title):find(tostring(total - 10) .. "×"), "el título debería decir lo que queda: " .. tostring(prep.title))
-        assert(tostring(prep.sub):find(tostring(total) .. " en total · tienes 10"), "falta el total y lo que tienes: " .. tostring(prep.sub))
+        -- (con el colchón dicho aparte: "2490 en total (80 de margen) · tienes 10")
+        local _, base = ES.Planner.WholeCraftedNeed(plan, c1.itemID, math.max(120, plan.from or 0), plan.reached or plan.to)
+        local said = total > base and string.format("%d en total (%d de margen) · tienes 10", total, total - base) or (total .. " en total · tienes 10")
+        assert(tostring(prep.sub):find(said, 1, true), "falta el total y lo que tienes: " .. tostring(prep.sub))
         assert(tostring(prep.sub):find("Hourglass"), "falta el tiempo de fabricar lo que queda: " .. tostring(prep.sub))
         -- En el asistente, sin el porqué (está en la ventana): solo cuántas y el tiempo
-        assert(tostring(prep.bannerSub):find("en total · tienes 10") and tostring(prep.bannerSub):find("Hourglass")
+        assert(tostring(prep.bannerSub):find(said, 1, true) and tostring(prep.bannerSub):find("Hourglass")
           and not tostring(prep.bannerSub):find("pasos siguientes"), "el banner del intermedio: " .. tostring(prep.bannerSub))
         -- Sin material para ni uno del intermedio, pero sí para el paso: no te quedas parado
         -- en él (Discord: "Fabrica 3× Bolt of Linen Cloth" con 1 Linen Cloth y sin compra)
@@ -6076,7 +6091,9 @@ step("ruta: filas de compra (paran al empezar el tramo o sin poder fabricar)", f
         local total = ES.Planner.WholeCraftedNeed(bagPlan, c1.itemID, bagPlan.from, bagPlan.reached or bagPlan.to)
         assert(total and total >= cb.quantity + 10, "con margen, al menos lo de la ruta y las bolsas: " .. tostring(total))
         assert(tostring(row.title):find(" " .. (total - 10) .. "×"), string.format("con bolsas, fabrica %d (no %d): %s", total - 10, total - 20, tostring(row.title)))
-        assert(tostring(row.sub):find(tostring(total) .. " en total · tienes 10"), "con bolsas, el total cuenta lo tuyo: " .. tostring(row.sub))
+        local _, base = ES.Planner.WholeCraftedNeed(bagPlan, c1.itemID, bagPlan.from, bagPlan.reached or bagPlan.to)
+        local said = total > base and string.format("%d en total (%d de margen) · tienes 10", total, total - base) or (total .. " en total · tienes 10")
+        assert(tostring(row.sub):find(said, 1, true), "con bolsas, el total cuenta lo tuyo: " .. tostring(row.sub))
         log[#log+1] = string.format("     con bolsas: fabrica %d · %d en total · tienes 10", total - 10, total)
       else
         log[#log+1] = "     (con bolsas, la ruta de prueba no usa las 10 del intermedio)"

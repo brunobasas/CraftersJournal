@@ -140,7 +140,7 @@ function ES:RenderFavor()
   for _, o in ipairs(mine) do crates = crates + o.have end
   page.stats.crates:SetText(tostring(crates))
 
-  local scan = ES.db.scans and ES.db.scans[ES:RealmKey()]
+  local scan = ES:CurrentScan()
   if not scan then
     page.status:SetText(ORANGE .. L["Sin escaneo de la AH: escanea para ver lo que cuesta cada caja y cada paquete.|r"])
   else

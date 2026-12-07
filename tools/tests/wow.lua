@@ -551,4 +551,44 @@ for name in ([[
   GetVertexColor SetFixedFrameLevel SetFixedFrameStrata SetStartDelay SetToFinalAlpha
   CreateLine SetStartPoint SetEndPoint SetThickness SetCursorPosition
   RegisterUnitEvent GetChildren IsProtected
+  GetPoint IsOwned
+  EnableKeyboard SetPropagateKeyboardInput
 ]]):gmatch("%a+") do WIDGET_API[name] = true end
+
+-- Botín y farmeo (Farm.lua) --------------------------------------------------
+-- La ventana de botín: LOOT.slots = { { itemID =, qty =, guid = } | { money = true, guid = } },
+-- LOOT.fishing = true si es de pesca. Los valores (tipos de GUID, ids de hechizo) son los
+-- de Classic: en Forever están por comprobar (add-farming-tab, tarea 1.1)
+LOOT = { slots = {}, fishing = false }
+IN_GROUP, IN_INSTANCE = false, false
+GetNumLootItems = function() return #LOOT.slots end
+GetLootSlotType = function(i) local s = LOOT.slots[i] return s and (s.money and 2 or 1) or 0 end
+GetLootSlotLink = function(i)
+  local s = LOOT.slots[i]
+  if s and s.itemID then return "|cffffffff|Hitem:" .. s.itemID .. "::::::::::|h[Item " .. s.itemID .. "]|h|r" end
+end
+GetLootSlotInfo = function(i)
+  local s = LOOT.slots[i]
+  if s then return 134400, s.money and "15 Copper" or ("Item " .. s.itemID), s.money and 0 or (s.qty or 1) end
+end
+GetLootSourceInfo = function(i) local s = LOOT.slots[i] if s then return s.guid, s.qty or 1 end end
+IsFishingLoot = function() return LOOT.fishing end
+IsInGroup = function() return IN_GROUP end
+IsInInstance = function() return IN_INSTANCE, IN_INSTANCE and "party" or "none" end
+GetServerTime = function() return math.floor(NOW) end
+-- Los textos del juego del chat de botín (inglés; una prueba puede cambiarlos)
+LOOT_ITEM_SELF = "You receive loot: %s."
+LOOT_ITEM_SELF_MULTIPLE = "You receive loot: %sx%d."
+LOOT_ITEM = "%s receives loot: %s."
+LOOT_ITEM_PUSHED_SELF = "You receive item: %s."
+YOU_LOOT_MONEY = "You loot %s"
+LOOT_MONEY_SPLIT = "Your share of the loot is %s."
+GOLD_AMOUNT, SILVER_AMOUNT, COPPER_AMOUNT = "%d Gold", "%d Silver", "%d Copper"
+-- Nombres y tipos de los mapas para C_Map.GetMapInfo: MAP_INFO[id] = { name =, mapType =,
+-- parentMapID = }. Como SetPlayerMap, solo para las pruebas que lo piden (SetMapInfo)
+MAP_INFO = {}
+function SetMapInfo(id, name, mapType, parent)
+  MAP_INFO[id] = { mapID = id, name = name, mapType = mapType or 3, parentMapID = parent or 0 }
+  C_Map = C_Map or {}
+  C_Map.GetMapInfo = function(m) return MAP_INFO[m] end
+end

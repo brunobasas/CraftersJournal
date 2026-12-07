@@ -10,7 +10,7 @@
 ## IconTexture: Interface\Icons\Trade_BlackSmithing
 ## X-Curse-Project-ID: 1752523
 ## AddonCompartmentFunc: CraftersJournal_OnAddonCompartmentClick
-## OptionalDeps: Auctionator, QuestieDB, Questie, TomTom, ShortestPathForever
+## OptionalDeps: CraftersJournalData, Auctionator, QuestieDB, Questie, TomTom, ShortestPathForever
 
 Libs\LibStub\LibStub.lua
 Libs\CallbackHandler-1.0\CallbackHandler-1.0.lua
@@ -27,6 +27,7 @@ Data\Cooking.lua
 Data\FirstAid.lua
 Data\Mining.lua
 Data\Sources.lua
+Data\FarmSpawns.lua
 Data\MatVendors.lua
 Data\Crates.lua
 Data\Names_esES.lua
@@ -42,6 +43,7 @@ Locales\ruRU.lua
 
 Core.lua
 Keys.lua
+CommunityPrices.lua
 Jobs.lua
 History.lua
 Market.lua
@@ -55,10 +57,14 @@ Shopping.lua
 Collection.lua
 PriceHistory.lua
 Invest.lua
+Farm.lua
+FarmData.lua
+FarmUI.lua
 UI.lua
 ProfessionUI.lua
 HomeUI.lua
 HeaderUI.lua
+Export.lua
 AuctionUI.lua
 EarnUI.lua
 ShoppingUI.lua

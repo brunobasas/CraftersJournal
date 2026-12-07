@@ -90,7 +90,7 @@ Shopping.STALE_MIN = 1000   -- y al menos 10s más por lo que falta
 -- escalera y, si no hay bastantes, el resto a la mediana (como la ruta). nil si no hay
 -- escaneo o no está a la venta
 function Shopping.PriceNow(itemID, qty)
-  local scan = ES.db and ES.db.scans and ES.db.scans[ES:RealmKey()]
+  local scan = ES.db and ES:CurrentScan()
   local P = ES.Planner
   local ladder = scan and scan.items and P.Ladder(scan.items[itemID])
   if not ladder or not qty or qty <= 0 then return nil end
@@ -107,7 +107,7 @@ end
 -- (STALE_RATIO y STALE_MIN); si no, nil
 function Shopping.StalePrice(itemID, qty, unit, since)
   if not (unit and unit > 0 and qty and qty > 0 and since) then return nil end
-  local scan = ES.db and ES.db.scans and ES.db.scans[ES:RealmKey()]
+  local scan = ES.db and ES:CurrentScan()
   if not (scan and scan.time and scan.time > since) then return nil end
   local now = Shopping.PriceNow(itemID, qty)
   if not now then return nil end
@@ -195,6 +195,42 @@ function Shopping.PhaseList(profKey)
   return #list.items > 0 and list or nil
 end
 
+-- Tramo nuevo en la lista de una ruta por tramos: al pasar de tramo la lista cambia sola
+-- y parecía que "añadía cosas" (informe de un jugador). La fila de aviso sale en la
+-- Lista de compra hasta que la has visto (Shopping.SeePhase, al cerrarla). Lo visto se
+-- guarda con la ruta (settings.shopSeen = { started = lock.started, phase }); la primera
+-- vez no se avisa: empezar la ruta ya dice "Añadido a la lista de compra"
+local function PhaseKey(phase)
+  local first = phase.steps and phase.steps[1]
+  -- (el mismo tramo aunque subas dentro de él, como ES:PhaseNotices)
+  return (first and first.from or phase.from) .. ":" .. (phase.batchTo or phase.to)
+end
+
+local function SeenState(list)
+  if not (list and list.live and list.phase and not list.whole) then return nil end
+  local s = ES.db and ES.db.prof and ES.db.prof[list.key]
+  local lock = ES.RouteLock and ES:RouteLock(list.key)
+  if not (s and lock) then return nil end
+  return s, lock
+end
+
+-- ¿Es nuevo el tramo de esta lista (aún no lo has visto en la Lista de compra)?
+function Shopping.NewPhase(list)
+  local s, lock = SeenState(list)
+  if not s then return false end
+  local key, seen = PhaseKey(list.phase), s.shopSeen
+  if type(seen) ~= "table" or seen.started ~= lock.started then
+    s.shopSeen = { started = lock.started, phase = key }
+    return false
+  end
+  return seen.phase ~= key
+end
+
+function Shopping.SeePhase(list)
+  local s, lock = SeenState(list)
+  if s then s.shopSeen = { started = lock.started, phase = PhaseKey(list.phase) } end
+end
+
 -- Las listas de todas las rutas empezadas
 function Shopping.PhaseLists()
   local out = {}
@@ -203,6 +239,64 @@ function Shopping.PhaseLists()
     if list then out[#out + 1] = list end
   end
   return out
+end
+
+-- Lista del lote empezado de Ganar dinero (Earn.ActiveBatch), calculada al vuelo como la de la
+-- ruta: lo que compran las fabricaciones que le quedan a cada línea (lo ya fabricado no
+-- pide nada), juntando el mismo material de varias líneas y redondeando una vez al
+-- final. Lo que llevas de sus intermedios cuenta como su material (conv). nil sin lote
+-- o sin nada que comprar
+function Shopping.BatchList()
+  local batch = ES.Earn and ES.Earn.ActiveBatch and ES.Earn.ActiveBatch()
+  if not batch then return nil end
+  local need, order, crafted, craftedOf = {}, {}, {}, {}
+  for _, line in ipairs(batch.lines) do
+    local left = ES.Earn.BatchLeft(line)
+    if left > 0 then
+      for _, b in ipairs(line.buy) do
+        if type(b) == "table" and type(b.itemID) == "number" and type(b.per) == "number" and b.per > 0 then
+          local n = need[b.itemID]
+          if not n then
+            n = { itemID = b.itemID, need = 0, cost = 0, source = b.source == "vendor" and "vendor" or "ah" }
+            need[b.itemID] = n
+            order[#order + 1] = n
+          end
+          n.need = n.need + b.per * left
+          n.cost = n.cost + (tonumber(b.unit) or 0) * b.per * left
+        end
+      end
+      for _, m in ipairs(line.made) do
+        if type(m) == "table" and type(m.itemID) == "number" and type(m.per) == "number" then
+          local r = ES:RecipeByID(m.recipeID)
+          if r and r.r and r.out then
+            local c = craftedOf[m.itemID]
+            if not c then
+              c = { itemID = m.itemID, recipe = r, quantity = 0 }
+              craftedOf[m.itemID] = c
+              crafted[#crafted + 1] = c
+            end
+            c.quantity = c.quantity + m.per * left
+          end
+        end
+      end
+    end
+  end
+  local list = { t = batch.started, kind = "batch", key = "batch", live = true, batch = true,
+    title = L["Lote de Ganar dinero"], items = {}, pricesTime = batch.scanTime }
+  for _, n in ipairs(order) do
+    local q = math.ceil(n.need - 0.001)
+    if q > 0 then
+      list.items[#list.items + 1] = { itemID = n.itemID, need = q, unit = n.cost / n.need, source = n.source }
+    end
+  end
+  table.sort(list.items, function(a, b) return a.need * (a.unit or 0) > b.need * (b.unit or 0)
+    or (a.need * (a.unit or 0) == b.need * (b.unit or 0) and a.itemID < b.itemID) end)
+  if #crafted > 0 then
+    for _, c in ipairs(crafted) do c.quantity = math.ceil(c.quantity - 0.001) end
+    list.conv = ES.Planner.Conversions({ crafted = crafted })
+    list.crafted = crafted
+  end
+  return #list.items > 0 and list or nil
 end
 
 -- Estado de toda la lista:
@@ -302,6 +396,9 @@ function Shopping.Status()
     phased[list.key] = true
     AddList(list)
   end
+  -- El lote empezado de Ganar dinero, al lado de las rutas
+  local batchList = Shopping.BatchList()
+  if batchList then AddList(batchList) end
   -- Las guardadas, de la más antigua a la más nueva. La de una ruta ya acabada (la
   -- profesión llegó a su objetivo) se quita sola: no queda nada que comprar para ella
   local lists = Shopping.Lists()
@@ -330,6 +427,16 @@ function Shopping.Wants(itemID)
   for _, list in ipairs(Shopping.PhaseLists()) do
     for _, it in ipairs(list.items) do
       if it.itemID == itemID then return true end
+    end
+  end
+  -- (el lote empezado: lo que compra y sus intermedios, aunque ya no le falte)
+  local batch = ES.Earn and ES.Earn.ActiveBatch and ES.Earn.ActiveBatch()
+  for _, line in ipairs(batch and batch.lines or {}) do
+    for _, b in ipairs(line.buy) do
+      if type(b) == "table" and b.itemID == itemID then return true end
+    end
+    for _, m in ipairs(line.made) do
+      if type(m) == "table" and m.itemID == itemID then return true end
     end
   end
   for _, p in ipairs(ES.PROFESSIONS or {}) do

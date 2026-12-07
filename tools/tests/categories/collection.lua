@@ -110,6 +110,35 @@ test("una Discolored sin la misión: la ficha dice qué misión es y no se puede
   end
 end)
 
+-- Magnus Frostwake, el vendedor de planos de Herrería de Caer Darrow, es un fantasma: no
+-- se ve sin el abalorio Spectral Essence (un jugador, por correo). Su receta lo dice
+test("una receta de Magnus Frostwake avisa de que es un fantasma (Spectral Essence)", function()
+  local MAGNUS = 11278
+  local WP = ES.Waypoints
+  local short, long = WP.NPCNote(MAGNUS)
+  expect(short and long, "Magnus Frostwake no tiene nota")
+  expect(long:find("Kirtonos the Herald", 1, true), "la nota no dice qué misión da el abalorio: %s", long)
+  expect(WP.NPCNote(10637) == nil, "Malyfous Darkhammer (no es un fantasma) tiene nota")
+  SKILLS[ES.Data.Blacksmithing.skillLine] = { 275, 300 }
+  OpenPage("patterns")
+  ES:SelectPage("pattern:Blacksmithing")
+  RunTimers()
+  local frame = ES:GetMainFrame().pages["pattern:Blacksmithing"].collectionFrame
+  expect(frame and frame.data, "la colección de Herrería no se ha pintado")
+  local e
+  for _, x in ipairs(frame.data.entries) do
+    for _, src in ipairs(x.sources or {}) do
+      if src.kind == "vendor" and src.vendors and #src.vendors == 1 and src.vendors[1] == MAGNUS then e = e or x end
+    end
+  end
+  e = expect(e, "ninguna receta de Herrería la vende solo Magnus Frostwake")
+  ES:SelectCollectionEntry(frame, e)
+  RunTimers()
+  local text = AllText()
+  expect(text:find("Magnus Frostwake", 1, true), "la ficha de %s no dice que la vende Magnus Frostwake", tostring(e.recipe.name))
+  expect(text:find(short, 1, true), "la ficha de %s no avisa de que Magnus es un fantasma («%s»)", tostring(e.recipe.name), short)
+end)
+
 -- Spec recipe-search: en español la receta 6695 se llama «Mochila negra de seda» (como en
 -- la ventana de profesión), pero lo que fabrica es la «Talega de seda negra» (5765)
 local function SearchTailoring(text)

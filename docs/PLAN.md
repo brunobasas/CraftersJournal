@@ -318,3 +318,21 @@ Apuntadas mientras se prueba en el juego; se resuelven al final de la prueba.
 
 ### Ventana principal
 - [ ] Probar en el juego que las **pestañas laterales** no se salgan de la pantalla con la ventana junto a la AH o pegada al borde derecho (`SetClampRectInsets`, `ES:KeepTabsOnScreen`). Informe de la 0.60: "atascado en la Lista de compra, ni con /cj".
+
+## J. Pestaña Farmeo (change `add-farming-tab`, 2026-12-06)
+
+Graba sesiones de farmeo y enseña lo que rinde cada zona y actividad. Es la parte del addon de la membresía de farmeos de la comunidad (servidor, web y app de Windows: repo `CraftersJournal-Services`). Los formatos que comparten: `docs/FARM_FORMATS.md`.
+
+### Hecho (con pruebas en la categoría `farm`; falta probarlo en el juego)
+- [x] Grabadora (`Farm.lua`): Start / Pausa / Reanudar / Stop; el tiempo solo cuenta en marcha; la actividad sale del origen del botín y del último hechizo de recolección; solo cuenta lo que entra en las bolsas; tramos por zona; grupo e instancia marcados; tope de 500 sesiones con `totals`.
+- [x] Pestaña Farmeo tras Ganar dinero y panel de sesión movible (`FarmUI.lua`, `/cj farm`): la sesión en curso, «Tus farmeos» por zona y actividad, tus sesiones (no compartir, borrar).
+- [x] Farmeos de la comunidad (`FarmData.lua`): lee el addon de datos `CraftersJournalData` que deja la app; tres estados (sin app, sin compartir, lista) y aviso de datos viejos. Sin enlaces ni precios en el juego.
+- [x] Aviso de zona de farmeo (2026-12-06): al entrar en una zona con farmeos conocidos (de la comunidad o tuyos) lo dice en el chat, una vez por zona y sesión de juego (`FarmUI.CheckZone`; se apaga en opciones, General), y la pestaña enseña «Esta zona» con lo que cae en cada farmeo, por hora (`FarmData.ZoneFarms`). Va por zona entera (mapa): los datos no llevan coordenadas.
+
+### Pendiente
+- [ ] **Comprobar en Forever** (tarea 1.1, con `/cj sonda`): los ids de los hechizos de Minería, Herboristería, Desuello y Robar (`Farm.GATHER_SPELLS` lleva los de Classic), los tipos de GUID de `GetLootSourceInfo`, `IsFishingLoot()` y el orden de `LOOT_READY`, `LOOT_CLOSED` y el chat con el despojo automático. Después, quitar la sonda de `DevTools.lua`.
+- [ ] Probar en el juego una sesión real de cada actividad, cambiando de zona y en grupo (tarea 5.2), y mirar a ojo la pestaña y el panel (tamaños y sitio de los botones).
+- [ ] El icono definitivo de la pestaña (ahora `INV_Pick_02`).
+- [ ] Nota en `WhatsNew.lua` y entrada en `CHANGELOG.md` al publicar la versión.
+- [ ] Más adelante: «Contar lo que fabrico» como FarmLog, usar los farmeos en las rutas y en Ganar dinero.
+

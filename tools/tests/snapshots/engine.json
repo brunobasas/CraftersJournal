@@ -1,0 +1,837 @@
+{
+ "Blacksmithing 1-300": {
+  "crafted": {},
+  "fees": 256800,
+  "net": 3268112,
+  "ranks": [
+   {
+    "cap": 150,
+    "fee": 450,
+    "skill": 50
+   },
+   {
+    "cap": 225,
+    "fee": 4500,
+    "skill": 125
+   },
+   {
+    "cap": 300,
+    "fee": 50000,
+    "skill": 200
+   }
+  ],
+  "reached": 300,
+  "reagentCost": 5888090,
+  "resale": 2876796,
+  "shopping": [
+   {
+    "itemID": 12359,
+    "name": "Thorium Bar",
+    "quantity": 1592,
+    "source": "ah",
+    "total": 3028348,
+    "unit": 1902
+   },
+   {
+    "itemID": 7910,
+    "name": "Star Ruby",
+    "quantity": 26,
+    "source": "ah",
+    "total": 424786,
+    "unit": 16338
+   },
+   {
+    "itemID": 3860,
+    "name": "Mithril Bar",
+    "quantity": 332,
+    "source": "ah",
+    "total": 424384,
+    "unit": 1280
+   },
+   {
+    "itemID": 3859,
+    "name": "Steel Bar",
+    "quantity": 2061,
+    "source": "ah",
+    "total": 408358,
+    "unit": 198
+   },
+   {
+    "itemID": 12360,
+    "name": "Arcanite Bar",
+    "quantity": 20,
+    "source": "ah",
+    "total": 298294,
+    "unit": 15010
+   },
+   {
+    "itemID": 8170,
+    "name": "Rugged Leather",
+    "quantity": 186,
+    "source": "ah",
+    "total": 298136,
+    "unit": 1608
+   },
+   {
+    "itemID": 12361,
+    "name": "Blue Sapphire",
+    "quantity": 9,
+    "source": "ah",
+    "total": 187348,
+    "unit": 21011
+   },
+   {
+    "itemID": 3486,
+    "name": "Heavy Grinding Stone",
+    "quantity": 393,
+    "source": "ah",
+    "total": 138776,
+    "unit": 354
+   },
+   {
+    "itemID": 12644,
+    "name": "Dense Grinding Stone",
+    "quantity": 197,
+    "source": "ah",
+    "total": 134019,
+    "unit": 683
+   },
+   {
+    "itemID": 6037,
+    "name": "Truesilver Bar",
+    "quantity": 30,
+    "source": "ah",
+    "total": 117395,
+    "unit": 3913
+   },
+   {
+    "itemID": 2841,
+    "name": "Bronze Bar",
+    "quantity": 380,
+    "source": "ah",
+    "total": 76926,
+    "unit": 203
+   },
+   {
+    "itemID": 11371,
+    "name": "Dark Iron Bar",
+    "quantity": 36,
+    "source": "ah",
+    "total": 68832,
+    "unit": 1930
+   },
+   {
+    "itemID": 1210,
+    "name": "Shadowgem",
+    "quantity": 68,
+    "source": "ah",
+    "total": 55733,
+    "unit": 821
+   },
+   {
+    "itemID": 7971,
+    "name": "Black Pearl",
+    "quantity": 17,
+    "source": "ah",
+    "total": 50509,
+    "unit": 3021
+   },
+   {
+    "itemID": 4304,
+    "name": "Thick Leather",
+    "quantity": 44,
+    "source": "ah",
+    "total": 39891,
+    "unit": 918
+   },
+   {
+    "itemID": 3466,
+    "name": "Strong Flux",
+    "quantity": 15,
+    "source": "vendor",
+    "total": 30000,
+    "unit": 2000
+   },
+   {
+    "itemID": 2880,
+    "name": "Weak Flux",
+    "quantity": 200,
+    "source": "vendor",
+    "total": 19921,
+    "unit": 100
+   },
+   {
+    "itemID": 7966,
+    "name": "Solid Grinding Stone",
+    "quantity": 22,
+    "source": "ah",
+    "total": 14662,
+    "unit": 675
+   },
+   {
+    "itemID": 2840,
+    "name": "Copper Bar",
+    "quantity": 278,
+    "source": "ah",
+    "total": 14832,
+    "unit": 54
+   },
+   {
+    "itemID": 12365,
+    "name": "Dense Stone",
+    "quantity": 17,
+    "source": "ah",
+    "total": 12559,
+    "unit": 765
+   },
+   {
+    "itemID": 2319,
+    "name": "Medium Leather",
+    "quantity": 105,
+    "source": "ah",
+    "total": 6711,
+    "unit": 64
+   },
+   {
+    "itemID": 7067,
+    "name": "Elemental Earth",
+    "quantity": 5,
+    "source": "ah",
+    "total": 6085,
+    "unit": 1217
+   },
+   {
+    "itemID": 1206,
+    "name": "Moss Agate",
+    "quantity": 5,
+    "source": "ah",
+    "total": 6030,
+    "unit": 1206
+   },
+   {
+    "itemID": 2835,
+    "name": "Rough Stone",
+    "quantity": 131,
+    "source": "ah",
+    "total": 5634,
+    "unit": 43
+   },
+   {
+    "itemID": 2842,
+    "name": "Silver Bar",
+    "quantity": 15,
+    "source": "ah",
+    "total": 5442,
+    "unit": 364
+   },
+   {
+    "itemID": 4234,
+    "name": "Heavy Leather",
+    "quantity": 5,
+    "source": "ah",
+    "total": 2420,
+    "unit": 484
+   },
+   {
+    "itemID": 3478,
+    "name": "Coarse Grinding Stone",
+    "quantity": 30,
+    "source": "ah",
+    "total": 1732,
+    "unit": 58
+   },
+   {
+    "itemID": 2320,
+    "name": "Coarse Thread",
+    "quantity": 48,
+    "source": "vendor",
+    "total": 474,
+    "unit": 10
+   },
+   {
+    "itemID": 5956,
+    "name": "Blacksmith Hammer",
+    "quantity": 1,
+    "source": "vendor",
+    "total": 18,
+    "unit": 18
+   }
+  ],
+  "steps": [
+   {
+    "crafts": 31,
+    "fee": 0,
+    "from": 1,
+    "id": 2660,
+    "name": "Rough Sharpening Stone",
+    "output": 2862,
+    "to": 29,
+    "total": 1280
+   },
+   {
+    "crafts": 50,
+    "fee": 100,
+    "from": 29,
+    "id": 3320,
+    "learn": "trainer",
+    "name": "Rough Grinding Stone",
+    "output": 3470,
+    "to": 68,
+    "total": 4150
+   },
+   {
+    "crafts": 16,
+    "fee": 200,
+    "from": 68,
+    "id": 3324,
+    "learn": "trainer",
+    "name": "Runed Copper Pants",
+    "output": 3473,
+    "to": 83,
+    "total": 3062
+   },
+   {
+    "crafts": 15,
+    "fee": 200,
+    "from": 83,
+    "id": 2666,
+    "learn": "trainer",
+    "name": "Runed Copper Belt",
+    "output": 2857,
+    "to": 96,
+    "total": 5180
+   },
+   {
+    "crafts": 50,
+    "fee": 200,
+    "from": 96,
+    "id": 2742,
+    "learn": "trainer",
+    "name": "Bronze Shortsword",
+    "output": 2850,
+    "to": 140,
+    "total": 20802
+   },
+   {
+    "crafts": 15,
+    "fee": 500,
+    "from": 140,
+    "id": 3331,
+    "learn": "trainer",
+    "name": "Silvered Bronze Boots",
+    "output": 3482,
+    "to": 150,
+    "total": 12027
+   },
+   {
+    "crafts": 5,
+    "fee": 250,
+    "from": 150,
+    "id": 9985,
+    "learn": "trainer",
+    "name": "Bronze Warhammer",
+    "output": 7956,
+    "to": 155,
+    "total": 10885
+   },
+   {
+    "crafts": 5,
+    "fee": 7500,
+    "from": 155,
+    "id": 15972,
+    "learn": "trainer",
+    "name": "Glinting Steel Dagger",
+    "output": 12259,
+    "to": 160,
+    "total": 11975
+   },
+   {
+    "crafts": 15,
+    "fee": 1000,
+    "from": 160,
+    "id": 7223,
+    "learn": "trainer",
+    "name": "Golden Scale Bracers",
+    "output": 6040,
+    "to": 175,
+    "total": 7045
+   },
+   {
+    "crafts": 121,
+    "fee": 2500,
+    "from": 175,
+    "id": 9916,
+    "learn": "trainer",
+    "name": "Steel Breastplate",
+    "output": 7963,
+    "to": 225,
+    "total": -165448
+   },
+   {
+    "crafts": 17,
+    "fee": 10000,
+    "from": 225,
+    "id": 16640,
+    "learn": "trainer",
+    "name": "Dense Weightstone",
+    "output": 12643,
+    "to": 235,
+    "total": 21730
+   },
+   {
+    "crafts": 17,
+    "fee": 15000,
+    "from": 235,
+    "id": 10001,
+    "learn": "trainer",
+    "name": "Big Black Mace",
+    "output": 7945,
+    "to": 245,
+    "total": 219055
+   },
+   {
+    "crafts": 5,
+    "fee": 10000,
+    "from": 245,
+    "id": 10013,
+    "learn": "vendor",
+    "name": "Ebon Shiv",
+    "output": 7947,
+    "to": 250,
+    "total": 242494
+   },
+   {
+    "crafts": 11,
+    "fee": 10000,
+    "from": 250,
+    "id": 19669,
+    "learn": "trainer",
+    "name": "Arcanite Skeleton Key",
+    "output": 15872,
+    "to": 257,
+    "total": 168444
+   },
+   {
+    "crafts": 13,
+    "fee": 20000,
+    "from": 257,
+    "id": 16971,
+    "learn": "vendor",
+    "name": "Huge Thorium Battleaxe",
+    "output": 12775,
+    "to": 270,
+    "total": 674750
+   },
+   {
+    "crafts": 9,
+    "fee": 5000,
+    "from": 270,
+    "id": 1317964,
+    "learn": "vendor",
+    "name": "Arcanite Blacksmith Hammer",
+    "output": 285281,
+    "to": 278,
+    "total": 162990
+   },
+   {
+    "crafts": 18,
+    "fee": 0,
+    "from": 278,
+    "id": 16971,
+    "name": "Huge Thorium Battleaxe",
+    "output": 12775,
+    "to": 292,
+    "total": 893574
+   },
+   {
+    "crafts": 8,
+    "fee": 119400,
+    "from": 292,
+    "id": 16730,
+    "learn": "quest",
+    "name": "Imperial Plate Leggings",
+    "output": 12429,
+    "to": 300,
+    "total": 919150
+   }
+  ],
+  "toolsCost": 18
+ },
+ "Tailoring 1-300": {
+  "crafted": [
+   {
+    "from": 50,
+    "itemID": 2996,
+    "name": "Bolt of Linen Cloth",
+    "quantity": 38,
+    "recipe": 2963
+   },
+   {
+    "from": 85,
+    "itemID": 2997,
+    "name": "Bolt of Woolen Cloth",
+    "quantity": 590,
+    "recipe": 2964
+   }
+  ],
+  "fees": 205350,
+  "net": 8832207,
+  "ranks": [
+   {
+    "cap": 150,
+    "fee": 450,
+    "skill": 50
+   },
+   {
+    "cap": 225,
+    "fee": 4500,
+    "skill": 125
+   },
+   {
+    "cap": 300,
+    "fee": 50000,
+    "skill": 200
+   }
+  ],
+  "reached": 300,
+  "reagentCost": 9666812,
+  "resale": 1039955,
+  "shopping": [
+   {
+    "itemID": 14048,
+    "name": "Bolt of Runecloth",
+    "quantity": 720,
+    "source": "ah",
+    "total": 4590719,
+    "unit": 6384
+   },
+   {
+    "itemID": 14342,
+    "name": "Mooncloth",
+    "quantity": 108,
+    "source": "ah",
+    "total": 1412855,
+    "unit": 13090
+   },
+   {
+    "itemID": 249431,
+    "name": "Viridian Dye",
+    "quantity": 1080,
+    "source": "ah",
+    "total": 1311447,
+    "unit": 1215
+   },
+   {
+    "itemID": 14341,
+    "name": "Rune Thread",
+    "quantity": 179,
+    "source": "vendor",
+    "total": 890261,
+    "unit": 5000
+   },
+   {
+    "itemID": 4339,
+    "name": "Bolt of Mageweave",
+    "quantity": 101,
+    "source": "ah",
+    "total": 415011,
+    "unit": 4129
+   },
+   {
+    "itemID": 14227,
+    "name": "Ironweb Spider Silk",
+    "quantity": 34,
+    "source": "ah",
+    "total": 263165,
+    "unit": 7902
+   },
+   {
+    "itemID": 4305,
+    "name": "Bolt of Silk Cloth",
+    "quantity": 72,
+    "source": "ah",
+    "total": 137781,
+    "unit": 1920
+   },
+   {
+    "itemID": 8170,
+    "name": "Rugged Leather",
+    "quantity": 64,
+    "source": "ah",
+    "total": 103280,
+    "unit": 1632
+   },
+   {
+    "itemID": 249430,
+    "name": "Magenta Dye",
+    "quantity": 108,
+    "source": "ah",
+    "total": 91516,
+    "unit": 848
+   },
+   {
+    "itemID": 14047,
+    "name": "Runecloth",
+    "quantity": 60,
+    "source": "ah",
+    "total": 79368,
+    "unit": 1343
+   },
+   {
+    "itemID": 2592,
+    "name": "Wool Cloth",
+    "quantity": 1782,
+    "source": "ah",
+    "total": 74922,
+    "unit": 42
+   },
+   {
+    "itemID": 249409,
+    "name": "Cerulean Dye",
+    "quantity": 242,
+    "source": "ah",
+    "total": 60327,
+    "unit": 250
+   },
+   {
+    "itemID": 4291,
+    "name": "Silken Thread",
+    "quantity": 108,
+    "source": "vendor",
+    "total": 53954,
+    "unit": 500
+   },
+   {
+    "itemID": 8343,
+    "name": "Heavy Silken Thread",
+    "quantity": 26,
+    "source": "vendor",
+    "total": 51756,
+    "unit": 2000
+   },
+   {
+    "itemID": 4338,
+    "name": "Mageweave Cloth",
+    "quantity": 45,
+    "source": "ah",
+    "total": 36646,
+    "unit": 822
+   },
+   {
+    "itemID": 2321,
+    "name": "Fine Thread",
+    "quantity": 249,
+    "source": "vendor",
+    "total": 24865,
+    "unit": 100
+   },
+   {
+    "itemID": 6260,
+    "name": "Blue Dye",
+    "quantity": 128,
+    "source": "vendor",
+    "total": 6363,
+    "unit": 50
+   },
+   {
+    "itemID": 2589,
+    "name": "Linen Cloth",
+    "quantity": 320,
+    "source": "ah",
+    "total": 5156,
+    "unit": 16
+   },
+   {
+    "itemID": 3383,
+    "name": "Elixir of Wisdom",
+    "quantity": 13,
+    "source": "ah",
+    "total": 4156,
+    "unit": 333
+   },
+   {
+    "itemID": 2604,
+    "name": "Red Dye",
+    "quantity": 28,
+    "source": "vendor",
+    "total": 1390,
+    "unit": 50
+   },
+   {
+    "itemID": 2320,
+    "name": "Coarse Thread",
+    "quantity": 80,
+    "source": "vendor",
+    "total": 794,
+    "unit": 10
+   }
+  ],
+  "steps": [
+   {
+    "crafts": 120,
+    "fee": 0,
+    "from": 1,
+    "id": 2963,
+    "name": "Bolt of Linen Cloth",
+    "output": 2996,
+    "to": 50,
+    "total": -920
+   },
+   {
+    "crafts": 40,
+    "fee": 300,
+    "from": 50,
+    "id": 7633,
+    "learn": "vendor",
+    "name": "Blue Linen Robe",
+    "output": 6242,
+    "to": 85,
+    "total": 1474
+   },
+   {
+    "crafts": 134,
+    "fee": 250,
+    "from": 85,
+    "id": 1257017,
+    "learn": "vendor",
+    "name": "Woolen Reagent Bag",
+    "output": 253667,
+    "to": 110,
+    "total": -69231
+   },
+   {
+    "crafts": 28,
+    "fee": 500,
+    "from": 110,
+    "id": 6688,
+    "learn": "vendor",
+    "name": "Red Woolen Bag",
+    "output": 5763,
+    "to": 132,
+    "total": 2740
+   },
+   {
+    "crafts": 13,
+    "fee": 750,
+    "from": 132,
+    "id": 3852,
+    "learn": "trainer",
+    "name": "Gloves of Meditation",
+    "output": 4318,
+    "to": 140,
+    "total": 7601
+   },
+   {
+    "crafts": 9,
+    "fee": 1000,
+    "from": 140,
+    "id": 3865,
+    "learn": "trainer",
+    "name": "Bolt of Mageweave",
+    "output": 4339,
+    "to": 148,
+    "total": 26738
+   },
+   {
+    "crafts": 24,
+    "fee": 1500,
+    "from": 148,
+    "id": 8786,
+    "learn": "vendor",
+    "name": "Azure Silk Cloak",
+    "output": 7053,
+    "to": 170,
+    "total": 93196
+   },
+   {
+    "crafts": 36,
+    "fee": 4000,
+    "from": 170,
+    "id": 12049,
+    "learn": "trainer",
+    "name": "Black Mageweave Leggings",
+    "output": 9999,
+    "to": 200,
+    "total": 150534
+   },
+   {
+    "crafts": 5,
+    "fee": 6000,
+    "from": 200,
+    "id": 12074,
+    "learn": "trainer",
+    "name": "Black Mageweave Shoulders",
+    "output": 10027,
+    "to": 205,
+    "total": 66810
+   },
+   {
+    "crafts": 12,
+    "fee": 10000,
+    "from": 205,
+    "id": 18401,
+    "learn": "trainer",
+    "name": "Bolt of Runecloth",
+    "output": 14048,
+    "to": 214,
+    "total": 66600
+   },
+   {
+    "crafts": 8,
+    "fee": 0,
+    "from": 214,
+    "id": 12074,
+    "name": "Black Mageweave Shoulders",
+    "output": 10027,
+    "to": 219,
+    "total": 85539
+   },
+   {
+    "crafts": 21,
+    "fee": 10000,
+    "from": 219,
+    "id": 18402,
+    "learn": "trainer",
+    "name": "Runecloth Belt",
+    "output": 13856,
+    "to": 237,
+    "total": 356454
+   },
+   {
+    "crafts": 16,
+    "fee": 16000,
+    "from": 237,
+    "id": 18417,
+    "learn": "vendor",
+    "name": "Runecloth Gloves",
+    "output": 13863,
+    "to": 252,
+    "total": 527082
+   },
+   {
+    "crafts": 34,
+    "fee": 100000,
+    "from": 252,
+    "id": 1257487,
+    "learn": "vendor",
+    "name": "Runecloth Cuffs",
+    "output": 254123,
+    "to": 280,
+    "total": 1356783
+   },
+   {
+    "crafts": 108,
+    "fee": 0,
+    "from": 280,
+    "id": 1257492,
+    "learn": "vendor",
+    "name": "Mooncloth Reagent Bag",
+    "output": 254133,
+    "to": 300,
+    "total": 6105755
+   }
+  ],
+  "toolsCost": 0
+ },
+ "código Tailoring 1-300": "CJR1.VGFpbG9yaW5nfDF8MzAwfEF8fHx8Mjk2MzoxLTQ5LDc2MzM6NTAtODQsMTI1NzAxNzo4NS0xMDksNjY4ODoxMTAtMTMxLDM4NTI6MTMyLTEzOSwzODY1OjE0MC0xNDcsODc4NjoxNDgtMTY5LDEyMDQ5OjE3MC0xOTksMTIwNzQ6MjAwLTIwNCwxODQwMToyMDUtMjEzLDEyMDc0OjIxNC0yMTgsMTg0MDI6MjE5LTIzNiwxODQxNzoyMzctMjUxLDEyNTc0ODc6MjUyLTI3OSwxMjU3NDkyOjI4MC0yOTl8MTQwNDg6YiwxNDM0MjpiLDI5OTY6YywyOTk3OmMsNDMwNTpiLDQzMzk6Yg"
+}

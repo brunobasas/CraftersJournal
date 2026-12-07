@@ -730,6 +730,23 @@ function WP.LocationText(npc)
   return npc.area and C_Map and C_Map.GetAreaInfo and C_Map.GetAreaInfo(npc.area) or L["lugar desconocido"]
 end
 
+-- Lo que hay que saber de un PNJ para verlo, y que los datos no dicen: un texto corto
+-- (para una línea) y uno largo (para el tooltip), o nil. Magnus Frostwake, el vendedor de
+-- planos de Herrería de Caer Darrow, es un fantasma: sin el abalorio Spectral Essence
+-- (13544) puesto no sale (un jugador, por correo)
+local NOTES = {
+  [11278] = function()
+    local essence = ES.ItemName and ES:ItemName(13544) or "Spectral Essence"
+    return string.format(L["fantasma: pide %s"], essence),
+      string.format(L["Es un fantasma de Caer Darrow: solo lo ves con el abalorio %s puesto. Lo da la misión «Kirtonos the Herald» de Eva Sarkhoff, en Scholomance."], essence)
+  end,
+}
+
+function WP.NPCNote(npcID)
+  local note = npcID and NOTES[npcID]
+  if note then return note() end
+end
+
 -- Un solo sistema para llevarte a un PNJ (la ventana y el asistente): el destino se
 -- marca con lo mejor que haya, y eso lo pinta en el mapa grande y en el minimapa:
 --   1. la ruta de Shortest Path Forever, 2. la flecha de TomTom, 3. el punto de ruta

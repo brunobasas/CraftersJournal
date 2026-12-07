@@ -426,6 +426,61 @@ test("enfriamiento empezado antes de arrancar el PC: las horas de verdad", funct
   expect_eq(ES.charData.cdReady[ARCANITE], nil, "se borra lo guardado mal")
 end, { state = "full" })
 
+-- Recetas que comparten enfriamiento (Planner.CooldownGroup): Arcanite Bar y Legionite
+-- Bar salían las dos en el lote de hoy y solo se puede hacer una (Discord). Va la que
+-- más deja, aunque salga después; la otra, ni en el lote ni en "Más opciones"
+local ARCANITE, LEGIONITE = 17187, 1317279
+local function TwoTransmutes(arcanitePrice, legionitePrice)
+  local A = ES.Data.Alchemy.recipes
+  SKILLS[ES.Data.Alchemy.skillLine] = { 300, 300 }
+  KNOWN_SPELLS[ARCANITE], KNOWN_SPELLS[LEGIONITE] = true, true
+  for _, id in ipairs({ ARCANITE, LEGIONITE }) do
+    for _, m in ipairs(A[id].r) do SetPrice(m[1], 100, 500) end
+  end
+  SetPrice(A[ARCANITE].out[1], arcanitePrice, 40)
+  SetPrice(A[LEGIONITE].out[1], legionitePrice, 40)
+  ES.Earn.ResetCooldownRecipes()
+  local res = Ideas()
+  local found = {}
+  for _, i in ipairs(res.ideas) do found[i.e.id] = i end
+  return res, found
+end
+
+for _, case in ipairs({ { "Legionite deja más", 20000, 30000, LEGIONITE, ARCANITE },
+                        { "Arcanite deja más", 30000, 20000, ARCANITE, LEGIONITE } }) do
+  test("enfriamiento compartido: al lote solo la que más deja (" .. case[1] .. ")", function()
+    local res, found = TwoTransmutes(case[2], case[3])
+    local best, other = found[case[4]], found[case[5]]
+    expect(best and other, "las dos transmutaciones no salen en Ganar dinero: la prueba no prueba nada")
+    if not (best and other) then return end
+    expect(best.cooldown and other.cooldown, "no se ven como recetas con enfriamiento")
+    expect(best.profit > other.profit, "la elegida deja %s y la otra %s", tostring(best.profit), tostring(other.profit))
+    expect(best.inBatch, "la que más deja no está en el lote")
+    expect(not other.inBatch, "las dos en el lote de hoy: comparten enfriamiento")
+    expect(other.sharedWith == best, "la que no entra no dice con cuál comparte")
+    -- La sección Enfriamientos lo dice, y "Más opciones" no la ofrece
+    local cd
+    for _, c in ipairs(ES.Earn:Cooldowns()) do if c.id == case[5] then cd = c end end
+    expect(cd and cd.sharedWith == best.e.itemID, "Enfriamientos no dice con cuál comparte")
+    OpenPage("money")
+    local want = ES.L["Comparte enfriamiento con %s, que deja más"]:match("^(.-)%%s")
+    expect(AllText():find(want, 1, true), "la página no dice que comparte enfriamiento")
+  end, { state = "full" })
+end
+
+test("enfriamiento compartido: fabricar una pone en marcha el de la otra", function()
+  TwoTransmutes(30000, 20000)
+  GetSpellCooldown = function() return 0, 0, 1 end
+  expect_eq(ES.Earn.CooldownLeft(LEGIONITE), nil, "antes de fabricar no se sabe")
+  FireEvent("UNIT_SPELLCAST_SUCCEEDED", "player", "Cast-1", ARCANITE)
+  local left = ES.Earn.CooldownLeft(LEGIONITE)
+  expect(left and left > 0, "Legionite sigue lista después de transmutar Arcanite")
+  local res = Ideas()
+  for _, i in ipairs(res.batch) do
+    expect(i.e.id ~= ARCANITE and i.e.id ~= LEGIONITE, "%s en el lote recién transmutada", tostring(i.e.recipe.name))
+  end
+end, { state = "full" })
+
 ---------------------------------------------------------------------------
 -- Con la ventana cerrada un rato se sueltan las cachés (lighter-memory, UI.lua)
 ---------------------------------------------------------------------------
@@ -563,3 +618,238 @@ test("dinero: negativos, NaN e infinito no dan error al pintarse", function()
     no_error(ES.Money, v)
   end
 end)
+
+-- Lote empezado (openspec start-money-batch) ------------------------------------
+
+-- El Light Armor Kit en el lote de hoy: Light Leather a 25c (se compra) y el kit a 10s
+local function KitBatch()
+  SetPrice(2318, 25, 500)
+  SetPrice(2934, 100000, 500) -- Ruined Leather Scraps (caras: la piel se compra)
+  local kit = ES.Data.Leatherworking.recipes[2152].out[1]
+  SetPrice(kit, 1000, 40)
+  KNOWN_SPELLS[2152] = true
+  BAGS[kit] = nil
+  Ideas()
+  return kit
+end
+
+local function KitLine(batch)
+  for _, l in ipairs(batch and batch.lines or {}) do if l.recipeID == 2152 then return l end end
+end
+
+local function Craft(spellID, unit)
+  FireEvent("UNIT_SPELLCAST_SUCCEEDED", unit or "player", "Cast-1", spellID)
+end
+
+test("empezar lote fija sus líneas: un escaneo nuevo no las cambia", function()
+  KitBatch()
+  local batch = expect(ES.Earn.StartBatch(), "no se empieza el lote")
+  local line = expect(KitLine(batch), "el kit no está en el lote empezado")
+  if not line then return end
+  expect(line.crafts > 2, "el kit con %s fabricaciones: la prueba no prueba nada", tostring(line.crafts))
+  expect_eq(line.done, 0, "hechas al empezar")
+  expect_eq(line.sellWhere, "ah", "dónde se vende")
+  expect_eq(#line.buy, 1, "materiales que compra")
+  expect_eq(line.buy[1].itemID, 2318, "compra Light Leather")
+  expect_eq(line.buy[1].source, "ah", "en la AH")
+  expect_near(line.buy[1].per, 1, 1e-6, "una Light Leather por fabricación")
+  expect_near(line.buy[1].unit, 25, 0.01, "a 25c")
+  local crafts, price = line.crafts, line.price
+  -- (y lo que dice Ganar dinero del lote: lo que esperabas al empezar, openspec
+  -- batch-post-current-price; el precio de anunciar sí es el de ahora)
+  OpenPage("money")
+  ES:RenderEarn()
+  local stats = ES.earnPage.stats
+  local profit, invest = stats.profit:GetText(), stats.invest:GetText()
+  expect(profit and profit ~= "", "Ganar dinero no dice el beneficio del lote empezado")
+  -- Escaneo nuevo con el kit al triple y la piel más cara
+  local scan = ES.db.scans[ES:RealmKey()]
+  scan.time = scan.time + 3600
+  SetPrice(line.itemID, 3000, 40)
+  SetPrice(2318, 60, 500)
+  ES.Earn:Clear()
+  ES.Earn:Ideas()
+  expect(ES.Earn.ActiveBatch() == batch, "el lote cambió con el escaneo nuevo")
+  expect_eq(line.crafts, crafts, "fabricaciones tras el escaneo")
+  expect_eq(line.price, price, "precio de venta tras el escaneo")
+  expect_near(line.buy[1].unit, 25, 0.01, "precio de la piel tras el escaneo")
+  ES:RenderEarn()
+  expect_eq(stats.profit:GetText(), profit, "beneficio del lote en Ganar dinero tras el escaneo")
+  expect_eq(stats.invest:GetText(), invest, "inversión del lote en Ganar dinero tras el escaneo")
+  expect(ES.Earn.StartBatch() == nil, "se empezó otro lote con uno empezado")
+end, { state = "full" })
+
+test("sin líneas en el lote de hoy no se empieza", function()
+  local res = Ideas()
+  expect_eq(#res.batch, 0, "lote de hoy sin escaneo")
+  expect(ES.Earn.StartBatch() == nil, "se empezó un lote vacío")
+  expect(ES.Earn.ActiveBatch() == nil, "hay un lote guardado")
+end, { state = "empty" })
+
+test("el lote se guarda por personaje y sigue al recargar", function()
+  KitBatch()
+  local batch = ES.Earn.StartBatch()
+  local line = expect(KitLine(batch), "el kit no está en el lote empezado")
+  if not line then return end
+  Craft(2152)
+  local db = ES.db
+  expect(db.characters[ES.charDataKey].batch == batch, "el lote no está en lo guardado del personaje")
+  Boot(db)
+  local again = expect(ES.Earn.ActiveBatch(), "el lote no sigue tras recargar")
+  local l2 = KitLine(again)
+  expect(l2 and l2.crafts == line.crafts and l2.done == 1, "la línea del kit tras recargar: %s/%s",
+    tostring(l2 and l2.done), tostring(l2 and l2.crafts))
+end, { state = "full" })
+
+test("el avance cuenta las fabricaciones, hasta las de la línea", function()
+  local kit = KitBatch()
+  local batch = ES.Earn.StartBatch()
+  local line = expect(KitLine(batch), "el kit no está en el lote empezado")
+  if not line then return end
+  for _ = 1, 3 do Craft(2152) end
+  expect_eq(line.done, 3, "hechas tras 3 fabricaciones")
+  Craft(2152, "party1")
+  expect_eq(line.done, 3, "el hechizo de otro cuenta")
+  Craft(2153) -- (otra receta)
+  expect_eq(line.done, 3, "otra receta cuenta")
+  -- Vender lo fabricado no lo deshace
+  BAGS[kit] = 3
+  FireEvent("BAG_UPDATE_DELAYED")
+  BAGS[kit] = nil
+  FireEvent("BAG_UPDATE_DELAYED")
+  expect_eq(line.done, 3, "hechas tras quitar el producto de las bolsas")
+  for _ = 1, line.crafts + 2 do Craft(2152) end
+  expect_eq(line.done, line.crafts, "no pasa del total de la línea")
+end, { state = "full" })
+
+test("Ganar dinero con un lote empezado: el botón, las líneas con su avance y dejarlo", function()
+  local kit = KitBatch()
+  OpenPage("money")
+  ES:RenderEarn()
+  local page, L = ES.earnPage, ES.L
+  expect_eq(page.addButton:GetText(), L["Empezar lote"], "el botón sin lote")
+  expect(page.addButton:IsEnabled(), "«Empezar lote» desactivado con líneas en el lote de hoy")
+  page.addButton._scripts.OnClick(page.addButton)
+  local batch = expect(ES.Earn.ActiveBatch(), "pulsar «Empezar lote» no lo empieza")
+  local line = KitLine(batch)
+  if not line then return end
+  Craft(2152)
+  ES:RenderEarn()
+  expect_eq(page.addButton:GetText(), L["Dejar lote"], "el botón con el lote empezado")
+  local row
+  for _, r in ipairs(page.rows or {}) do
+    if r:IsShown() and r.item == kit and r.onClick then row = r break end
+  end
+  row = expect(row, "no sale la fila del kit en el lote empezado")
+  if not row then return end
+  local want = string.format(L["%s hechas"], string.format("%d/%d", 1, line.crafts))
+  expect(tostring(row.sub:GetText()):find(want, 1, true), "la fila no dice %q: %s", want, tostring(row.sub:GetText()))
+  local asked
+  local craft = ES.CraftRecipe
+  ES.CraftRecipe = function(_, id, n) asked = { id, n } end
+  row.onClick(row)
+  ES.CraftRecipe = craft
+  expect(asked and asked[1] == 2152 and asked[2] == line.crafts - 1, "el clic pide fabricar %s de %s",
+    tostring(asked and asked[2]), tostring(asked and asked[1]))
+  -- Dejar el lote a medias: su lista sale y vuelve el lote de hoy
+  page.addButton._scripts.OnClick(page.addButton)
+  expect(ES.Earn.ActiveBatch() == nil, "«Dejar lote» no lo deja")
+  expect(ES.Shopping.BatchList() == nil, "la lista del lote sigue en la Lista de compra")
+  ES:RenderEarn()
+  expect_eq(page.addButton:GetText(), L["Empezar lote"], "el botón tras dejar el lote")
+  expect(AllText():find(L["Lote de hoy"], 1, true), "Ganar dinero no vuelve a enseñar el lote de hoy")
+end, { state = "full" })
+
+test("con un lote empezado, la ventana junto a la profesión enseña lo que falta del lote", function()
+  KitBatch()
+  local function KitStep(list)
+    for _, entry in ipairs(list) do
+      if entry.step and entry.step.stepRecipe == 2152 then return entry.step end
+    end
+  end
+  local before = ES.CraftWindow:List("Leatherworking")
+  expect(#before > 0 and before[1].e, "sin lote, la ventana no enseña las ideas de Ganar dinero")
+  local batch = expect(ES.Earn.StartBatch(), "no se empieza el lote")
+  local line = KitLine(batch)
+  if not line then return end
+  local list = ES.CraftWindow:List("Leatherworking")
+  for _, entry in ipairs(list) do
+    expect(entry.step and not entry.e, "con el lote, la ventana enseña una idea de hoy en vez de las filas del lote")
+  end
+  local step = expect(KitStep(list), "la ventana no enseña el kit del lote")
+  if not step then return end
+  expect_eq(step.craftCount, line.crafts, "cuántos kits pide la ventana")
+  Craft(2152)
+  step = expect(KitStep(ES.CraftWindow:List("Leatherworking")), "tras fabricar uno, el kit no sigue en la ventana")
+  if step then expect_eq(step.craftCount, line.crafts - 1, "cuántos kits pide la ventana tras fabricar uno") end
+  -- De otra profesión, nada del lote
+  for _, entry in ipairs(ES.CraftWindow:List("Tailoring")) do
+    expect(not (entry.step and entry.step.stepRecipe == 2152), "el kit sale en la ventana de Sastrería")
+  end
+  ES.Earn.StopBatch()
+  local after = ES.CraftWindow:List("Leatherworking")
+  expect(#after > 0 and after[1].e, "al dejar el lote la ventana no vuelve a las ideas de Ganar dinero")
+end, { state = "full" })
+
+test("sin líneas que fabricar, «Empezar lote» está desactivado", function()
+  OpenPage("money")
+  ES:RenderEarn()
+  expect(not ES.earnPage.addButton:IsEnabled(), "«Empezar lote» activado sin escaneo")
+end, { state = "empty" })
+
+test("el lote termina al fabricarlo todo y quitarlo de las bolsas", function()
+  local kit = KitBatch()
+  local batch = ES.Earn.StartBatch()
+  local line = expect(KitLine(batch), "el kit no está en el lote empezado")
+  if not line then return end
+  -- (solo el kit: las demás líneas, ya hechas)
+  for _, l in ipairs(batch.lines) do if l ~= line then l.done = l.crafts end end
+  for _ = 1, line.crafts do Craft(2152) end
+  BAGS[kit] = line.crafts
+  FireEvent("BAG_UPDATE_DELAYED")
+  expect(ES.Earn.ActiveBatch() == batch, "el lote terminó con lo fabricado aún en las bolsas")
+  PRINTS = {}
+  BAGS[kit] = nil
+  FireEvent("BAG_UPDATE_DELAYED")
+  expect(ES.Earn.ActiveBatch() == nil, "el lote no terminó al anunciarlo todo")
+  local said = false
+  for _, p in ipairs(PRINTS) do if p:find(ES.L["Lote terminado: todo fabricado y anunciado o vendido."], 1, true) then said = true end end
+  expect(said, "el chat no dice que el lote ha terminado: %s", table.concat(PRINTS, " | "))
+  -- Queda apuntado que hoy está hecho, y Ganar dinero lo dice
+  local last = expect(ES.Earn.LastBatch(true), "no queda apuntado el lote terminado hoy")
+  if last then
+    expect_eq(last.lines, #batch.lines, "recetas del lote terminado")
+    expect(last.profit and last.profit > 0, "sin el beneficio previsto del lote terminado: %s", tostring(last.profit))
+  end
+  OpenPage("money")
+  ES:RenderEarn()
+  expect(AllText():find(ES.L["Lote de hoy terminado"], 1, true), "Ganar dinero no dice que el lote de hoy está terminado")
+  -- Y el calendario de lotes (botón de la cabecera): hoy marcado, con el beneficio previsto
+  local today = expect(ES.Earn.BatchDay(ES.Earn.Day(time())), "el día de hoy no está en el calendario de lotes")
+  if today then expect_eq(today.batches, 1, "lotes terminados hoy") end
+  local page = ES.earnPage
+  expect(page.calButton.done:IsShown(), "el botón del calendario no lleva el tick del lote de hoy terminado")
+  page.calButton._scripts.OnClick(page.calButton)
+  ES:RenderEarn()
+  local cal = expect(page.calendar, "el botón no abre el calendario")
+  if cal then
+    expect(cal:IsShown() and not page.list:IsShown(), "el calendario no sustituye a la lista")
+    local cell
+    for _, c in ipairs(cal.cells) do if c.key == ES.Earn.Day(time()) then cell = c end end
+    cell = expect(cell, "el calendario no tiene el día de hoy")
+    if cell and last then
+      expect(cell.done, "el día de hoy no sale marcado")
+      expect(tostring(cell.gold:GetText()):find(ES.Money(last.profit), 1, true), "el día de hoy no dice el beneficio: %s", tostring(cell.gold:GetText()))
+    end
+    expect_eq(cal.month.days, 1, "días con lote en el mes")
+    page.calButton._scripts.OnClick(page.calButton)
+    ES:RenderEarn()
+    expect(not cal:IsShown() and page.list:IsShown(), "clic otra vez no vuelve a la lista")
+  end
+  -- Dejarlo a medias no cuenta como terminado
+  ES.charData.lastBatch, ES.charData.batchHistory = nil, nil
+  KitBatch()
+  ES.Earn.StartBatch()
+  ES.Earn.StopBatch()
+  expect(ES.Earn.LastBatch() == nil, "dejar el lote lo apunta como terminado")
+end, { state = "full" })

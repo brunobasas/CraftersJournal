@@ -581,7 +581,7 @@ end
 ES.RouteItems = RouteItems -- (pruebas)
 
 local function RoutePrices(plan)
-  local scan = ES.db.scans and ES.db.scans[ES:RealmKey()]
+  local scan = ES:CurrentScan()
   local items = scan and scan.items or {}
   local prices = {}
   for id in pairs(RouteItems(plan)) do prices[id] = items[id] end
@@ -693,6 +693,29 @@ function ES:WholeRouteNotice(profKey)
   })
 end
 
+-- Cambia el modo de compra de una ruta empezada (byPhase: true, por tramos; false, la
+-- ruta entera) desde la fila de la vista Materiales o la de la Lista de compra: la lista
+-- se rehace sola (ES.Shopping.PhaseList) y se avisa como al añadir algo (chat, monedas y
+-- la pestaña brilla); el asistente sigue el mismo modo
+function ES:SetBuyMode(profKey, byPhase)
+  local s = self.db.prof and self.db.prof[profKey]
+  if not s then return end
+  -- (por tramos es el de por defecto: nil; ruta entera = false)
+  if byPhase then s.byPhase = nil else s.byPhase = false end
+  s.shopSeen = nil -- (el tramo que sale ahora no es "nuevo": lo has pedido tú)
+  for _, page in ipairs(self.professionPages or {}) do
+    if page.initialized and page.profKey == profKey and page:IsVisible() then self:RenderPlan(page) end
+  end
+  if self.RenderShopping then self:RenderShopping() end
+  if self.Assistant and self.Assistant.ModeChanged then self.Assistant.ModeChanged() end -- (rehacer las compras no es acabarlas)
+  if self.Assistant and self.Assistant.Refresh then self.Assistant.Refresh() end -- (sus pasos de compra siguen este modo)
+  local list = ES.Shopping.PhaseList(profKey)
+  if list then
+    self:Print(string.format(L["Añadido a la lista de compra: %s."], list.title))
+    self:FlashTab("shopping", true)
+  end
+end
+
 function ES:StopRoute(profKey)
   local settings = self.db.prof and self.db.prof[profKey]
   if settings then settings.lock = nil end
@@ -764,7 +787,7 @@ end
 -- sus datos
 function ES:StableRouteKey(profKey, from, to, cap)
   local settings = self.db.prof and self.db.prof[profKey] or {}
-  local scan = self.db.scans and self.db.scans[self:RealmKey()]
+  local scan = self:CurrentScan()
   local trainer = self.db.trainerStamp and self.db.trainerStamp[profKey] or 0
   return table.concat({ profKey, scan and scan.time or 0, from, to, tostring(cap), tostring(settings.useBags),
     tostring(settings.useQuests), self:RealmKey(), ExcludedKey(settings), tostring(settings.useFavor),
@@ -1438,10 +1461,10 @@ local function MarginText(need, expected, whole)
   local avg = math.ceil(expected - 0.001)
   if need - avg < 1 then return nil end
   if whole then
-    return string.format(L["De media hacen falta %d y se piden %d (%d de margen), por si los puntos tardan en subir: así no hay que volver a comprar a mitad de ruta."],
+    return string.format(L["Los pasos piden %d y se compran %d (%d de margen), por si los puntos tardan en subir: así no hay que volver a comprar a mitad de ruta."],
       avg, need, need - avg)
   end
-  return string.format(L["De media hacen falta %d y se piden %d (%d de margen), por si los puntos tardan en subir. Si te sobran, sirven para el tramo siguiente."],
+  return string.format(L["Los pasos piden %d y se compran %d (%d de margen), por si los puntos tardan en subir. Si te sobran, sirven para el tramo siguiente."],
     avg, need, need - avg)
 end
 
@@ -2056,7 +2079,7 @@ function ES:CreateProfessionPage(page, profKey)
     GameTooltip:SetOwner(self, "ANCHOR_BOTTOM")
     GameTooltip:AddLine(L["Actualizar precios"])
     if page.pricesUpToDate then
-      local scan = ES.db.scans and ES.db.scans[ES:RealmKey()]
+      local scan = ES:CurrentScan()
       local mins = scan and math.floor((time() - scan.time) / 60)
       GameTooltip:AddLine(mins and string.format(L["Tu ruta ya usa tu último escaneo de la AH (de hace %d min). Cuando escanees otra vez, aquí aplicas los precios nuevos."], mins)
         or L["Tu ruta ya usa tu último escaneo de la AH. Cuando escanees otra vez, aquí aplicas los precios nuevos."], 1, 0.82, 0, true)
@@ -2819,6 +2842,8 @@ do
   if not (f.RegisterUnitEvent and pcall(f.RegisterUnitEvent, f, "UNIT_SPELLCAST_SUCCEEDED", "player")) then ES.SafeRegister(f, "UNIT_SPELLCAST_SUCCEEDED") end
   f:SetScript("OnEvent", function(_, _, unit, _, spellID)
     if unit ~= "player" or not spellID then return end
+    -- (y el lote empezado de Ganar dinero: cuenta las fabricaciones, Earn.BatchCrafted)
+    if ES.Earn and ES.Earn.BatchCrafted then ES.Earn.BatchCrafted(spellID) end
     for _, p in ipairs(ES.PROFESSIONS or {}) do
       local data = ES.Data[p.key]
       if data and data.recipes and data.recipes[spellID] and data.skillLine then
@@ -2963,6 +2988,8 @@ local function SourcedLearnLine(r, st, profName, plan)
   elseif best.kind == "vendor" then
     icon, label = RECIPE_ICON, L["Vendedor más cercano"]
     sub = L["Vendedor de recetas"] .. (limited and (ORANGE .. L[" · stock limitado"] .. "|r") or "") .. also
+    local note = WP.NPCNote(WP.Nearest(src.vendors)) -- (Magnus Frostwake, fantasma)
+    if note then sub = sub .. ORANGE .. ES.SEP .. note .. "|r" end
     -- (sin los que, al abrirlos, no la tenían: stock limitado; ver RecipeLacks)
     pick = function()
       local has = {}
@@ -3050,6 +3077,8 @@ local function SourcedLearnLine(r, st, profName, plan)
       local v = WP.Nearest(src.vendors)
       local npc = v and WP.NPC(v)
       if npc then GameTooltip:AddDoubleLine(" ", npc.name .. ES.SEP .. WP.LocationText(npc), 1, 1, 1, 0.6, 0.6, 0.6) end
+      local _, note = WP.NPCNote(v)
+      if note then GameTooltip:AddLine(note, 1, 0.6, 0.2, true) end
       if src.vendorsOff then
         GameTooltip:AddLine(L["Su vendedor tiene stock limitado y desactivaste esos vendedores con su icono, arriba de la ruta."], 0.6, 0.6, 0.6, true)
       elseif limited then
@@ -3148,6 +3177,50 @@ end
 -- que falta), need = { [itemID] = unidades }, phase, Have = función }
 -- it = { itemID, quantity (lo que falta), need, source, unit, total, supply }
 -- opts.phase: siempre por tramos (las filas de compra), aunque la lista sea de la ruta entera
+--
+-- El núcleo, sin la ruta (también el lote de Ganar dinero, ES:BatchLines): need[itemID] =
+-- { need, expected } (con source, unit y recipe si trae su propia fuente, como un
+-- pergamino); Have(itemID), lo que llevas (con lo ya convertido); sourceOf(itemID) =
+-- { source, unit, supply } o nil; prices, los de la AH (minUnit, quantity) si los hay
+local function BuyNeed(routeNeed, Have, sourceOf, prices)
+  -- expected: lo que hace falta de media (sin el margen de por tramos), para explicarlo
+  -- base: lo que piden los pasos, sin el colchón (lo de más se dice aparte: "+N de margen")
+  local res = { ah = {}, vendor = {}, have = {}, left = 0, need = {}, expected = {}, base = {}, Have = Have }
+  local ids = {}
+  for itemID, n in pairs(routeNeed) do
+    res.need[itemID] = n.need
+    res.expected[itemID] = n.expected
+    res.base[itemID] = n.base
+    ids[#ids + 1] = itemID
+  end
+  table.sort(ids)
+  for _, itemID in ipairs(ids) do
+    local n = math.ceil(res.need[itemID] - 0.001)
+    if n > 0 then
+      local missing = n - Have(itemID)
+      if missing > 0 then
+        local planned = sourceOf(itemID)
+        local vendorPrice = ES.Data.VendorPrices and ES.Data.VendorPrices[itemID]
+        -- (un pergamino trae su fuente y su precio: Planner.AddRouteScrolls)
+        local scroll = routeNeed[itemID].source and routeNeed[itemID]
+        local source = scroll and scroll.source or planned and planned.source or (vendorPrice and "vendor" or "ah")
+        local ahEntry = prices and prices[itemID]
+        local unit = scroll and scroll.unit or planned and planned.unit or vendorPrice or (ahEntry and ahEntry.minUnit) or 0
+        local it = { itemID = itemID, quantity = missing, need = n, expected = res.expected[itemID], base = res.base[itemID], source = source, unit = unit, total = unit * missing,
+          supply = planned and planned.supply or (ahEntry and ahEntry.quantity), recipe = scroll and scroll.recipe or nil }
+        res.left = res.left + it.total
+        table.insert(source == "ah" and res.ah or res.vendor, it)
+      else
+        res.have[#res.have + 1] = { itemID = itemID, quantity = n }
+      end
+    end
+  end
+  return res
+end
+ES.UI.BuyNeed = BuyNeed
+
+-- La envoltura de la ruta: lo que pide la ruta desde `level` (Planner.RouteNeed) y lo
+-- que llevas con lo ya convertido (ConvertedHave)
 local function RouteBuy(plan, profKey, level, opts)
   -- (stop: con la ruta entera, el paso cuya receta hay que ir a buscar antes de comprar
   -- lo suyo, Planner.RecipeStop; por tramos es phase.waitRecipe)
@@ -3158,37 +3231,8 @@ local function RouteBuy(plan, profKey, level, opts)
   -- (en los dos sitios, donde va la mayor parte: Planner.ShoppingSource)
   local shopping = {}
   for _, it in ipairs(plan.shopping or {}) do shopping[it.itemID] = ES.Planner.ShoppingSource(plan, it.itemID) end
-  -- expected: lo que hace falta de media (sin el margen de por tramos), para explicarlo
-  local res = { ah = {}, vendor = {}, have = {}, left = 0, need = {}, expected = {}, phase = phase, Have = Have, plan = plan,
-    stop = phase and phase.waitRecipe or stop }
-  local ids = {}
-  for itemID, n in pairs(routeNeed) do
-    res.need[itemID] = n.need
-    res.expected[itemID] = n.expected
-    ids[#ids + 1] = itemID
-  end
-  table.sort(ids)
-  for _, itemID in ipairs(ids) do
-    local n = math.ceil(res.need[itemID] - 0.001)
-    if n > 0 then
-      local missing = n - Have(itemID)
-      if missing > 0 then
-        local planned = shopping[itemID]
-        local vendorPrice = ES.Data.VendorPrices and ES.Data.VendorPrices[itemID]
-        -- (un pergamino trae su fuente y su precio: Planner.AddRouteScrolls)
-        local scroll = routeNeed[itemID].source and routeNeed[itemID]
-        local source = scroll and scroll.source or planned and planned.source or (vendorPrice and "vendor" or "ah")
-        local ahEntry = plan.ctx and plan.ctx.prices and plan.ctx.prices[itemID]
-        local unit = scroll and scroll.unit or planned and planned.unit or vendorPrice or (ahEntry and ahEntry.minUnit) or 0
-        local it = { itemID = itemID, quantity = missing, need = n, expected = res.expected[itemID], source = source, unit = unit, total = unit * missing,
-          supply = planned and planned.supply or (ahEntry and ahEntry.quantity), recipe = scroll and scroll.recipe or nil }
-        res.left = res.left + it.total
-        table.insert(source == "ah" and res.ah or res.vendor, it)
-      else
-        res.have[#res.have + 1] = { itemID = itemID, quantity = n }
-      end
-    end
-  end
+  local res = BuyNeed(routeNeed, Have, function(itemID) return shopping[itemID] end, plan.ctx and plan.ctx.prices)
+  res.phase, res.plan, res.stop = phase, plan, phase and phase.waitRecipe or stop
   return res
 end
 
@@ -3264,7 +3308,12 @@ local function BuyGroups(buy)
 end
 ES.UI.BuyGroups = BuyGroups -- (pruebas)
 
-local function BuyLine(source, items, buy, level, visited, profKey)
+-- who: de quién son las compras (ver RouteWho y, el lote, ES:BatchLines): { id (la
+-- entrada de ES.routeBuyVisits), key (VisitKey), level (el texto de la fila), scanTime
+-- (de cuándo son los precios), profKey (solo la ruta), batch (el lote), wanted (más
+-- objetos que espera el correo) }
+local function BuyLine(source, items, buy, who, visited)
+  local level, profKey = who.level, who.profKey
   local single = #items == 1 and items[1]
   local name, texture = single and ItemLabel(single.itemID, L["Objeto "] .. single.itemID)
   local cost = 0
@@ -3286,9 +3335,8 @@ local function BuyLine(source, items, buy, level, visited, profKey)
   -- Lo barato de cuando empezaste la ruta ya no está: con un escaneo más nuevo sale
   -- bastante más caro (Shopping.StalePrice; Discord: 133 Strider Meat a 21c con todo a 3s21c)
   local stale, staleText
-  if source == "ah" and single and ES.Shopping then
-    local lock = ES:RouteLock(profKey)
-    stale = lock and ES.Shopping.StalePrice(single.itemID, single.quantity, single.unit, lock.scanTime) or nil
+  if source == "ah" and single and ES.Shopping and who.scanTime ~= nil then
+    stale = ES.Shopping.StalePrice(single.itemID, single.quantity, single.unit, who.scanTime) or nil
     if stale then
       staleText = ORANGE .. string.format(L["ahora ~%s/u"], ES.Money(math.floor(stale + 0.5))) .. "|r"
       sub = sub .. ES.SEP .. staleText
@@ -3356,7 +3404,7 @@ local function BuyLine(source, items, buy, level, visited, profKey)
   local label = bank and L["Banquero más cercano"] or source == "ah" and L["Subastador más cercano"] or L["Vendedor más cercano"]
   -- Quitaste la lista de esta ruta de la Lista de compra: el clic (lejos de la AH y del
   -- vendedor) la vuelve a añadir, con el mismo aviso que al empezar la ruta, y marca el camino
-  local readd = not bank and not onClick and ES.Shopping and ES.Shopping.RouteListHidden(profKey)
+  local readd = not bank and not onClick and profKey and ES.Shopping and ES.Shopping.RouteListHidden(profKey)
   local bannerSub = visited and (ORANGE .. L["No había suficiente"] .. "|r") or ""
   if staleText then bannerSub = (bannerSub ~= "" and (bannerSub .. ES.SEP) or "") .. staleText end
   if readd then
@@ -3384,7 +3432,8 @@ local function BuyLine(source, items, buy, level, visited, profKey)
     tooltip = function(row)
       GameTooltip:SetOwner(row, "ANCHOR_RIGHT")
       GameTooltip:AddLine(bank and L["Sacar del banco"] or source == "ah" and L["Comprar en la Casa de Subastas"] or L["Comprar al vendedor"])
-      GameTooltip:AddLine(buy.phase and L["Lo que te falta para este tramo, con lo que llevas ahora"]
+      GameTooltip:AddLine(who.batch and L["Lo que te falta para lo que queda del lote, con lo que llevas ahora"]
+        or buy.phase and L["Lo que te falta para este tramo, con lo que llevas ahora"]
         or L["Lo que te falta para lo que queda de ruta, con lo que llevas ahora"], 0.8, 0.8, 0.8, true)
       GameTooltip:AddLine(" ")
       for _, it in ipairs(items) do
@@ -3395,7 +3444,7 @@ local function BuyLine(source, items, buy, level, visited, profKey)
         local cmp = not bank and (it.unit or 0) > 0 and CraftCompareText(buy.plan, it.itemID, it.unit)
         if cmp then GameTooltip:AddLine("   " .. cmp, 0.6, 0.6, 0.6, true) end
         -- Por qué pide más de lo que hace falta de media (el margen)
-        local margin = not bank and MarginText(it.need, it.expected, not buy.phase)
+        local margin = not bank and MarginText(it.need, it.base or it.expected, not buy.phase)
         if margin then GameTooltip:AddLine("   " .. margin, 1, 0.82, 0, true) end
       end
       if bank then
@@ -3406,11 +3455,14 @@ local function BuyLine(source, items, buy, level, visited, profKey)
         GameTooltip:AddLine(string.format(L["Precio de la ruta: %s/u. Con tu último escaneo, los %d que faltan salen a ~%s/u (%s más): lo barato ya no está."],
           ES.Money(math.floor(single.unit + 0.5)), single.quantity, ES.Money(math.floor(stale + 0.5)),
           ES.Money(math.floor((stale - single.unit) * single.quantity + 0.5))), 1, 0.6, 0.2, true)
-        GameTooltip:AddLine(L["Pulsa Actualizar precios en la ruta para rehacerla con los precios de ahora."], 1, 0.6, 0.2, true)
+        if not who.batch then
+          GameTooltip:AddLine(L["Pulsa Actualizar precios en la ruta para rehacerla con los precios de ahora."], 1, 0.6, 0.2, true)
+        end
       end
       if visited then
         GameTooltip:AddLine(" ")
-        GameTooltip:AddLine(L["Ya fuiste y no lo compraste todo: mientras puedas fabricar, la ruta sigue. Si no hay de dónde sacarlo, quita esa receta desde la ventana del addon."], 1, 0.6, 0.2, true)
+        GameTooltip:AddLine(who.batch and L["Ya fuiste y no lo compraste todo: mientras puedas fabricar, el lote sigue."]
+          or L["Ya fuiste y no lo compraste todo: mientras puedas fabricar, la ruta sigue. Si no hay de dónde sacarlo, quita esa receta desde la ventana del addon."], 1, 0.6, 0.2, true)
       end
       if action then
         GameTooltip:AddLine(" ")
@@ -3423,17 +3475,29 @@ local function BuyLine(source, items, buy, level, visited, profKey)
   }
 end
 
--- Añade las filas de compra a las de la ruta empezada (ver arriba) y decide si son el
--- paso actual. `level`: tu nivel
-local function AddBuyLines(lines, plan, page, level)
-  local buy = RouteBuy(plan, page.profKey, level, BuyMode(page.profKey))
+-- De quién son las compras de la ruta empezada (ver BuyLine): sus visitas van por
+-- profesión y tramo. `level`: tu nivel
+local function RouteWho(plan, profKey, level, buy)
+  local lock = ES:RouteLock(profKey)
+  local wanted = {}
+  for _, st in ipairs(plan.steps or {}) do
+    if st.recipe and st.recipe.scroll then wanted[st.recipe.scroll] = true end
+  end
+  return { id = profKey, profKey = profKey, key = VisitKey(profKey, buy.phase), level = level,
+    scanTime = lock and lock.scanTime, wanted = wanted }
+end
+
+-- Añade las filas de compra (de BuyNeed: la ruta o el lote) a las demás (ver arriba) y
+-- decide si son el paso actual
+local function AddBuyLines(lines, buy, who)
+  local level = who.level
   if not (buy.ah[1] or buy.vendor[1]) then
     -- Tienes todo lo del tramo: se apunta (esta sesión). Si luego falta y no puedes
     -- fabricar, es que los puntos no subieron lo esperado ("mala suerte"); si nunca lo
     -- tuviste, es la compra normal del principio del tramo
-    local key = VisitKey(page.profKey, buy.phase)
-    local v = ES.routeBuyVisits[page.profKey]
-    if not v or v.key ~= key then v = { key = key } ES.routeBuyVisits[page.profKey] = v end
+    local key = who.key
+    local v = ES.routeBuyVisits[who.id]
+    if not v or v.key ~= key then v = { key = key } ES.routeBuyVisits[who.id] = v end
     v.stocked = true
     return
   end
@@ -3472,9 +3536,9 @@ local function AddBuyLines(lines, plan, page, level)
   while lines[craftAt] and not lines[craftAt].stepRecipe do craftAt = craftAt + 1 end
   if not lines[craftAt] then craftAt = at end -- (sin nada que fabricar a la vista: delante de la actual)
   local crafting = cur.current and cur.stepRecipe ~= nil
-  local key = VisitKey(page.profKey, buy.phase)
-  local visits = ES.routeBuyVisits[page.profKey]
-  if visits and visits.key ~= key then visits = nil ES.routeBuyVisits[page.profKey] = nil end
+  local key = who.key
+  local visits = ES.routeBuyVisits[who.id]
+  if visits and visits.key ~= key then visits = nil ES.routeBuyVisits[who.id] = nil end
   -- ¿Puedes fabricar el paso actual al menos una vez?
   local canCraft = false
   -- (y si no: lo que te falta para una, para que el paso sea la fila que lo compra)
@@ -3499,7 +3563,7 @@ local function AddBuyLines(lines, plan, page, level)
   local atStart = not buy.phase or (not buy.phase.refill
     and (level <= buy.phase.steps[1].from or not (visits and visits.stocked)))
   local new, blocking = {}, false
-  local profKey = page.profKey
+  local visitID = who.id
   local groups = BuyGroups(buy)
   -- Sin poder fabricar, el paso es la fila de lo que te falta, no la primera. Discord
   -- (0.73.0): en Fire Oil, con 100 Firefin Snapper y sin Empty Vial, el paso era «Compra
@@ -3532,13 +3596,13 @@ local function AddBuyLines(lines, plan, page, level)
     local had = visits and visits.had and true or false
     for _, k in ipairs(gkeys) do had = had and visits.had[k] and true or false end
     local function SetHad(on)
-      local v = ES.routeBuyVisits[profKey]
-      if not v or v.key ~= key then v = { key = key } ES.routeBuyVisits[profKey] = v end
+      local v = ES.routeBuyVisits[visitID]
+      if not v or v.key ~= key then v = { key = key } ES.routeBuyVisits[visitID] = v end
       v.had = v.had or {}
       for _, k in ipairs(gkeys) do v.had[k] = on or nil end
     end
     if had then
-      local line = BuyLine(source, items, buy, level, nil, profKey)
+      local line = BuyLine(source, items, buy, who, nil)
       line.done, line.skipped, line.onClick, line.go = true, true, nil, nil
       line.bannerSub = GREY .. L["Saltado · Recuperar lo vuelve a poner"] .. "|r"
       line.unmarkHave = function() SetHad(false) end
@@ -3553,12 +3617,12 @@ local function AddBuyLines(lines, plan, page, level)
           if visits and visits.vendorSeen and visits.vendorSeen[it.itemID] then visited = true end
         end
       end
-      local line = BuyLine(source, items, buy, level, visited, profKey)
+      local line = BuyLine(source, items, buy, who, visited)
       if source ~= "bank" then line.markHave = function() SetHad(true) end end
       if refillOnly and not hasMissing[gi] then line.notNow = true end
       line.needNow = hasMissing[gi] -- (lo que te falta para fabricar ya; ver ArrangeTrip)
       -- Con la lista de la ruta entera, la compra es la de toda la ruta: se dice
-      if not buy.phase and source ~= "bank" then
+      if not buy.phase and source ~= "bank" and not who.batch then
         line.wholeRoute = true
         line.bannerSub = GREY .. L["ruta entera"] .. "|r" .. (line.bannerSub ~= "" and (ES.SEP .. line.bannerSub) or "")
       end
@@ -3601,16 +3665,14 @@ end
 -- de entrenar y fabricar; es el paso actual cuando ya no queda nada por comprar y toca
 -- empezar a fabricar (o no puedes, porque lo tienes en el correo)
 local MAIL_ICON = "Interface\\Icons\\INV_Letter_15"
-local function AddMailLine(lines, plan, page, level)
+local function AddMailLine(lines, buy, who)
   if not (ES.Ledger and ES.Ledger.OnWayItems) then return end
   local onWay = ES.Ledger.OnWayItems()
   if not next(onWay) then return end
-  local buy = RouteBuy(plan, page.profKey, level, BuyMode(page.profKey))
+  local level = who.level
   local wanted = {}
   for itemID in pairs(buy.need) do wanted[itemID] = true end
-  for _, st in ipairs(plan.steps or {}) do
-    if st.recipe and st.recipe.scroll then wanted[st.recipe.scroll] = true end
-  end
+  for itemID in pairs(who.wanted or {}) do wanted[itemID] = true end
   local items, total = {}, 0
   for itemID, n in pairs(onWay) do
     if wanted[itemID] and n > 0 then
@@ -3621,7 +3683,7 @@ local function AddMailLine(lines, plan, page, level)
   if #items == 0 then return end
   table.sort(items, function(a, b) return a.quantity > b.quantity or (a.quantity == b.quantity and a.itemID < b.itemID) end)
   -- Saltar (como las compras): solo este tramo
-  local profKey, key = page.profKey, VisitKey(page.profKey, buy.phase)
+  local profKey, key = who.id, who.key
   local visits = ES.routeBuyVisits[profKey]
   if visits and visits.key ~= key then visits = nil end
   local function SetHad(on)
@@ -3645,7 +3707,8 @@ local function AddMailLine(lines, plan, page, level)
     tooltip = function(row)
       GameTooltip:SetOwner(row, "ANCHOR_RIGHT")
       GameTooltip:AddLine(L["Recoge el correo"])
-      GameTooltip:AddLine(L["Lo que compraste en la AH para esta ruta. Este paso se da por hecho cuando lo tienes en las bolsas."], 0.8, 0.8, 0.8, true)
+      GameTooltip:AddLine(who.batch and L["Lo que compraste en la AH para este lote. Este paso se da por hecho cuando lo tienes en las bolsas."]
+        or L["Lo que compraste en la AH para esta ruta. Este paso se da por hecho cuando lo tienes en las bolsas."], 0.8, 0.8, 0.8, true)
       GameTooltip:AddLine(" ")
       for _, it in ipairs(items) do
         GameTooltip:AddDoubleLine(ES:DataItemName(it.itemID) or tostring(it.itemID), "×" .. it.quantity, 1, 1, 1, 1, 1, 1)
@@ -3690,6 +3753,24 @@ local function AddMailLine(lines, plan, page, level)
 end
 ES.UI.AddMailLine = AddMailLine -- (para pruebas)
 ES.RouteBuy = RouteBuy -- (para pruebas)
+
+-- Lo que falta comprar del lote empezado de Ganar dinero (la lista viva del lote,
+-- Shopping.BatchList), con lo que llevas y lo ya convertido, y de quién son esas
+-- compras (ver BuyLine). nil sin lote o sin nada que comprar
+local function BatchBuy()
+  local batch = ES.Earn and ES.Earn.ActiveBatch and ES.Earn.ActiveBatch()
+  local list = batch and ES.Shopping and ES.Shopping.BatchList()
+  if not list then return nil end
+  local need, src = {}, {}
+  for _, it in ipairs(list.items) do
+    need[it.itemID] = { need = it.need }
+    src[it.itemID] = { source = it.source, unit = it.unit }
+  end
+  local function Bags(itemID) return ES.HaveForShopping and ES:HaveForShopping(itemID) or ES:ItemCount(itemID) end
+  local Have = ES.Planner.ConvertedHave({ crafted = list.crafted or {} }, Bags, nil)
+  local buy = BuyNeed(need, Have, function(itemID) return src[itemID] end, nil)
+  return buy, { id = "batch", key = "batch:" .. tostring(batch.started), level = "", scanTime = batch.scanTime, batch = true }
+end
 
 -- Al cerrar la AH o el vendedor con compras de la ruta pendientes: ya fuiste. Esas filas
 -- dejan de parar la ruta mientras puedas fabricar (si no había, no te quedas atascado).
@@ -3796,6 +3877,25 @@ do
     if not (ES.Assistant and ES.db and ES.db.prof) then return end
     local source = event == "AUCTION_HOUSE_CLOSED" and "ah" or event == "BANKFRAME_CLOSED" and "bank" or "vendor"
     if source == "bank" and not ES.Assistant.BANK then return end -- (banco apagado: Assistant.lua)
+    -- (las compras de la ruta o del lote: ya fuiste)
+    local function Visited(buy, id, key)
+      -- (el banco: lo que falta sale de lo de comprar; ver AddBuyLines)
+      local pending = source == "bank" and (buy.ah[1] or buy.vendor[1]) or buy[source][1]
+      if pending and source ~= "bank" and not TriedHere(source, buy[source]) then pending = nil end
+      if not pending then return end
+      local v = ES.routeBuyVisits[id]
+      if not v or v.key ~= key then v = { key = key } ES.routeBuyVisits[id] = v end
+      if source == "vendor" then
+        -- Por material: solo lo que vendía este vendedor (cerrar a Barkeep Morag, que
+        -- vende el Bottle, no da por visitada la fila de las Mild Spices)
+        v.vendorSeen = v.vendorSeen or {}
+        for _, it in ipairs(buy.vendor) do
+          if TriedHere("vendor", { it }) then v.vendorSeen[it.itemID] = true end
+        end
+      else
+        v[source] = true
+      end
+    end
     for _, p in ipairs(ES.PROFESSIONS or {}) do
       local data = ES.Data[p.key]
       local lock = data and ES:RouteLock(p.key)
@@ -3803,26 +3903,11 @@ do
       if plan then
         local level = ES:GetProfessionSkill(data.skillLine) or plan.from
         local buy = RouteBuy(plan, p.key, level, BuyMode(p.key))
-        -- (el banco: lo que falta sale de lo de comprar; ver AddBuyLines)
-        local pending = source == "bank" and (buy.ah[1] or buy.vendor[1]) or buy[source][1]
-        if pending and source ~= "bank" and not TriedHere(source, buy[source]) then pending = nil end
-        if pending then
-          local key = VisitKey(p.key, buy.phase)
-          local v = ES.routeBuyVisits[p.key]
-          if not v or v.key ~= key then v = { key = key } ES.routeBuyVisits[p.key] = v end
-          if source == "vendor" then
-            -- Por material: solo lo que vendía este vendedor (cerrar a Barkeep Morag, que
-            -- vende el Bottle, no da por visitada la fila de las Mild Spices)
-            v.vendorSeen = v.vendorSeen or {}
-            for _, it in ipairs(buy.vendor) do
-              if TriedHere("vendor", { it }) then v.vendorSeen[it.itemID] = true end
-            end
-          else
-            v[source] = true
-          end
-        end
+        Visited(buy, p.key, VisitKey(p.key, buy.phase))
       end
     end
+    local batchBuy, batchWho = BatchBuy()
+    if batchBuy then Visited(batchBuy, batchWho.id, batchWho.key) end
     if ES.RefreshAfterBags then ES:RefreshAfterBags() end
   end)
 end
@@ -4557,17 +4642,24 @@ local function RouteLines(plan, page, opts)
       -- principio). Si ya no hace falta, no sale
       -- quantity: lo que tienes que llevar de él (lo fabricado más lo que la ruta saca de
       -- tus bolsas); abajo se le resta lo que llevas
-      local c = { itemID = c0.itemID, recipe = c0.recipe, from = c0.from, prof = c0.prof, quantity = ES.Planner.CraftedTotal(c0) }
+      -- Sin empezar, lo que piden sus pasos (en fabricaciones enteras: la suma de lo que
+      -- dice cada paso; con la media salía otro total, CurseForge: 299 frente a 308).
+      -- base: lo mismo sin el colchón de la compra (lo de más se dice aparte)
+      local total = ES.Planner.CraftedStepsTotal(plan, c0.itemID) or ES.Planner.CraftedTotal(c0)
+      local c = { itemID = c0.itemID, recipe = c0.recipe, from = c0.from, prof = c0.prof, quantity = total }
+      local base = total
       if locked and (page.from or 0) > (plan.from or 0) then
         local rem = ES.Planner.CraftedNeedFrom(plan, c0.itemID, page.from, true)
-        if rem then c.quantity = math.min(c.quantity, math.ceil(rem - 0.001)) end
+        if rem then c.quantity = math.min(c.quantity, math.ceil(rem - 0.001)) base = c.quantity end
       end
       -- Comprando por tramos: lo del tramo, como la Lista de compra (los Bolt que da el
       -- Silk que pide). Un paso que aún no ha llegado, lo de su tramo cuando llegues.
       -- CurseForge: la compra del tramo pedía 32 Silk y esta fila "Fabrica 82×"
+      -- Con su colchón, como la compra: no el total de la ruta sin él (que ganaba cuando el
+      -- tramo llega al final). CurseForge: compra 337 Mithril Ore y "Fabrica 268× Mithril Bar"
       if locked and ES.Shopping.ByPhase(page.profKey) then
-        local inPhase = ES.Planner.PhaseCraftedNeed(plan, c0.itemID, math.max(page.from or 0, st.from))
-        if inPhase then c.quantity = math.min(c.quantity, inPhase) end
+        local inPhase, _, inPhaseBase = ES.Planner.PhaseCraftedNeed(plan, c0.itemID, math.max(page.from or 0, st.from))
+        if inPhase then c.quantity, base = inPhase, math.min(inPhaseBase or inPhase, inPhase) end
       end
       -- Ruta entera: lo que gasta hasta la receta que hay que ir a buscar, como la compra
       -- (Planner.RouteNeed se para ahí). Si no, pedía fabricar 76 Heavy Blasting Powder con
@@ -4575,8 +4667,8 @@ local function RouteLines(plan, page, opts)
       -- el colchón de la compra: los Bolt que da el paño comprado
       if wholeRoute then
         local lvl = math.max(page.from or 0, plan.from or 0)
-        local upTo = ES.Planner.WholeCraftedNeed(plan, c0.itemID, lvl, wholeTo or plan.reached or plan.to or st.to)
-        if upTo then c.quantity = upTo end
+        local upTo, upToBase = ES.Planner.WholeCraftedNeed(plan, c0.itemID, lvl, wholeTo or plan.reached or plan.to or st.to)
+        if upTo then c.quantity, base = upTo, math.min(upToBase or upTo, upTo) end
       end
       -- Y lo que la ruta da por hecho en pasos ya pasados (Planner.MadeNeed, lo mismo que
       -- pide la compra): también hay que llevarlo y, si falta, se fabrica otra vez
@@ -4588,7 +4680,10 @@ local function RouteLines(plan, page, opts)
         end
         local made = ES.Planner.MadeNeed(plan, math.max(page.from or 0, plan.from or 0), to)[c0.itemID] or 0
         c.quantity = c.quantity + math.ceil(made - 0.001)
+        base = base + math.ceil(made - 0.001)
       end
+      -- (lo de más que lleva por si los puntos tardan: "330 en total (22 de margen)")
+      local margin = math.max(0, c.quantity - base)
       -- (lo de un paso anterior, solo si falta: si no, es el paso que ya lo fabricó)
       if c.quantity > 0 and not (c0.made and c.quantity <= ES:ItemCount(c.itemID)) then
       local name, texture = ItemLabel(c.itemID, L["Objeto "] .. c.itemID)
@@ -4655,9 +4750,11 @@ local function RouteLines(plan, page, opts)
           title = ES.Market.ICON_OK .. GREY .. string.format(L["Ya tienes %d× %s"], c.quantity, (tostring(name):gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", ""))) .. "|r"
           count = GREY .. string.format(L["los %d que hacen falta"], c.quantity) .. "|r"
         elseif have > 0 then
-          count = string.format(L["%d en total · tienes %d"], c.quantity, have)
+          count = margin > 0 and string.format(L["%d en total (%d de margen) · tienes %d"], c.quantity, margin, have)
+            or string.format(L["%d en total · tienes %d"], c.quantity, have)
         else
-          count = string.format(L["%d en total"], c.quantity)
+          count = margin > 0 and string.format(L["%d en total (%d de margen)"], c.quantity, margin)
+            or string.format(L["%d en total"], c.quantity)
         end
         -- (si cada fabricación da varias, cuántas veces hay que fabricar)
         if missing > 0 and outQty > 1 then count = count .. ES.SEP .. string.format(L["%d fabricaciones"], crafts) end
@@ -5081,8 +5178,11 @@ local function RouteLines(plan, page, opts)
   -- Para el asistente, con la ruta empezada y sin acabar: lo que falta comprar, delante
   -- del paso en el que estás (la ventana lo tiene en Materiales y la Lista de compra)
   if opts and opts.buy and locked and (page.from or 0) < settings.lock.to then
-    AddBuyLines(lines, plan, page, page.from or plan.from)
-    AddMailLine(lines, plan, page, page.from or plan.from)
+    local level = page.from or plan.from
+    local buy = RouteBuy(plan, page.profKey, level, BuyMode(page.profKey))
+    local who = RouteWho(plan, page.profKey, level, buy)
+    AddBuyLines(lines, buy, who)
+    AddMailLine(lines, buy, who)
   end
   if locked then ArrangeRecipeErrands(lines, page.profKey) end
   -- En el tope de tu rango, el único paso actual es entrenarlo: si el paso de fabricar
@@ -5413,6 +5513,184 @@ function ES:RouteLines(profKey, opts)
   return RouteLines(plan, view, opts), plan
 end
 
+-- Las filas del lote empezado de Ganar dinero (Earn.ActiveBatch; openspec
+-- start-money-batch, D5), para el asistente: lo mismo que una ruta, sin instructores.
+--   1. Comprar en la AH y al vendedor, sacar del banco y recoger el correo: las MISMAS
+--      filas de la ruta (AddBuyLines, AddMailLine), con lo que falta para lo que queda
+--      del lote (Shopping.BatchList), delante de la primera fila de fabricar.
+--   2. Por cada línea con fabricaciones pendientes, «Fabrica N×» (su nivel, el avance:
+--      «3/15»); antes, los intermedios que te falten para ella (Bolt of Runecloth).
+--   3. Con todo fabricado, anunciar en la AH o vender al vendedor lo de cada línea que
+--      llevas, al precio de cuando empezaste (la regla de SaleAction de la vista Profit).
+-- opts.buy: con las filas de compra. nil sin lote
+function ES:BatchLines(opts)
+  local Earn = ES.Earn
+  local batch = Earn and Earn.ActiveBatch and Earn.ActiveBatch()
+  if not batch then return nil end
+  local lines, allMade = {}, true
+  for _, bl in ipairs(batch.lines) do if Earn.BatchLeft(bl) > 0 then allMade = false end end
+  local function Name(itemID)
+    local fallback = ES:DataItemName(itemID) or (L["Objeto "] .. itemID)
+    local name, texture = ItemLabel(itemID, fallback)
+    return name or fallback, texture
+  end
+  local function CraftTip(title, text, left)
+    return function(row)
+      GameTooltip:SetOwner(row, "ANCHOR_RIGHT")
+      GameTooltip:AddLine(title)
+      GameTooltip:AddLine(text, 0.8, 0.8, 0.8, true)
+      GameTooltip:AddLine(" ")
+      GameTooltip:AddLine(L["Clic: "] .. string.format(L["fabricar las %d que quedan"], left) .. ".", 0.5, 0.8, 1, true)
+      GameTooltip:Show()
+    end
+  end
+  if not allMade then
+    -- (lo que ya está en intermedios no se vuelve a fabricar: lo que llevas de cada uno)
+    local madeLeft = {}
+    for _, bl in ipairs(batch.lines) do
+      local left = Earn.BatchLeft(bl)
+      local name, texture = Name(bl.itemID)
+      local progress = string.format("%d/%d", bl.done, bl.crafts)
+      if left > 0 then
+        -- «Fabrica N× material» si te faltan `want` en las bolsas (lo que ya apartó otra
+        -- línea no cuenta: madeLeft)
+        local function MadeStep(itemID, recipeID, want)
+          if madeLeft[itemID] == nil then madeLeft[itemID] = ES:ItemCount(itemID) or 0 end
+          local short = want - madeLeft[itemID]
+          madeLeft[itemID] = math.max(0, madeLeft[itemID] - want)
+          local r = ES:RecipeByID(recipeID)
+          local per = r and r.out and math.max(1, r.out[2] or 1) or 1
+          local crafts = math.ceil(short / per - 0.001)
+          if crafts <= 0 then return end
+          local mname, mtex = Name(itemID)
+          local title = string.format("%s %d× %s", L["Fabrica"], crafts, mname)
+          -- (nivel vacío: el "hechas/total" es del objeto final, no de su material; sin
+          -- nivel el asistente no lo cuenta como paso)
+          lines[#lines + 1] = { level = "", icon = mtex or 134400, item = itemID, title = title,
+            sub = string.format(L["para %s"], name), bannerSub = string.format(L["para %s"], name),
+            stepRecipe = recipeID, craftCount = crafts, batchMade = true,
+            onClick = function() ES:CraftRecipe(recipeID, crafts) end,
+            tooltip = CraftTip(title, string.format(L["Lo fabricas tú para %s: sale más barato que comprarlo."], name), crafts) }
+        end
+        local listed = {}
+        for _, m in ipairs(bl.made) do
+          if type(m) == "table" and type(m.itemID) == "number" and type(m.recipeID) == "number" then
+            listed[m.itemID] = true
+            MadeStep(m.itemID, m.recipeID, math.ceil((tonumber(m.per) or 0) * left - 0.001))
+          end
+        end
+        for _, b in ipairs(bl.buy) do
+          if type(b) == "table" and b.itemID then listed[b.itemID] = true end
+        end
+        -- Lo que el lote contaba con que ya llevabas (ni se compra ni se fabrica en la
+        -- línea) y ya no está en las bolsas, porque lo gastó otra línea o lo vendiste:
+        -- si lo fabricas con una receta que sabes de su profesión, el paso de fabricarlo
+        -- (las Bolt of Mageweave de una Shadoweave Robe)
+        local recipe = ES:RecipeByID(bl.recipeID)
+        local recipes = ES.Data[bl.profKey] and ES.Data[bl.profKey].recipes
+        for _, rq in ipairs(recipe and recipe.r or {}) do
+          if not listed[rq[1]] and recipes then
+            local maker
+            for id, r in pairs(recipes) do
+              if r.out and r.out[1] == rq[1] and r.r and #r.r > 0 and ES:IsRecipeKnown(id)
+                and (not maker or id < maker) then maker = id end
+            end
+            if maker then MadeStep(rq[1], maker, (rq[2] or 1) * left) end
+          end
+        end
+      end
+      local title = string.format("%s %d× %s", L["Fabrica"], left > 0 and left or bl.crafts, name)
+      local line = { level = progress, icon = texture or 134400, item = bl.itemID, stepRecipe = bl.recipeID,
+        batchLine = bl, title = title, done = left == 0 or nil,
+        sub = string.format(L["%s hechas"], progress), bannerSub = string.format(L["%s hechas"], progress) }
+      if left > 0 then
+        line.craftCount = left
+        line.onClick = function() ES:CraftRecipe(bl.recipeID, left) end
+        line.tooltip = CraftTip(title, L["Cuenta cada fabricación de esta receta desde que empezaste el lote. Anunciar o vender lo fabricado no la deshace."], left)
+      end
+      lines[#lines + 1] = line
+    end
+    for _, l in ipairs(lines) do if not l.done then l.current = true break end end
+    -- Las compras: lo que falta para lo que queda (la lista viva del lote), con lo que
+    -- llevas y lo ya convertido
+    local buy, who
+    if opts and opts.buy then buy, who = BatchBuy() end
+    if buy then
+      AddBuyLines(lines, buy, who)
+      AddMailLine(lines, buy, who)
+    end
+  else
+    -- Todo fabricado: anunciar o vender lo de cada línea que llevas (lo que tenías al
+    -- empezar no es del lote)
+    local Ledger = ES.Ledger
+    local ahOpen = ES:IsAuctionHouseOpen()
+    local merchant = Ledger and Ledger.MerchantOpen and Ledger:MerchantOpen()
+    for _, bl in ipairs(batch.lines) do
+      local name, texture = Name(bl.itemID)
+      local n = math.max(0, (ES:ItemCount(bl.itemID) or 0) - (tonumber(bl.have0) or 0))
+      local toAH = bl.sellWhere ~= "vendor"
+      -- En la AH, al precio del último escaneo (Earn.BatchPostPrice); al vendedor, el suyo
+      local price, startPrice = tonumber(bl.price) or 0, nil
+      if toAH then price, startPrice = ES.Earn.BatchPostPrice(bl) end
+      local dropped = toAH and price < startPrice
+      local line = { level = string.format("%d/%d", bl.done, bl.crafts), icon = texture or 134400, item = bl.itemID,
+        batchLine = bl, saleRow = toAH and "ah" or "vendor" }
+      if n == 0 then
+        line.done = true
+        line.title = GREY .. string.format(toAH and L["Anuncia %d× %s en la AH"] or L["Vende %d× %s al vendedor"], 0, name) .. "|r"
+        line.sub = GREEN .. L["Ya no llevas ninguno: anunciado, vendido o en el banco."] .. "|r"
+      else
+        line.title = string.format(toAH and L["Anuncia %d× %s en la AH"] or L["Vende %d× %s al vendedor"], n, name)
+        line.sub = toAH and string.format(L["AH %s/u"], ES.Money(price)) or string.format(L["vendedor %s/u"], ES.Money(price))
+        -- (más barato que al empezar: se dice, con el de entonces; se puede anunciar igual)
+        if dropped then
+          line.sub = ORANGE .. string.format(L["AH %s/u · al empezar el lote, %s"], ES.Money(price), ES.Money(startPrice)) .. "|r"
+        end
+        local action
+        if toAH and ahOpen and ES.AuctionSell then
+          local post = Ledger and Ledger.PostPrice and Ledger.PostPrice(price) or price
+          action = string.format(L["Anunciar %d en la AH a %s"], n, ES.Money(post))
+          -- (el precio, al pulsar: un escaneo acabado después de pintar la fila manda)
+          line.onClick = function()
+            local now = ES.Earn.BatchPostPrice(bl)
+            now = Ledger and Ledger.PostPrice and Ledger.PostPrice(now) or now
+            -- (la duración, la del selector del asistente del lote: 2 h por defecto)
+            local hours = ES.Assistant and ES.Assistant.BatchHours and ES.Assistant.BatchHours() or nil
+            ES.AuctionSell.Post(bl.itemID, n, now, hours, function() if ES.Assistant then ES.Assistant.Refresh() end end)
+          end
+        elseif not toAH and merchant then
+          action = string.format(L["Vender %d al vendedor"], n)
+          line.onClick = function() Ledger:SellToVendor(bl.itemID, n) end
+        else
+          line.go = WP.Target(toAH and "auction" or "sell")
+        end
+        line.bannerSub = action or line.sub
+        local pick = line.go
+        line.tooltip = function(row)
+          GameTooltip:SetOwner(row, "ANCHOR_RIGHT")
+          GameTooltip:AddLine(line.title)
+          GameTooltip:AddLine(L["El lote termina cuando lo fabricado ya no está en tus bolsas."], 0.8, 0.8, 0.8, true)
+          if dropped then
+            GameTooltip:AddLine(L["Ha bajado desde que empezaste el lote: se anuncia al precio del último escaneo para que se venda. Lo que dice Ganar dinero del lote sigue siendo lo que esperabas al empezarlo."], 1, 0.6, 0.2, true)
+          end
+          if action then
+            GameTooltip:AddLine(" ")
+            GameTooltip:AddLine(L["Clic: "] .. action .. ".", 0.5, 0.8, 1, true)
+          elseif pick then
+            WP.AddToTooltip(toAH and L["Subastador más cercano"] or L["Vendedor más cercano"], pick)
+          end
+          GameTooltip:Show()
+        end
+      end
+      lines[#lines + 1] = line
+    end
+    for _, l in ipairs(lines) do if not l.done then l.current = true break end end
+  end
+  -- (los recados de la ciudad: AH, buzón, vendedor y banco, el más cercano primero)
+  SafeArrangeTrip(lines, 0, true, false)
+  return lines
+end
+
 -- Clic de una fila de la vista Profit: con el vendedor abierto vende lo que toca
 -- vender; con la AH abierta anuncia lo que toca anunciar; si no, marca el
 -- subastador o el vendedor más cercano. Devuelve onClick, go, etiqueta del botón.
@@ -5582,6 +5860,7 @@ end
 ES.TripTrainerName = TripTrainerName
 
 -- Tooltip de la fila del modo de compra (por tramos o ruta entera) de la vista Materiales
+-- (también la de la Lista de compra: ES.UI.BuyModeTooltip)
 local function ModeTooltip(row)
   GameTooltip:SetOwner(row, "ANCHOR_RIGHT")
   GameTooltip:AddLine(L["Qué va a la Lista de compra"])
@@ -5591,6 +5870,7 @@ local function ModeTooltip(row)
   GameTooltip:AddLine(L["Pulsa la fila para cambiar. La lista se llena sola: no hay que añadir nada."], 0.5, 0.8, 1, true)
   GameTooltip:Show()
 end
+ES.UI.BuyModeTooltip = ModeTooltip
 
 -- Líneas de la vista Materiales
 local function ShopLines(plan, page)
@@ -5637,13 +5917,24 @@ local function ShopLines(plan, page)
   -- primer paso, todas las filas decían "Ya no hace falta" (Discord: Alquimia 212-275,
   -- Nature Protection Potion)
   local wait = buy.stop
+  -- Una sola cuenta por material: lo que hace falta (los pasos y, aparte, el margen) y lo
+  -- que tienes. CurseForge: cada vista decía otro total (299, 308, 350...)
   local function Progress(itemID)
     local have = Have(itemID)
     local n = math.ceil((need[itemID] or 0) - 0.001)
     if n <= 0 and wait then return ORANGE .. string.format(L["Después de conseguir la receta: %s"], wait.recipe.name) .. "|r" end
     if n <= 0 then return GREEN .. L["Ya no hace falta"] .. "|r" end
-    if have >= n then return GREEN .. string.format(L["Tienes %d/%d"], have, n) .. "|r" end
-    return string.format(L["Tienes %d/%d · faltan %s%d|r"], have, n, ORANGE, n - have)
+    local base = buy.base[itemID]
+    local split = base and n - base >= 1 and (ES.SEP .. GREY .. string.format(L["%d para los pasos + %d de margen"], base, n - base) .. "|r") or ""
+    if have >= n then return GREEN .. string.format(L["Tienes %d/%d"], have, n) .. "|r" .. split end
+    return string.format(L["Tienes %d/%d · faltan %s%d|r"], have, n, ORANGE, n - have) .. split
+  end
+  -- Lo que compras de él: lo que falta con la misma cuenta (no la media de la ruta: la
+  -- fila decía "×687" y debajo "97/715")
+  local function ToBuy(it)
+    if not need[it.itemID] then return "×" .. it.quantity end
+    local missing = math.ceil(need[it.itemID] - 0.001) - Have(it.itemID)
+    return missing > 0 and ("×" .. missing) or ES.Market.ICON_OK
   end
   local function Buy(it)
     local name, texture = ItemLabel(it.itemID, L["Objeto "] .. it.itemID)
@@ -5679,8 +5970,8 @@ local function ShopLines(plan, page)
     end
     if action then sub = ACTION .. L["Clic: "] .. action .. "|r" .. ES.SEP .. sub end
     local go = not onClick and WP.Target(it.source == "ah" and "auction" or "vendor", it.itemID) or nil
-    local tip = ShopTooltip(it, plan, need[it.itemID] and math.ceil(need[it.itemID] - 0.001), buy.expected[it.itemID], not phase)
-    return { level = "×" .. it.quantity, icon = texture or 134400, title = name, sub = sub, value = Signed(it.total),
+    local tip = ShopTooltip(it, plan, need[it.itemID] and math.ceil(need[it.itemID] - 0.001), buy.base[it.itemID] or buy.expected[it.itemID], not phase)
+    return { level = ToBuy(it), icon = texture or 134400, title = name, sub = sub, value = Signed(it.total),
       item = it.itemID, onClick = onClick, go = go,
       tooltip = function(row)
         tip(row)
@@ -5742,19 +6033,8 @@ local function ShopLines(plan, page)
     -- Arriba, una fila: qué hay en la Lista de compra (el tramo o la ruta entera) y,
     -- al pulsarla, se cambia a lo otro. Eso pasa a la lista (ES.Shopping.PhaseList: no
     -- se guarda, se calcula) y se avisa: chat, monedas y la pestaña brilla
-    local function Switch()
-      -- (por tramos -> ruta entera = false; ruta entera -> por tramos = nil, el de por defecto)
-      if byPhase then ES.db.prof[page.profKey].byPhase = false else ES.db.prof[page.profKey].byPhase = nil end
-      ES:RenderPlan(page)
-      if ES.RenderShopping then ES:RenderShopping() end
-      if ES.Assistant and ES.Assistant.ModeChanged then ES.Assistant.ModeChanged() end -- (rehacer las compras no es acabarlas)
-      if ES.Assistant and ES.Assistant.Refresh then ES.Assistant.Refresh() end -- (sus pasos de compra siguen este modo)
-      local list = ES.Shopping.PhaseList(page.profKey)
-      if list then
-        ES:Print(string.format(L["Añadido a la lista de compra: %s."], list.title))
-        ES:FlashTab("shopping", true)
-      end
-    end
+    -- (lo mismo que la fila de la Lista de compra: ES:SetBuyMode)
+    local function Switch() ES:SetBuyMode(page.profKey, not byPhase) end
     -- Título: lo que hay ahora en la lista. Debajo, primero y en azul (como las demás
     -- acciones del addon), lo que hace pulsar
     local title, sub
@@ -5929,7 +6209,7 @@ end
 -- lo calcula repartido entre fotogramas y llama a onDone(resultado), uno por owner
 function ES:CheckRouteDrift(profKey, onDone, owner)
   local lock = self:RouteLock(profKey)
-  local scan = self.db.scans and self.db.scans[self:RealmKey()]
+  local scan = self:CurrentScan()
   if not lock or lock.completed or not scan or scan.time == lock.scanTime then return nil end
   local rank, cap = self:GetProfessionSkill(ES.Data[profKey].skillLine)
   local from = math.max(rank or lock.from, lock.from)
@@ -6108,7 +6388,7 @@ function ES:RenderPlan(page)
   local lock = self:RouteLock(page.profKey)
   local newPrices = false
   if lock and plan then
-    local scan = self.db.scans and self.db.scans[self:RealmKey()]
+    local scan = self:CurrentScan()
     status = GREEN .. (lock.completed
       and string.format(L["¡Ruta completada! (de %d a %d) · pulsa Dejar ruta para empezar otra"], lock.from, lock.to)
       or string.format(L["Ruta en curso (de %d a %d): lo que compras no cambia la ruta ni su coste"], lock.from, lock.to)) .. "|r"

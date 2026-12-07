@@ -119,20 +119,29 @@ function ES:CreateShoppingPage(page)
     end)
   end)
   page:SetScript("OnShow", function() ES:RenderShopping() end)
+  -- El aviso de tramo nuevo se queda mientras miras la lista y se va al cerrarla
+  page:SetScript("OnHide", function(self)
+    for _, list in ipairs(self.freshPhases or {}) do ES.Shopping.SeePhase(list) end
+    self.freshPhases = nil
+  end)
   self.shoppingPage = page
 end
 
 -- Filas de la lista (las mismas en la pestaña y en el panel pequeño de la AH)
 local function BuildLines(st, ahOpen)
   local Signed = ES.UI.Signed
-  local lines = {}
+  local lines, fresh = {}, {} -- (fresh: listas con tramo nuevo, Shopping.NewPhase)
   for _, s in ipairs(st.lists) do
     local list = s.list
     -- Quitar la lista entera: la ✕ de su fila de total (pestaña) y la de su título
     -- (panel pequeño de la AH, que no enseña los totales: allí no había forma de
     -- quitar una lista vieja, CurseForge). La de una ruta empezada solo se esconde
     local remove, removeTip
-    if list.live then
+    if list.batch then
+      -- El lote empezado: su lista se va al dejarlo (como «Dejar lote» de Ganar dinero)
+      remove = function() ES.Earn.StopBatch() end
+      removeTip = L["Dejar el lote: su lista sale de aquí y Ganar dinero vuelve a enseñar el lote de hoy."]
+    elseif list.live then
       remove = function()
         ES.Shopping.SetRouteListHidden(list.key, true)
         ES:Print(string.format(L["%s: quitada de la Lista de compra. Tu ruta sigue empezada; vuelve a ponerla desde la vista Materiales de la ruta."], list.title))
@@ -147,6 +156,28 @@ local function BuildLines(st, ahOpen)
     -- (las listas guardadas antes llevan "(1 → 225)": la flecha no está en la fuente de WoW)
     lines[#lines + 1] = { section = (list.title or ""):gsub(" \226\134\146 ", " - "), -- (U+2192, la flecha)
       onRemove = remove, removeTip = removeTip }
+    if list.live and not list.batch then -- (el lote de Ganar dinero no tiene modo ni tramos)
+      -- Tramo nuevo: la lista ha cambiado sola al subir de tramo; se dice aquí, arriba,
+      -- hasta que la ves (Shopping.NewPhase)
+      if ES.Shopping.NewPhase(list) then
+        fresh[#fresh + 1] = list
+        local ph = list.phase
+        lines[#lines + 1] = { total = true, newPhase = true, icon = "Interface\\Icons\\INV_Misc_Note_05",
+          title = GREEN .. string.format(ph.trip and L["Viaje nuevo %d-%d: materiales nuevos"] or L["Tramo nuevo %d-%d: materiales nuevos"],
+            ph.from, ph.batchTo or ph.to) .. "|r",
+          sub = L["Has subido de tramo y la lista ha cambiado sola: lo del tramo anterior ya no hace falta."] }
+      end
+      -- El modo de compra, también aquí (antes solo en la vista Materiales de la ruta, y
+      -- costaba encontrarlo: "no hay botón para fijar la ruta, sigue añadiendo
+      -- ingredientes"). Lo mismo que esa fila y que la pestaña del asistente
+      local ACT = "|cff80c0ff"
+      local title = list.whole and L["Compras: la ruta entera"]
+        or list.phase and list.phase.trip and L["Compras: por viajes"] or L["Compras: por tramos"]
+      local sub = ACT .. (list.whole and L["Pulsa para cambiar a solo este tramo"] or L["Pulsa para cambiar a la ruta entera"])
+        .. "|r" .. ES.SEP .. L["igual en el asistente y en la vista Materiales"]
+      lines[#lines + 1] = { total = true, modeLine = true, icon = "Interface\\Icons\\INV_Misc_Note_01", title = title, sub = sub,
+        tooltip = ES.UI.BuyModeTooltip, onClick = function() ES:SetBuyMode(list.key, list.whole and true or false) end }
+    end
     for _, e in ipairs(s.items) do
       local it = e.it
       local name, texture = ES.UI.ItemLabel(it.itemID, L["Objeto "] .. it.itemID)
@@ -213,12 +244,12 @@ local function BuildLines(st, ahOpen)
             HaveLines()
             if e.stale then
               GameTooltip:AddLine(" ")
-              GameTooltip:AddLine(string.format(list.live
+              GameTooltip:AddLine(string.format(list.live and not list.batch
                 and L["Precio de la ruta: %s/u. Con tu último escaneo, los %d que faltan salen a ~%s/u (%s más): lo barato ya no está."]
                 or L["Precio de la lista: %s/u. Con tu último escaneo, los %d que faltan salen a ~%s/u (%s más): lo barato ya no está."],
                 ES.Money(math.floor((it.unit or 0) + 0.5)), e.left, ES.Money(math.floor(e.stale + 0.5)),
                 ES.Money(math.floor((e.stale - (it.unit or 0)) * e.left + 0.5))), 1, 0.6, 0.2, true)
-              if list.live then
+              if list.live and not list.batch then
                 GameTooltip:AddLine(L["Pulsa Actualizar precios en la ruta para rehacerla con los precios de ahora."], 1, 0.6, 0.2, true)
               end
             end
@@ -230,14 +261,22 @@ local function BuildLines(st, ahOpen)
       end
       lines[#lines + 1] = line
     end
-    if list.live then
-      -- Ruta empezada: se va sola al acabar la ruta (el modo se cambia en la ruta). Su
+    if list.batch then
+      -- El lote empezado: lo que falta para las fabricaciones que quedan
+      lines[#lines + 1] = { total = true, icon = KIND_ICON.money,
+        title = string.format(L["%d de %d listos"], s.done, s.total),
+        sub = s.done == s.total and (GREEN .. L["Tienes lo que queda del lote."] .. "|r")
+          or L["Lo que falta para las fabricaciones que quedan del lote, con lo que llevas."],
+        value = s.cost > 0 and Signed(s.cost) or "",
+        onSkip = remove, skipTitle = L["Dejar lote"], skipTip = removeTip }
+    elseif list.live then
+      -- Ruta empezada: se va sola al acabar la ruta (el modo, en su fila de arriba). Su
       -- ✕ la quita sin dejar la ruta (si no, no había forma de quitarla); vuelve desde
       -- la vista Materiales de la ruta. El panel pequeño de la AH no enseña los totales
       local sub
       if list.whole then
         sub = s.done == s.total and (GREEN .. L["Tienes todo lo que queda de ruta."] .. "|r")
-          or L["Todo lo que queda de ruta. Se cambia a tramos en la vista Materiales de la ruta."]
+          or L["Todo lo que queda de ruta, de una vez."]
       elseif list.phase and list.phase.trip then
         -- Por viajes (Planner.Phase): hasta dónde y por qué
         sub = s.done == s.total and (GREEN .. L["Tienes lo de este viaje. Al acabarlo sale el siguiente."] .. "|r")
@@ -261,7 +300,7 @@ local function BuildLines(st, ahOpen)
       onSkip = remove, skipTitle = L["Quitar de la lista"], skipTip = removeTip }
     end
   end
-  return lines
+  return lines, fresh
 end
 
 local RenderMini -- (panel pequeño junto a la AH, abajo)
@@ -269,10 +308,11 @@ local RenderMini -- (panel pequeño junto a la AH, abajo)
 function ES:RenderShopping()
   local st = ES.Shopping.Status()
   local ahOpen = ES:IsAuctionHouseOpen()
-  local lines = BuildLines(st, ahOpen)
+  local lines, fresh = BuildLines(st, ahOpen)
   RenderMini(st, lines, ahOpen)
   local page = self.shoppingPage
   if not page or not page:IsVisible() then return end
+  page.freshPhases = fresh -- (vistas: al cerrar la página dejan de ser nuevas, OnHide)
 
   page.subtitle:SetText(L["Añade materiales desde una ruta (vista Materiales), Ganar dinero o la calculadora."])
   page.progressText:SetText(st.total > 0 and string.format(L["%d de %d materiales comprados · te falta ~%s"], st.done, st.total, ES.Money(st.cost)) or "")

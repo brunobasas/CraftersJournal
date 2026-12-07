@@ -237,6 +237,7 @@ local function CreateMainFrame()
 
   ES:CreateHomePage(AddPage("home", L["Subir profesiones"]))
   ES:CreateEarnPage(AddPage("money", ""))
+  if ES.FarmEnabled() then ES:CreateFarmPage(AddPage("farm", "")) end -- (en desarrollo: Core.lua)
   ES:CreateInventoryPage(AddPage("inventory", ""))
   ES:CreateInvestPage(AddPage("invest", ""))
   ES:CreateInvestItemPage(AddPage("investItem", ""))
@@ -292,6 +293,9 @@ local TABS = ES.Localize({
     desc = "Lo que pide tu ruta empezada (sale sola) y lo que añades desde Ganar dinero o la calculadora; con la AH abierta, se compra desde aquí." },
   { key = "money",    label = "Ganar dinero",         icon = "Interface\\Icons\\INV_Misc_Coin_02",
     desc = "Qué fabricar hoy con tus recetas porque da beneficio." },
+  -- (en desarrollo: solo con Farmeo encendido, ES.FarmEnabled en Core.lua)
+  { key = "farm",     label = "Farmeo",               icon = ES.FarmUI.ICON, available = function() return ES.FarmEnabled() end,
+    desc = "Graba tus sesiones de farmeo: qué sacas en cada zona y cuánto vale por hora." },
   { key = "inventory", label = "Inventario",          icon = "Interface\\Icons\\INV_Misc_Bag_08",
     desc = "Qué vender de tus bolsas, dónde y cuánto sacas; y lo que ha subido de precio." },
   { key = "invest",   label = "Inversiones",          icon = ES.Invest.ICON,
@@ -318,13 +322,23 @@ ES.TABS = TABS -- (la categoría Pestañas de las opciones: TabsOptionsUI.lua)
 local Tabs = {}
 ES.Tabs = Tabs
 
+-- Las pestañas que existen ahora: las de TABS sin las apagadas (`available`, Farmeo).
+-- Una apagada no existe para nada: ni en la ventana, ni en las opciones, ni en el orden
+function Tabs.List()
+  local out = {}
+  for _, t in ipairs(TABS) do
+    if not t.available or t.available() then out[#out + 1] = t end
+  end
+  return out
+end
+
 function Tabs.Info(key)
-  for _, t in ipairs(TABS) do if t.key == key then return t end end
+  for _, t in ipairs(Tabs.List()) do if t.key == key then return t end end
 end
 
 local function DefaultOrder()
   local out = {}
-  for i, t in ipairs(TABS) do out[i] = t.key end
+  for i, t in ipairs(Tabs.List()) do out[i] = t.key end
   return out
 end
 
@@ -345,7 +359,7 @@ function Tabs.Order()
       seen[key] = true
     end
   end
-  local tabs = TABS
+  local tabs = Tabs.List()
   for i, t in ipairs(tabs) do
     if not seen[t.key] then
       local prev = i > 1 and IndexOf(out, tabs[i - 1].key)
@@ -542,12 +556,18 @@ end
 function ES:CreateSideTabs(f)
   f.tabs = {}
   -- (todas, también las ocultas: dónde va cada una lo decide ES:LayoutTabs)
-  for _, t in ipairs(TABS) do
+  for _, t in ipairs(Tabs.List()) do
     local tab = CreateTab(f, t.icon == "skills" and ES.SKILLS_ICON or t.icon)
     tab.key = t.key
     -- Vuelve a donde estabas en esa pestaña (la profesión que mirabas), no a su portada;
     -- a la portada se va con el botón "Profesiones" / "Colección"
-    tab:SetScript("OnClick", function() ES:SelectPage(ES.tabLastPage[t.key] or t.key) end)
+    tab:SetScript("OnClick", function()
+      local key = ES.tabLastPage[t.key] or t.key
+      -- (la página que ya se ve: que vuelva a su principio si sabe, p. ej. Farmeo)
+      local page = f.pages and f.pages[key]
+      if page and page:IsShown() and page.onReselect then page.onReselect() end
+      ES:SelectPage(key)
+    end)
     tab:SetScript("OnEnter", function(self)
       GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
       GameTooltip:AddLine(t.label)
@@ -940,7 +960,8 @@ end
 function ES:UpdateLastScan()
   if not main or not main.lastScan then return end
   local key = self:RealmKey()
-  local scan = self.db.scans and self.db.scans[key]
+  -- (el de la comunidad si es más nuevo que el tuyo: CommunityPrices.lua)
+  local scan = self:CurrentScan(key)
   local fail = self:LastScanFail()
   -- Sin el botón Escanear (oculto en las opciones, escanea Auctionator), el progreso
   -- sale aquí, como en el botón de encima de la AH: si no, no se veía que escaneaba
@@ -954,7 +975,7 @@ function ES:UpdateLastScan()
     -- El último intento no acabó: que "hace 2 días" no parezca un escaneo perdido
     main.lastScan:SetText("|cffff9933" .. L["Cancelado · último: "] .. (scan and TimeAgo(scan.time) or L["nunca"]) .. "|r")
   else
-    main.lastScan:SetText(scan and (L["Último escaneo: "] .. TimeAgo(scan.time)) or L["Sin escanear"])
+    main.lastScan:SetText(scan and (L["Último escaneo: "] .. TimeAgo(scan.time) .. (scan.community and L[" (comunidad)"] or "")) or L["Sin escanear"])
   end
 end
 

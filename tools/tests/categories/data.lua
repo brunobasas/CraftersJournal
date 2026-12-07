@@ -584,3 +584,66 @@ test("la prueba de los colores detecta una receta desordenada", function()
   r.t = saved
   expect(found and not ok, "no se detectó la receta desordenada")
 end, { boot = false })
+
+-- Data/FarmSpawns.lua (tools/gen_farm_spawns.py): dónde salen los bichos y nodos de lo
+-- que se farmea, para el mapa grande de la vista de detalle de Farmeo
+test("FarmSpawns: va en el .toc y cada círculo está dentro del mapa", function()
+  local f = assert(io.open(ADDON_DIR .. "/CraftersJournal.toc", "r"))
+  local toc = f:read("*a")
+  f:close()
+  expect(toc:find("Data\\FarmSpawns.lua", 1, true), "Data\\FarmSpawns.lua no está en el .toc")
+  local spawns, drops = ES.Data.FarmSpawns, ES.Data.FarmDrops
+  expect(type(spawns) == "table" and next(spawns), "sin ES.Data.FarmSpawns")
+  expect(type(drops) == "table" and next(drops), "sin ES.Data.FarmDrops")
+  local zones, mobs, circles, bad = 0, 0, 0, 0
+  local where = { npc = {}, obj = {} }
+  for mapID, zone in pairs(spawns) do
+    zones = zones + 1
+    expect(type(mapID) == "number" and mapID > 0, "mapa %s", tostring(mapID))
+    for kind, list in pairs(zone) do
+      expect(kind == "npc" or kind == "obj", "tipo %s en %d", tostring(kind), mapID)
+      for id, e in pairs(list) do
+        mobs = mobs + 1
+        where[kind][id] = true
+        expect(type(e[1]) == "string" and e[1] ~= "", "%s %d sin nombre", kind, id)
+        expect(type(e[2]) == "number" and type(e[3]) == "number" and e[3] >= e[2], "%s %d: niveles %s-%s", kind, id, tostring(e[2]), tostring(e[3]))
+        local flat = e[4]
+        expect(type(flat) == "table" and #flat > 0 and #flat % 3 == 0, "%s %d: círculos", kind, id)
+        expect(#flat <= 8 * 3, "%s %d en %d: más de 8 círculos", kind, id, mapID)
+        for i = 1, #flat, 3 do
+          circles = circles + 1
+          local x, y, r = flat[i], flat[i + 1], flat[i + 2]
+          if not (x >= 0 and x <= 1 and y >= 0 and y <= 1 and r > 0 and r <= 0.25) then bad = bad + 1 end
+        end
+      end
+    end
+  end
+  expect_eq(bad, 0, "círculos fuera del mapa o sin radio")
+  -- Cada criatura o nodo de FarmDrops sale en alguna zona
+  local missing = {}
+  for itemID, d in pairs(drops) do
+    expect(d.npc or d.obj, "objeto %d sin nada", itemID)
+    for _, kind in ipairs({ "npc", "obj" }) do
+      for _, id in ipairs(d[kind] or {}) do
+        if not where[kind][id] then missing[#missing + 1] = kind .. " " .. id .. " (" .. itemID .. ")" end
+      end
+    end
+  end
+  expect_eq(#missing, 0, "en FarmDrops sin zona: " .. table.concat(missing, ", ", 1, math.min(10, #missing)))
+  -- Las criaturas son todas las que se pueden atacar, no solo las de FarmDrops: el mapa
+  -- pinta las que el jugador mató (en Silithus, los Sand Skitterer)
+  local dropper, others = {}, 0
+  for _, d in pairs(drops) do for _, id in ipairs(d.npc or {}) do dropper[id] = true end end
+  for id in pairs(where.npc) do if not dropper[id] then others = others + 1 end end
+  expect(others > 1000, "criaturas que no sueltan objetos de comercio: %d", others)
+  expect(spawns[1451] and spawns[1451].npc and spawns[1451].npc[11738], "Sand Skitterer en Silithus")
+  -- (y el archivo no se dispara: lo carga el juego al entrar)
+  local fs = assert(io.open(ADDON_DIR .. "/Data/FarmSpawns.lua", "rb"))
+  local size = fs:seek("end")
+  fs:close()
+  expect(size < 900 * 1024, "Data/FarmSpawns.lua pesa %d KB", math.floor(size / 1024))
+  note("%d zonas, %d bichos y nodos (%d criaturas sin objetos de comercio), %d círculos, %d KB",
+    zones, mobs, others, circles, math.floor(size / 1024))
+  -- (la mena de cobre sale de vetas, no del botín del mundo)
+  expect(drops[2770] and drops[2770].obj and not drops[2770].npc, "Copper Ore: vetas, sin las 782 criaturas")
+end, { boot = false })

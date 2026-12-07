@@ -315,6 +315,8 @@ function ES:CreateHeader(f)
   CreateLanguage(f)
   CreateOptionsButton(f)
   CreateReport(f)
+  -- Exportar a la web (Export.lua): solo en la copia del desarrollador (ES.WebEnabled, Core.lua)
+  if ES.CreateExportButton and ES.WebEnabled() then ES:CreateExportButton(f) end
 
   local close =CreateFrame("Button", nil, f, "UIPanelCloseButton")
   close:SetPoint("TOPRIGHT", -3, -3)

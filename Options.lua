@@ -17,6 +17,8 @@ local L = ES.L
 --   ES.db.noVendorWindow   = true: no sale la ventana junto al vendedor
 --   ES.db.noCraftWindow    = true: no sale la ventana de Ganar dinero junto a la
 --                            ventana de una profesión (CraftWindowUI.lua)
+--   ES.db.noFarmZoneNotice = true: sin el aviso en el chat al entrar en una zona de
+--                            farmeo (FarmUI.lua, CheckZone)
 --   ES.db.noCraftStop      = true: no se para la fabricación en serie al llegar al tope
 --                            del rango o al final de la ruta (ES:CheckCraftStop)
 --   ES.db.noAuctionWindows = true: no sale sola la lista de compra junto a la AH; el
@@ -26,6 +28,8 @@ local L = ES.L
 --                            quien la tenía desactivada sigue sin las dos (ver Migrate)
 --   ES.db.noPostConfirm    = true: anunciar en la AH sin preguntar antes (AuctionSellUI.lua,
 --                            Sell.Post). Se apaga también con "No volver a preguntar"
+--   ES.db.noOldPricesConfirm = true: anunciar con precios de hace más de una hora sin
+--                            preguntar si escaneas antes (AuctionSellUI.lua, Sell.Post)
 --   ES.db.noScanButtons    = true: «Esconder el botón Escanear»: sin el botón Escanear de
 --                            la cabecera (UI.lua, PlaceScanButtons); el de encima de la AH
 --                            sale siempre. CurseForge: ya tenían el de Auctionator. Solo
@@ -255,6 +259,14 @@ local OPTIONS = {
     set = function(on) ES:SetMinimapShown(on) end },
   { key = "noWhatsNew", cat = "general", label = "Mostrar las novedades al actualizar",
     desc = "Tras actualizar el addon, una ventana con lo nuevo de esa versión (una vez por versión). También se quita con su casilla \"No volver a mostrar\"." },
+  -- Botón Exportar a la web de la cabecera (Export.lua). Se guarda en ES.db.noExportButton
+  -- (desmarcada = true); también se oculta con la casilla de su ventana
+  -- (en desarrollo: solo en la copia del desarrollador, ES.WebEnabled en Core.lua)
+  { key = "noExportButton", cat = "general", label = "Botón Exportar a la web",
+    available = function() return ES.WebEnabled() end,
+    desc = "En la cabecera de la ventana, junto a Informar: un código con tu ruta para verla en la web, fuera del juego. También se oculta desde su ventana.",
+    get = function() return not ES.db.noExportButton end,
+    set = function(on) ES:SetExportButtonHidden(not on) ES:ApplyOptions("noExportButton", on) end },
   { key = "noChatAlerts", cat = "general", label = "Avisos en el chat",
     desc = "Tras un escaneo: recetas de botín que te faltan y están en la AH, y si tu ruta empezada cuesta bastante más con los precios nuevos. Desactivados, la ruta lo sigue diciendo en su línea de estado." },
   -- Modo de escaneo (Scanner.UsesAuctionator): con Auctionator o solo con Crafter's
@@ -303,6 +315,9 @@ local OPTIONS = {
     desc = "Al anunciar más de una unidad de golpe (ventana de vender, Inventario, ruta), pregunta antes cuántas y a qué precio. Así un clic sin querer no anuncia un montón." },
   -- Modo seguro para mando (ES:GamepadSafe, AuctionUI.lua): por defecto apagado. Se
   -- guarda en ES.db.gamepadSafe (marcada = true)
+  -- Precios viejos al anunciar (AuctionSellUI.lua, Sell.Post): ES.db.noOldPricesConfirm
+  { key = "noOldPricesConfirm", cat = "auction", label = "Avisar al anunciar con precios viejos",
+    desc = "Si el último escaneo de la AH es de hace más de una hora, antes de anunciar pregunta si anuncias igual o escaneas antes: otros vendedores pueden haber bajado el precio." },
   { key = "gamepadSafe", cat = "auction", label = "Modo seguro para mando",
     desc = "Solo si juegas con mando y, tras comprar en la AH desde la Lista de compra, el mando deja de funcionar hasta el /reload. Marcada, el addon solo escribe el nombre del material en la búsqueda de la AH: pulsas Buscar, eliges el objeto y pones la cantidad tú. Desmarcada (lo normal), abre la compra con la cantidad puesta.",
     get = function() return ES.db.gamepadSafe == true end,
@@ -352,6 +367,12 @@ local OPTIONS = {
   -- (desmarcada = true: sigue fabricando todas las que pediste)
   { key = "noCraftStop", cat = "professions", label = "Parar de fabricar al llegar al tope o al final de la ruta",
     desc = "Al subir un punto: si llegas al tope de tu rango (75 sin Oficial, 150 sin Experto...) o al final de la ruta empezada, se para la fabricación en serie y se dice en el chat por qué. Desactivada, se fabrican todas las que pediste aunque ya no suban nada." },
+  -- Farmeo: el aviso en el chat al entrar en una zona con farmeos conocidos
+  -- (FarmUI.CheckZone). Se guarda en ES.db.noFarmZoneNotice (desmarcada = true)
+  -- (en desarrollo: solo con Farmeo encendido, ES.FarmEnabled en Core.lua)
+  { key = "noFarmZoneNotice", cat = "general", label = "Avisar al entrar en una zona de farmeo",
+    available = function() return ES.FarmEnabled() end,
+    desc = "Al entrar en una zona con farmeos conocidos (los de la comunidad o los tuyos), lo dice en el chat con lo que rinde por hora. Una vez por zona en cada sesión de juego." },
   -- Ganar dinero (la ventana junto a la profesión enseña lo que propone esa pestaña)
   { key = "noCraftWindow", cat = "earn", label = "Ventana junto a la profesión",
     desc = "Al abrir una profesión: lo que la pestaña Ganar dinero propone fabricar de esa profesión. Clic en una fila para fabricarlo." },
@@ -914,13 +935,16 @@ local function CreateWindow()
     f.pages[cat.key] = page
   end
   for _, o in ipairs(OPTIONS) do
-    local page = f.pages[o.cat] or f.pages.general
-    local cb = o.kind == "slider" and CreateSlider(page, o)
-      or o.kind == "segmented" and CreateSegmented(page, o)
-      or o.kind == "radio" and CreateRadio(page, o)
-      or o.kind == "hide" and CreateHideList(page, o) or CreateCheck(page, o)
-    page.checks[#page.checks + 1] = cb
-    f.checks[#f.checks + 1] = cb
+    -- (las de algo apagado, con `available`, no salen: las de Farmeo, ES.FarmEnabled)
+    if not o.available or o.available() then
+      local page = f.pages[o.cat] or f.pages.general
+      local cb = o.kind == "slider" and CreateSlider(page, o)
+        or o.kind == "segmented" and CreateSegmented(page, o)
+        or o.kind == "radio" and CreateRadio(page, o)
+        or o.kind == "hide" and CreateHideList(page, o) or CreateCheck(page, o)
+      page.checks[#page.checks + 1] = cb
+      f.checks[#f.checks + 1] = cb
+    end
   end
 
   -- Enseña una categoría (la de antes si no existe la pedida)

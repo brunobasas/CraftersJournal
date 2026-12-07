@@ -26,7 +26,7 @@ end
 local ctxCache
 ES.MemPart("Merchant's Favor", function() return ctxCache end)
 local function Context()
-  local scan = ES.db.scans and ES.db.scans[ES:RealmKey()]
+  local scan = ES:CurrentScan()
   local profs = ES.Earn and ES.Earn.MyProfessions() or {}
   local key = tostring(scan and scan.time or 0) .. ":" .. table.concat(profs, ",") .. ":" .. tostring(ES.planGen or 0)
   if ctxCache and ctxCache.key == key then return ctxCache.ctx end
@@ -75,7 +75,7 @@ Favor.Purchases = Purchases
 -- total, perFavor, haveFill } }. fills: todos los paquetes con precio, del más barato
 -- al más caro. Sin precio para ningún paquete, fill = nil
 function Favor:Options()
-  local scan = ES.db.scans and ES.db.scans[ES:RealmKey()]
+  local scan = ES:CurrentScan()
   local prices = scan and scan.items or {}
   local ctx = Context()
   local list = {}

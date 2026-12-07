@@ -267,6 +267,54 @@ local function IdeaLine(idea, dim)
   return HideRecipe(IdeaLineBase(idea, dim), idea.e.id)
 end
 
+-- Una línea del lote empezado (Earn.ActiveBatch): sus fabricaciones con el avance
+-- («3/15 hechas»), dónde se vende y lo que deja, a los precios de cuando lo empezaste.
+-- Clic: fabricar las que quedan, como las filas del lote de hoy
+local function BatchLine(line)
+  local fallback = ES:DataItemName(line.itemID) or (L["Objeto "] .. line.itemID)
+  local name, texture = ItemLabel(line.itemID, fallback)
+  name = name or fallback
+  local left = ES.Earn.BatchLeft(line)
+  local finished = left == 0
+  local qty = math.max(1, tonumber(line.qty) or 1)
+  local price = tonumber(line.price) or 0
+  local where = line.sellWhere == "vendor" and string.format(L["vendedor %s/u"], ES.Money(price))
+    or string.format(L["AH %s/u"], ES.Money(price))
+  local progress = string.format("%d/%d", line.done, line.crafts)
+  local sub = (finished and GREEN or ORANGE) .. string.format(L["%s hechas"], progress) .. "|r" .. ES.SEP
+    .. (line.profKey and ES.Data[line.profKey] and (ES:ProfLabel(line.profKey) .. ES.SEP) or "") .. where
+  local title = string.format("%d× %s", line.crafts, name)
+  if qty > 1 then title = title .. GREY .. string.format(L[" (%d uds)"], line.crafts * qty) .. "|r" end
+  return {
+    icon = texture or 134400, title = finished and (GREY .. title .. "|r") or title, sub = sub,
+    value = ES.UI.Signed(-(tonumber(line.profit) or 0)), item = line.itemID,
+    batchLine = line, progress = progress, -- (pruebas)
+    onClick = left > 0 and function() ES:CraftRecipe(line.recipeID, left) end or nil,
+    tooltip = function(row)
+      GameTooltip:SetOwner(row, "ANCHOR_RIGHT")
+      GameTooltip:AddLine(name)
+      GameTooltip:AddLine(string.format(L["%s hechas"], progress), 1, 0.82, 0)
+      GameTooltip:AddLine(L["Cuenta cada fabricación de esta receta desde que empezaste el lote. Anunciar o vender lo fabricado no la deshace."], 0.8, 0.8, 0.8, true)
+      if line.buy[1] then
+        GameTooltip:AddLine(" ")
+        GameTooltip:AddLine(qty > 1 and string.format(L["Materiales (1 fabricación = %s uds):"], ES.Num(qty)) or L["Materiales (1 fabricación):"], 1, 0.82, 0)
+        for _, b in ipairs(line.buy) do
+          if type(b) == "table" and b.itemID then
+            local per = tonumber(b.per) or 0
+            GameTooltip:AddDoubleLine(string.format("%s× %s", ES.Num(math.floor(per * 100 + 0.5) / 100),
+              (ItemLabel(b.itemID, L["Objeto "] .. b.itemID))), ES.Money(math.floor((tonumber(b.unit) or 0) * per + 0.5)), 1, 1, 1, 1, 1, 1)
+          end
+        end
+      end
+      if left > 0 then
+        GameTooltip:AddLine(" ")
+        GameTooltip:AddLine(L["Clic: "] .. string.format(L["fabricar las %d que quedan"], left) .. ".", 0.5, 0.8, 1, true)
+      end
+      GameTooltip:Show()
+    end,
+  }
+end
+
 function ES:CreateEarnPage(page)
   local Label = ES.UI.Label
   local head = ES.UI.CardHead(page, 70) -- (fondo y colores de Subir profesiones)
@@ -280,7 +328,7 @@ function ES:CreateEarnPage(page)
   name:SetTextColor(0.96, 0.79, 0.25)
   page.subtitle = Label(head, "", "GameFontHighlightSmall")
   page.subtitle:SetPoint("TOPLEFT", name, "BOTTOMLEFT", 0, -3)
-  page.subtitle:SetPoint("RIGHT", -432, 0) -- (lo de la derecha: lista de compra, mínimo y Oro / %)
+  page.subtitle:SetPoint("RIGHT", -500, 0) -- (lo de la derecha: calendario, asistente, lote, mínimo y Oro / %)
   page.subtitle:SetJustifyH("LEFT")
 
   -- Deslizador por escalones con el valor encima (también con la rueda). o = {
@@ -407,29 +455,95 @@ function ES:CreateEarnPage(page)
   end
   page.minMode = modeButton
 
-  -- Los materiales del lote de hoy a la Lista de compra (ShoppingUI.lua)
+  -- Empezar el lote de hoy (como «Empezar ruta») o dejar el empezado (openspec
+  -- start-money-batch). Empezado, su lista está en la Lista de compra (viva: lo que falta
+  -- para las fabricaciones que quedan) y el asistente lo sigue
   local addButton = CreateFrame("Button", nil, head, "UIPanelButtonTemplate")
   addButton:SetSize(170, 24)
   addButton:SetPoint("RIGHT", minBox, "LEFT", -6, 0)
-  addButton:SetText(L["Añadir a la lista de compra"])
+  addButton:SetText(L["Empezar lote"])
   addButton:SetScript("OnClick", function()
-    local res = ES.Earn:Ideas()
-    -- (una por día: volver a añadirla el mismo día la sustituye)
-    local day = date and date("%d/%m") or ""
-    ES:AddToShopping("money", string.format(L["Ganar dinero: lote del %s"], day), res.shopping,
-      { key = day, minusBags = true })
+    if ES.Earn.ActiveBatch() then ES.Earn.StopBatch() else ES.Earn.StartBatch() end
   end)
   addButton:SetScript("OnEnter", function(self)
     GameTooltip:SetOwner(self, "ANCHOR_BOTTOMLEFT")
-    GameTooltip:AddLine(L["Añadir a la lista de compra"], 1, 0.82, 0)
-    GameTooltip:AddLine(L["Los materiales del lote de hoy que te faltan (descontando lo que llevas) pasan a la pestaña Lista de compra, desde donde los compras con la AH abierta."], 1, 1, 1, true)
+    if ES.Earn.ActiveBatch() then
+      GameTooltip:AddLine(L["Dejar lote"], 1, 0.82, 0)
+      GameTooltip:AddLine(L["Deja el lote empezado: su lista sale de la Lista de compra y aquí vuelve el lote de hoy. Lo que ya fabricaste se queda en tus bolsas."], 1, 1, 1, true)
+    else
+      GameTooltip:AddLine(L["Empezar lote"], 1, 0.82, 0)
+      GameTooltip:AddLine(L["Fija el lote de hoy: sus líneas y precios ya no cambian con un escaneo nuevo. Su lista de compra pide en cada momento lo que falta para las fabricaciones que quedan, y el asistente te guía: comprar, fabricar y anunciar o vender."], 1, 1, 1, true)
+      GameTooltip:AddLine(L["Cada fabricación de una receta del lote cuenta para su línea, también si la fabricas para otra cosa."], 0.8, 0.8, 0.8, true)
+    end
     GameTooltip:Show()
   end)
   addButton:SetScript("OnLeave", function() GameTooltip:Hide() end)
   page.addButton = addButton
 
+  -- Asistente (Assistant.lua): junto a Dejar lote, solo con el lote empezado (ver
+  -- RenderEarn). Abre o cierra el banner con el lote, también después de cerrarlo con su X
+  local assistButton = CreateFrame("Button", nil, head, "UIPanelButtonTemplate")
+  assistButton:SetSize(28, 24)
+  assistButton:SetPoint("RIGHT", addButton, "LEFT", -6, 0)
+  assistButton.icon = assistButton:CreateTexture(nil, "ARTWORK")
+  assistButton.icon:SetPoint("TOPLEFT", 5, -4)
+  assistButton.icon:SetPoint("BOTTOMRIGHT", -5, 4)
+  assistButton.icon:SetTexture("Interface\\Icons\\INV_Misc_Spyglass_03")
+  assistButton.icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
+  assistButton:SetScript("OnClick", function()
+    if ES.Assistant then ES.Assistant.ToggleFor(ES.Assistant.BATCH) end
+  end)
+  assistButton:SetScript("OnEnter", function(self)
+    GameTooltip:SetOwner(self, "ANCHOR_BOTTOM")
+    GameTooltip:AddLine(L["Asistente del lote"])
+    GameTooltip:AddLine(L["Sigue el lote paso a paso en un banner pequeño, sin la ventana del addon: qué comprar, qué fabricar y qué anunciar o vender. Clic otra vez para cerrarlo."], 0.8, 0.8, 0.8, true)
+    GameTooltip:Show()
+  end)
+  assistButton:SetScript("OnLeave", function() GameTooltip:Hide() end)
+  assistButton:Hide()
+  page.assistButton = assistButton
+
+  -- Calendario de los lotes terminados (Earn.BatchDay): otro apartado de Ganar dinero, en
+  -- lugar de la lista. Clic otra vez para volver
+  local calButton = CreateFrame("Button", nil, head, "UIPanelButtonTemplate")
+  calButton:SetSize(28, 24)
+  calButton:SetPoint("RIGHT", addButton, "LEFT", -40, 0)
+  -- (un calendario de hoja, dibujado: hoja blanca, franja roja arriba y el día de hoy; con
+  -- el lote de hoy terminado, un ✓ verde en la esquina)
+  calButton.page = calButton:CreateTexture(nil, "ARTWORK")
+  calButton.page:SetPoint("TOPLEFT", 6, -4)
+  calButton.page:SetPoint("BOTTOMRIGHT", -6, 4)
+  calButton.page:SetColorTexture(0.92, 0.9, 0.84, 1)
+  calButton.band = calButton:CreateTexture(nil, "OVERLAY")
+  calButton.band:SetPoint("TOPLEFT", calButton.page, "TOPLEFT", 0, 0)
+  calButton.band:SetPoint("TOPRIGHT", calButton.page, "TOPRIGHT", 0, 0)
+  calButton.band:SetHeight(5)
+  calButton.band:SetColorTexture(0.75, 0.12, 0.1, 1)
+  calButton.day = calButton:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
+  calButton.day:SetPoint("CENTER", calButton.page, "CENTER", 0, -2)
+  calButton.day:SetTextColor(0.15, 0.12, 0.1)
+  calButton.done = calButton:CreateTexture(nil, "OVERLAY", nil, 7)
+  calButton.done:SetSize(14, 14)
+  calButton.done:SetPoint("BOTTOMRIGHT", calButton, "BOTTOMRIGHT", 4, -4)
+  calButton.done:SetTexture("Interface\\RaidFrame\\ReadyCheck-Ready")
+  calButton.done:Hide()
+  calButton:SetScript("OnClick", function()
+    page.showCalendar = not page.showCalendar or nil
+    ES:RenderEarn()
+  end)
+  calButton:SetScript("OnEnter", function(self)
+    GameTooltip:SetOwner(self, "ANCHOR_BOTTOM")
+    GameTooltip:AddLine(L["Calendario de lotes"])
+    if ES.Earn.LastBatch(true) then GameTooltip:AddLine(L["Hoy: lote terminado"], 0.25, 1, 0.25) end
+    GameTooltip:AddLine(L["Los días en que terminaste un lote, con su beneficio previsto. Clic otra vez para volver."], 0.8, 0.8, 0.8, true)
+    GameTooltip:Show()
+  end)
+  calButton:SetScript("OnLeave", function() GameTooltip:Hide() end)
+  page.calButton = calButton
+
 
   local strip = CreateFrame("Frame", nil, page)
+  page.strip = strip
   strip:SetPoint("TOPLEFT", head, "BOTTOMLEFT", 4, -STRIP_GAP)
   strip:SetPoint("TOPRIGHT", head, "BOTTOMRIGHT", -4, -STRIP_GAP)
   strip:SetHeight(STRIP_H)
@@ -543,25 +657,195 @@ local function Section(lines, key, title, n)
   return not collapsed
 end
 
+---------------------------------------------------------------------------
+-- Calendario de lotes (botón de la cabecera): un mes, lunes primero, con los días en que
+-- terminaste un lote marcados y su beneficio previsto (Earn.BatchDay); arriba, el mes
+-- con sus flechas y lo del mes entero
+---------------------------------------------------------------------------
+-- (con L[...] escrito entero: la prueba de traducciones busca así las que se usan)
+local function Months()
+  return { L["Enero"], L["Febrero"], L["Marzo"], L["Abril"], L["Mayo"], L["Junio"], L["Julio"], L["Agosto"],
+    L["Septiembre"], L["Octubre"], L["Noviembre"], L["Diciembre"] }
+end
+local function Weekdays() return { L["Lun"], L["Mar"], L["Mié"], L["Jue"], L["Vie"], L["Sáb"], L["Dom"] } end
+local CAL_ROWS, CAL_HEAD = 6, 30
+
+local function CreateCalendar(page)
+  local Label = ES.UI.Label
+  local cal = CreateFrame("Frame", nil, page)
+  cal:SetPoint("TOPLEFT", page.head, "BOTTOMLEFT", 0, -STRIP_GAP)
+  cal:SetPoint("BOTTOMRIGHT", page, "BOTTOMRIGHT", 0, 0)
+  local function Arrow(dir)
+    local b = CreateFrame("Button", nil, cal, "UIPanelButtonTemplate")
+    b:SetSize(28, 22)
+    b:SetText(dir < 0 and "<" or ">")
+    b:SetScript("OnClick", function()
+      local m = (page.calMonth or 0) + dir
+      page.calMonth = m ~= 0 and m or nil
+      ES:RenderEarn()
+    end)
+    return b
+  end
+  cal.prev, cal.next = Arrow(-1), Arrow(1)
+  cal.prev:SetPoint("TOPLEFT", 8, -2)
+  cal.title = Label(cal, "", "GameFontNormalLarge")
+  cal.title:SetPoint("LEFT", cal.prev, "RIGHT", 10, 0)
+  cal.next:SetPoint("LEFT", cal.title, "RIGHT", 10, 0)
+  cal.total = Label(cal, "", "GameFontHighlight")
+  cal.total:SetPoint("RIGHT", cal, "TOPRIGHT", -10, -13)
+  cal.total:SetJustifyH("RIGHT")
+  cal.week = {}
+  local weekdays = Weekdays()
+  for i = 1, 7 do
+    cal.week[i] = Label(cal, weekdays[i], "GameFontDisableSmall")
+    cal.week[i]:SetJustifyH("CENTER")
+  end
+  cal.cells = {}
+  for i = 1, 7 * CAL_ROWS do
+    local cell = CreateFrame("Button", nil, cal)
+    cell.bg = cell:CreateTexture(nil, "BACKGROUND")
+    cell.bg:SetAllPoints()
+    cell.day = Label(cell, "", "GameFontHighlightSmall")
+    cell.day:SetPoint("TOPLEFT", 5, -4)
+    cell.gold = Label(cell, "", "GameFontHighlightSmall")
+    cell.gold:SetPoint("BOTTOMRIGHT", -4, 5)
+    cell.gold:SetJustifyH("RIGHT")
+    cell.mark = cell:CreateTexture(nil, "ARTWORK")
+    cell.mark:SetSize(14, 14)
+    cell.mark:SetPoint("TOPRIGHT", -4, -4)
+    cell.mark:SetTexture("Interface\\RaidFrame\\ReadyCheck-Ready")
+    cell:SetScript("OnEnter", function(self)
+      if not self.info then return end
+      GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+      GameTooltip:AddLine(self.label)
+      GameTooltip:AddLine(string.format(L["Lotes terminados: %d (%d recetas)"], self.info.batches or 0, self.info.lines or 0), 1, 1, 1)
+      GameTooltip:AddLine(string.format(L["Beneficio previsto: %s"], ES.Money(math.max(0, self.info.profit or 0))), 0.4, 1, 0.4)
+      GameTooltip:AddLine(string.format(L["Invertido en materiales: %s"], ES.Money(math.max(0, self.info.invest or 0))), 0.8, 0.8, 0.8)
+      GameTooltip:Show()
+    end)
+    cell:SetScript("OnLeave", function() GameTooltip:Hide() end)
+    cal.cells[i] = cell
+  end
+  return cal
+end
+
+-- El mes que se ve: el de ahora más page.calMonth (las flechas)
+function ES:RenderEarnCalendar(page)
+  page.calendar = page.calendar or CreateCalendar(page)
+  local cal = page.calendar
+  -- (las cuentas, a mano: sin time() con tabla)
+  local fmt = date or (os and os.date)
+  local now = fmt("*t", time())
+  local index = now.year * 12 + (now.month - 1) + (page.calMonth or 0)
+  local t = { year = math.floor(index / 12), month = index % 12 + 1 }
+  local leap = (t.year % 4 == 0 and t.year % 100 ~= 0) or t.year % 400 == 0
+  local days = ({ 31, leap and 29 or 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31 })[t.month]
+  local months = Months()
+  cal.title:SetText(string.format("%s %d", months[t.month], t.year))
+  -- Día de la semana del 1 (Zeller; 0 = sábado) y cuántas casillas van antes (lunes primero)
+  local y, m = t.year, t.month
+  if m < 3 then y, m = y - 1, m + 12 end
+  local h = (1 + math.floor(13 * (m + 1) / 5) + y % 100 + math.floor((y % 100) / 4) + math.floor(math.floor(y / 100) / 4) + 5 * math.floor(y / 100)) % 7
+  local offset = (h + 5) % 7
+  local W = math.max(7 * 40, (tonumber(cal:GetWidth()) or 0) - 16)
+  local H = math.max(CAL_ROWS * 30, (tonumber(cal:GetHeight()) or 0) - CAL_HEAD - 22)
+  local cw, ch = math.floor(W / 7), math.floor(H / CAL_ROWS)
+  for i = 1, 7 do
+    cal.week[i]:ClearAllPoints()
+    cal.week[i]:SetPoint("TOP", cal, "TOPLEFT", 8 + (i - 0.5) * cw, -CAL_HEAD)
+  end
+  local today = ES.Earn.Day(time())
+  local month = { batches = 0, profit = 0, days = 0 }
+  for i, cell in ipairs(cal.cells) do
+    local d = i - offset
+    cell:ClearAllPoints()
+    cell:SetSize(cw - 2, ch - 2)
+    cell:SetPoint("TOPLEFT", cal, "TOPLEFT", 8 + ((i - 1) % 7) * cw, -(CAL_HEAD + 16) - math.floor((i - 1) / 7) * ch)
+    if d >= 1 and d <= days then
+      local key = string.format("%04d-%02d-%02d", t.year, t.month, d)
+      local info = ES.Earn.BatchDay(key)
+      cell.key, cell.info, cell.done = key, info, info and true or nil
+      cell.label = string.format("%d %s %d", d, months[t.month], t.year)
+      cell.day:SetText(tostring(d))
+      if info then
+        cell.bg:SetColorTexture(0.16, 0.32, 0.12, 0.85)
+        cell.gold:SetText("|cff40ff40+" .. ES.Money(math.max(0, info.profit or 0)) .. "|r")
+        cell.mark:Show()
+        month.batches, month.profit, month.days = month.batches + (info.batches or 0), month.profit + (info.profit or 0), month.days + 1
+      else
+        cell.bg:SetColorTexture(0.12, 0.1, 0.07, key == today and 0.95 or 0.6)
+        cell.gold:SetText("")
+        cell.mark:Hide()
+      end
+      if key == today then cell.day:SetTextColor(1, 0.82, 0) else cell.day:SetTextColor(1, 1, 1) end
+      cell:Show()
+    else
+      cell.key, cell.info, cell.done = nil, nil, nil
+      cell:Hide()
+    end
+  end
+  cal.month = month -- (para pruebas)
+  cal.total:SetText(month.days > 0
+    and string.format(L["%d días con lote · beneficio previsto %s"], month.days, "|cff40ff40+" .. ES.Money(math.max(0, month.profit)) .. "|r")
+    or ("|cff999999" .. L["Ningún lote terminado este mes"] .. "|r"))
+  cal:Show()
+end
+
 function ES:RenderEarn()
   local page = self.earnPage
   if not page or not page:IsVisible() then return end
+  -- El calendario de lotes, en lugar de la lista (botón de la cabecera)
+  local showCal = page.showCalendar and true or false
+  page.strip:SetShown(not showCal)
+  page.status:SetShown(not showCal)
+  page.list:SetShown(not showCal)
+  if page.calendar and not showCal then page.calendar:Hide() end
+  -- El botón del calendario: el día de hoy y, con el lote de hoy terminado, su ✓
+  local today = (date or os.date)("*t", time())
+  page.calButton.day:SetText(tostring(today and today.day or ""))
+  page.calButton.done:SetShown(ES.Earn.LastBatch(true) ~= nil)
   local res = ES.Earn:Ideas()
   local Signed = ES.UI.Signed
 
-  page.stats.invest:SetText(#res.batch > 0 and Signed(res.invest) or (GREY .. "—|r"))
-  -- (al pintar, no en la caché de ideas: tus bolsas cambian sin que cambien los precios)
-  page.bags = #res.batch > 0 and ES.Earn.FromBags(res.shopping) or nil
-  if page.bags and page.bags.value > 0 then
-    page.investBags:SetText(string.format(L["ya tienes %s · pagas %s"], ES.Money(page.bags.value),
-      ES.Money(math.max(0, res.invest - page.bags.value))))
-  else
+  -- Con un lote empezado, las cifras son las suyas (a los precios de cuando lo empezaste)
+  local batch = ES.Earn.ActiveBatch()
+  if batch then
+    local invest, profit = 0, 0
+    for _, line in ipairs(batch.lines) do
+      invest, profit = invest + (tonumber(line.invest) or 0), profit + (tonumber(line.profit) or 0)
+    end
+    page.stats.invest:SetText(Signed(invest))
+    page.bags = nil
     page.investBags:SetText("")
+    page.stats.profit:SetText(Signed(-profit))
+    page.stats.count:SetText(tostring(#batch.lines))
+    page.addButton:SetText(L["Dejar lote"])
+    page.addButton:SetEnabled(true)
+    page.assistButton:SetShown(ES.Assistant ~= nil)
+  else
+    page.stats.invest:SetText(#res.batch > 0 and Signed(res.invest) or (GREY .. "—|r"))
+    -- (al pintar, no en la caché de ideas: tus bolsas cambian sin que cambien los precios)
+    page.bags = #res.batch > 0 and ES.Earn.FromBags(res.shopping) or nil
+    if page.bags and page.bags.value > 0 then
+      page.investBags:SetText(string.format(L["ya tienes %s · pagas %s"], ES.Money(page.bags.value),
+        ES.Money(math.max(0, res.invest - page.bags.value))))
+    else
+      page.investBags:SetText("")
+    end
+    page.stats.profit:SetText(#res.batch > 0 and Signed(-res.profit) or (GREY .. "—|r"))
+    page.stats.count:SetText(tostring(#res.batch))
+    -- (sin ninguna línea que fabricar no hay lote que empezar)
+    local any = false
+    for _, idea in ipairs(res.batch) do if (idea.crafts or 0) > 0 then any = true break end end
+    page.addButton:SetText(L["Empezar lote"])
+    page.addButton:SetEnabled(any)
+    page.assistButton:Hide()
   end
-  page.stats.profit:SetText(#res.batch > 0 and Signed(-res.profit) or (GREY .. "—|r"))
-  page.stats.count:SetText(tostring(#res.batch))
-  page.addButton:SetEnabled(#res.shopping > 0)
   page.minBox.Sync()
+  if showCal then
+    self:RenderEarnCalendar(page)
+    return
+  end
   local left, leftHidden = ES.Earn:Leftovers()
   local hidden = res.hidden + leftHidden
 
@@ -587,10 +871,29 @@ function ES:RenderEarn()
   page.list:SetPoint("TOPLEFT", page.head, "BOTTOMLEFT", 0, -ListGap(page.status:GetStringHeight()))
 
   local lines = {}
-  if #res.batch > 0 and Section(lines, "batch", L["Lote de hoy"], #res.batch) then
+  if batch then
+    -- El lote empezado, en lugar del de hoy (que sigue calculándose, pero no lo cambia)
+    if Section(lines, "batch", L["Lote empezado"], #batch.lines) then
+      local profit = 0
+      for _, line in ipairs(batch.lines) do
+        lines[#lines + 1] = BatchLine(line)
+        profit = profit + (tonumber(line.profit) or 0)
+      end
+      lines[#lines + 1] = { total = true, title = L["Total del lote"],
+        sub = L["Lo que falta está en la Lista de compra y el asistente te guía. Termina al fabricarlo todo y anunciarlo o venderlo."],
+        value = Signed(-profit) }
+    end
+  elseif ES.Earn.LastBatch(true) and Section(lines, "done", L["Lote de hoy terminado"], 1) then
+    -- Hoy ya terminaste uno (Earn.StopBatch): se dice, con lo que esperabas ganar
+    local last = ES.Earn.LastBatch(true)
+    lines[#lines + 1] = { total = true, title = L["Beneficio si se vende todo"],
+      sub = string.format(L["Terminado a las %s: %d recetas fabricadas y anunciadas o vendidas."], (date or os.date)("%H:%M", last.finished), last.lines or 0),
+      value = Signed(-(last.profit or 0)) }
+  end
+  if not batch and #res.batch > 0 and Section(lines, "batch", L["Lote de hoy"], #res.batch) then
     for _, idea in ipairs(res.batch) do lines[#lines + 1] = IdeaLine(idea) end
     lines[#lines + 1] = { total = true, title = L["Total del lote"],
-      sub = L["Para comprar sus materiales: Añadir a la lista de compra (arriba)."],
+      sub = L["Para comprarlo y que el asistente te guíe: Empezar lote (arriba)."],
       value = Signed(-res.profit) }
   end
   -- Venta al vendedor: segura, sin límite de ventas, aparte del lote
@@ -602,7 +905,8 @@ function ES:RenderEarn()
   -- porque las anteriores ya compran sus materiales, y entonces quizá ya no llegue al mínimo)
   local more = {}
   for _, idea in ipairs(res.ideas) do
-    if not idea.inBatch and #more < MORE_IDEAS and ES.Earn.MeetsMin(idea) then more[#more + 1] = idea end
+    -- (sin las que comparten enfriamiento con otra que deja más: solo se puede hacer una)
+    if not idea.inBatch and not idea.sharedWith and #more < MORE_IDEAS and ES.Earn.MeetsMin(idea) then more[#more + 1] = idea end
   end
   if #more > 0 and Section(lines, "more", L["Más opciones con beneficio"], #more) then
     for _, idea in ipairs(more) do lines[#lines + 1] = IdeaLine(idea) end
@@ -634,7 +938,11 @@ function ES:RenderEarn()
     for _, c in ipairs(cds) do
       local name, texture = ItemLabel(c.recipe.out and c.recipe.out[1] or 0, c.recipe.name)
       local sub
-      if c.unknown then
+      if c.sharedWith then
+        -- (lista o sin saber, pero comparte enfriamiento con otra que deja más: se propone esa)
+        local other = ItemLabel(c.sharedWith, L["Objeto "] .. c.sharedWith)
+        sub = GREY .. string.format(L["Comparte enfriamiento con %s, que deja más"], other or "") .. "|r"
+      elseif c.unknown then
         sub = GREY .. L["Abre la profesión para saber si está listo"] .. "|r"
       elseif not c.ready then
         -- Con la hora exacta en tu reloj: "Listo viernes 14:30 (en 95 h)"

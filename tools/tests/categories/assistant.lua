@@ -681,3 +681,328 @@ test("fabricar junto al instructor: si falla, sin el aviso y el error apuntado",
   expect(seen, "el error no se apuntó en /cj errores")
   TakeExpected("fallo de prueba en el aviso")
 end, { boot = false })
+
+-- Lote empezado de Ganar dinero (openspec start-money-batch) ------------------------
+
+local LIGHT_LEATHER, KIT_RECIPE = 2318, 2152
+local function KitBatch(started)
+  KNOWN_SPELLS[KIT_RECIPE] = true
+  local kit = ES.Data.Leatherworking.recipes[KIT_RECIPE].out[1]
+  local line = { recipeID = KIT_RECIPE, profKey = "Leatherworking", itemID = kit, qty = 1, crafts = 15, done = 0,
+    sellWhere = "ah", price = 1000, have0 = 0, buy = { { itemID = LIGHT_LEATHER, per = 1, source = "ah", unit = 25 } }, made = {} }
+  ES.charData.batch = { started = started or NOW, scanTime = NOW, lines = { line } }
+  return line, kit
+end
+local function BatchCurrent()
+  for _, l in ipairs(ES:BatchLines({ buy = true }) or {}) do if l.current then return l end end
+end
+
+test("lote en el asistente: primero comprar, luego fabricar y, con todo fabricado, anunciar", function()
+  A = ES.Assistant
+  local line, kit = KitBatch()
+  BAGS[LIGHT_LEATHER] = 0
+  local cur = expect(BatchCurrent(), "sin paso actual en el lote")
+  expect(cur and cur.buyRow == "ah" and cur.buyItems[1].itemID == LIGHT_LEATHER,
+    "sin materiales el paso no es comprar Light Leather en la AH: %s", tostring(cur and cur.title))
+  BAGS[LIGHT_LEATHER] = 15
+  cur = BatchCurrent()
+  expect(cur and cur.stepRecipe == KIT_RECIPE and cur.level == "0/15",
+    "con todo comprado el paso no es fabricar el kit: %s (%s)", tostring(cur and cur.title), tostring(cur and cur.level))
+  -- El asistente lo sigue: la franja de nivel dice el avance
+  A.Update()
+  local st = A.State()
+  expect_eq(st.profKey, A.BATCH, "lo que sigue el asistente")
+  expect_eq(st.line and st.line.level, "0/15", "la franja de nivel del banner")
+  -- Todo fabricado y en las bolsas: anunciar
+  line.done = 15
+  BAGS[LIGHT_LEATHER], BAGS[kit] = 0, 15
+  cur = BatchCurrent()
+  expect(cur and cur.saleRow == "ah" and cur.title:find("15", 1, true),
+    "con todo fabricado el paso no es anunciar los 15: %s", tostring(cur and cur.title))
+  -- Con la AH abierta, el clic los anuncia al precio del lote
+  ES.ahOpen = true
+  local posted
+  local post = ES.AuctionSell.Post
+  ES.AuctionSell.Post = function(itemID, n, unit) posted = { itemID, n, unit } end
+  cur = BatchCurrent()
+  if cur and cur.onClick then cur.onClick() end
+  ES.AuctionSell.Post = post
+  ES.ahOpen = nil
+  expect(posted and posted[1] == kit and posted[2] == 15, "el clic no anuncia los 15 kits")
+end)
+
+test("lote en el asistente: el paso de fabricar un material no lleva el avance del objeto final", function()
+  A = ES.Assistant
+  local line = KitBatch()
+  -- El kit se hace con Bolt of Linen Cloth que fabricas tú (en el simulacro, uno por kit)
+  line.made = { { itemID = 2996, recipeID = 2963, per = 1 } }
+  KNOWN_SPELLS[2963] = true
+  BAGS[LIGHT_LEATHER], BAGS[2996] = 15, 0
+  local made, kit
+  for _, l in ipairs(ES:BatchLines({ buy = true }) or {}) do
+    if l.batchMade and l.item == 2996 then made = l end
+    if l.batchLine == line then kit = l end
+  end
+  made = expect(made, "sin paso de fabricar el material")
+  kit = expect(kit, "sin paso de fabricar el kit")
+  if not (made and kit) then return end
+  expect_eq(made.level, "", "el nivel del paso del material (vacío: sin el avance del kit, pero paso)")
+  expect_eq(kit.level, "0/15", "el avance en el paso del kit")
+  -- El asistente lo enseña como paso (solo cuenta las filas con nivel)
+  A.Update()
+  local cur = A.State().line
+  expect(cur and cur.item == 2996, "el paso actual del asistente no es fabricar el material: %s", tostring(cur and cur.title))
+end)
+
+test("lote en el asistente: el material que contaba con que llevabas y ya no está sale como paso de fabricarlo", function()
+  A = ES.Assistant
+  -- Una receta de Sastrería con Bolt of Linen Cloth (2996), que se fabrica con otra receta
+  local T, BOLT = ES.Data.Tailoring.recipes, 2996
+  local boltRecipe, robe, per
+  for id, r in pairs(T) do
+    if r.out and r.out[1] == BOLT and r.r and #r.r > 0 and (not boltRecipe or id < boltRecipe) then boltRecipe = id end
+  end
+  for id, r in pairs(T) do
+    for _, rq in ipairs(r.r or {}) do
+      if rq[1] == BOLT and r.out and r.out[1] ~= BOLT and (not robe or id < robe) then robe, per = id, rq[2] end
+    end
+  end
+  boltRecipe, robe = expect(boltRecipe, "sin receta de Bolt of Linen Cloth"), expect(robe, "sin receta que use Bolt of Linen Cloth")
+  if not (boltRecipe and robe) then return end
+  KNOWN_SPELLS[boltRecipe], KNOWN_SPELLS[robe] = true, true
+  -- Al empezar el lote las llevabas: la línea ni las compra ni las fabrica
+  local line = { recipeID = robe, profKey = "Tailoring", itemID = T[robe].out[1], qty = 1, crafts = 2, done = 0,
+    sellWhere = "ah", price = 1000, have0 = 0, buy = {}, made = {} }
+  ES.charData.batch = { started = NOW, scanTime = NOW, lines = { line } }
+  for _, rq in ipairs(T[robe].r) do BAGS[rq[1]] = 100 end
+  BAGS[BOLT] = 0
+  local made
+  for _, l in ipairs(ES:BatchLines({ buy = true }) or {}) do
+    if l.batchMade and l.item == BOLT then made = l end
+  end
+  made = expect(made, "sin las Bolt of Linen Cloth en las bolsas no sale el paso de fabricarlas")
+  local outPer = math.max(1, T[boltRecipe].out[2] or 1)
+  if made then
+    expect_eq(made.stepRecipe, boltRecipe, "la receta del paso")
+    expect_eq(made.craftCount, math.ceil(per * 2 / outPer - 0.001), "cuántas fabricar")
+    A.Update()
+    local cur = A.State().line
+    expect(cur and cur.item == BOLT, "el paso actual del asistente no es fabricar las bolts: %s", tostring(cur and cur.title))
+  end
+  -- Con las que hacen falta en las bolsas, no
+  BAGS[BOLT] = per * 2
+  for _, l in ipairs(ES:BatchLines({ buy = true }) or {}) do
+    expect(not (l.batchMade and l.item == BOLT), "con las bolts en las bolsas sigue el paso de fabricarlas")
+  end
+  ES.charData.batch = nil
+end)
+
+test("lote terminado: el asistente acaba con un paso que lo dice y el beneficio previsto", function()
+  A = ES.Assistant
+  local line = KitBatch()
+  line.profit = 12345
+  A.Update()
+  expect_eq(A.State().profKey, A.BATCH, "con el lote empezado")
+  ES.Earn.StopBatch(true)
+  A.Update()
+  expect(A.Frame():IsShown(), "al terminar el lote el asistente se va sin decirlo")
+  local cur = A.State().line
+  expect(cur and cur.batchDone, "el último paso no es el de lote terminado: %s", tostring(cur and cur.title))
+  if cur then
+    expect_eq(cur.title, ES.L["Lote terminado"], "título del último paso")
+    expect(tostring(cur.sub):find(ES.Money(12345), 1, true), "el último paso no dice el beneficio previsto: %s", tostring(cur.sub))
+  end
+  -- Con la X se va y no vuelve
+  A.Close()
+  A.Update()
+  expect(not A.Frame():IsShown(), "cerrado con la X, el paso de lote terminado vuelve")
+  ES.charData.lastBatch = nil
+end)
+
+-- Anunciar el lote al precio del último escaneo (openspec batch-post-current-price) -----
+
+-- Precio del kit en el escaneo (nil: el escaneo no lo tiene)
+local function KitScan(kit, price)
+  ES.db.scans = ES.db.scans or {}
+  local key = ES:RealmKey()
+  ES.db.scans[key] = ES.db.scans[key] or { time = NOW, items = {} }
+  ES.db.scans[key].items[kit] = price and { listings = 5, quantity = 50, minUnit = price, avgUnit = price, sellers = 3,
+    topShare = 0.3, median = price, ladder = { price, 50 } } or nil
+end
+-- Lote de kits empezado a 50s, todo fabricado, 5 en las bolsas y la AH abierta: la fila de
+-- anunciar con el kit a `price` en el escaneo, y a cuánto los anuncia su clic
+local function KitSaleRow(price)
+  local line, kit = KitBatch()
+  line.price, line.done = 5000, 15
+  BAGS[LIGHT_LEATHER], BAGS[kit] = 0, 5
+  KitScan(kit, price)
+  ES.ahOpen = true
+  local posted
+  local post = ES.AuctionSell.Post
+  ES.AuctionSell.Post = function(itemID, n, unit) posted = { itemID = itemID, n = n, unit = unit } end
+  local ok, cur = pcall(BatchCurrent)
+  if ok and cur and cur.onClick then ok, cur = pcall(function() cur.onClick() return cur end) end
+  ES.AuctionSell.Post = post
+  ES.ahOpen = nil
+  if not ok then error(cur, 0) end
+  expect(cur and cur.saleRow == "ah", "el paso no es anunciar los kits: %s", tostring(cur and cur.title))
+  return cur, posted or {}
+end
+local function Orange(s) return tostring(s or ""):find("|cffff9933", 1, true) ~= nil end
+local DROPPED_TIP = "Ha bajado desde que empezaste el lote: se anuncia al precio del último escaneo para que se venda. Lo que dice Ganar dinero del lote sigue siendo lo que esperabas al empezarlo."
+-- Las líneas que añade el tooltip de una fila
+local function TooltipLines(fn, ...)
+  local lines = {}
+  local add, add2 = GameTooltip.AddLine, GameTooltip.AddDoubleLine
+  GameTooltip.AddLine = function(_, t) lines[#lines + 1] = tostring(t) end
+  GameTooltip.AddDoubleLine = function(_, a, b) lines[#lines + 1] = tostring(a) .. " | " .. tostring(b) end
+  local ok, err = pcall(fn, ...)
+  GameTooltip.AddLine, GameTooltip.AddDoubleLine = add, add2
+  if not ok then error(err, 0) end
+  return table.concat(lines, "\n")
+end
+
+test("lote: se anuncia al precio del último escaneo, no al de cuando empezaste", function()
+  -- Escaneo nuevo con la más barata a 45s: a 44s 99c, no a 50s
+  local cur, posted = KitSaleRow(4500)
+  expect_eq(posted.unit, 4499, "precio del anuncio con la más barata a 45s")
+  expect_eq(posted.n, 5, "kits anunciados")
+  expect(tostring(cur.bannerSub):find(ES.Money(4499), 1, true), "el texto del clic no dice 44s 99c: %s", tostring(cur.bannerSub))
+  -- El escaneo no tiene el kit: al de cuando empezaste
+  cur, posted = KitSaleRow(nil)
+  expect_eq(posted.unit, 5000, "precio del anuncio sin el kit en el escaneo")
+end)
+
+test("lote: la fila de anunciar avisa si el precio ha bajado desde que empezaste", function()
+  local cur, posted = KitSaleRow(4500)
+  expect(Orange(cur.sub) and cur.sub:find(ES.Money(4499), 1, true) and cur.sub:find(ES.Money(5000), 1, true),
+    "la fila no dice el precio de ahora y el de entonces en naranja: %s", tostring(cur.sub))
+  expect_eq(posted.unit, 4499, "con el aviso se puede anunciar igual")
+  local tip = TooltipLines(cur.tooltip, {})
+  expect(tip:find(ES.L[DROPPED_TIP], 1, true), "el tooltip no explica el aviso:\n%s", tip)
+  -- Más alto que al empezar: sin aviso
+  cur = KitSaleRow(6000)
+  expect(not Orange(cur.sub) and cur.sub:find(ES.Money(5999), 1, true), "con el precio más alto, aviso o precio mal: %s", tostring(cur.sub))
+  tip = TooltipLines(cur.tooltip, {})
+  expect(not tip:find(ES.L[DROPPED_TIP], 1, true), "con el precio más alto, el tooltip avisa")
+end)
+
+test("lote: anunciar usa el precio del escaneo que acabó después de pintar el paso", function()
+  -- La fila, pintada con la más barata a 50s (anuncia a 49s 99c)
+  local cur = KitSaleRow(5000)
+  local kit = cur and cur.item
+  if not (kit and cur.onClick) then return end
+  expect(tostring(cur.bannerSub):find(ES.Money(4999), 1, true), "la fila no se pintó a 49s 99c: %s", tostring(cur.bannerSub))
+  -- Acaba un escaneo nuevo con la más barata a 40s y no se vuelve a pintar la fila
+  ES.db.scans[ES:RealmKey()] = { time = NOW + 60, items = {} }
+  KitScan(kit, 4000)
+  local posted
+  local post = ES.AuctionSell.Post
+  ES.AuctionSell.Post = function(itemID, n, unit) posted = { itemID = itemID, n = n, unit = unit } end
+  ES.ahOpen = true
+  local ok, err = pcall(cur.onClick)
+  ES.AuctionSell.Post = post
+  ES.ahOpen = nil
+  if not ok then error(err, 0) end
+  posted = expect(posted, "el clic no anuncia nada")
+  if posted then
+    expect_eq(posted.unit, 3999, "precio del anuncio tras el escaneo nuevo (más barata a 40s)")
+    expect_eq(posted.n, 5, "kits anunciados")
+  end
+end)
+
+test("lote: las subastas del asistente duran lo del selector de arriba (2 h por defecto)", function()
+  A = ES.Assistant
+  local function PostedHours(price)
+    local cur = KitSaleRow(price)
+    local hours
+    local post = ES.AuctionSell.Post
+    ES.AuctionSell.Post = function(itemID, n, unit, h) hours = h end
+    ES.ahOpen = true
+    local ok, err = pcall(cur.onClick)
+    ES.AuctionSell.Post, ES.ahOpen = post, nil
+    if not ok then error(err, 0) end
+    return hours
+  end
+  ES.db.assistant = ES.db.assistant or {}
+  ES.db.assistant.batchHours = nil
+  expect_eq(PostedHours(5000), 2, "duración por defecto")
+  A.Update()
+  local dur = expect(A.Frame().duration, "sin selector de duración")
+  if not dur then return end
+  expect(dur.buttons[1].active and not dur.buttons[3].active, "el de 2 h no sale como el de ahora")
+  dur.buttons[3]._scripts.OnClick(dur.buttons[3])
+  expect_eq(A.BatchHours(), 24, "tras pulsar 24 h")
+  expect(dur.buttons[3].active, "el de 24 h no sale como el de ahora")
+  expect_eq(PostedHours(5000), 24, "duración tras elegir 24 h")
+  dur.buttons[2]._scripts.OnClick(dur.buttons[2])
+  expect_eq(PostedHours(5000), 8, "duración tras elegir 8 h")
+  ES.db.assistant.batchHours = nil
+end)
+
+test("el asistente sigue lo último que empezaste: la ruta, el lote y otra vez la ruta", function()
+  A = ES.Assistant
+  StartRoute("Tailoring", 1, 75)
+  A.Update()
+  expect_eq(A.State().profKey, "Tailoring", "con la ruta empezada")
+  local top = A.Frame().topTab
+  -- (el simulacro no guarda los tamaños: se apunta el último SetWidth)
+  local width
+  local setWidth = top.SetWidth
+  top.SetWidth = function(self, w) width = w return setWidth(self, w) end
+  A.FitTopTab()
+  local routeW = width
+  expect(A.Frame().mode:IsShown(), "sin el selector por tramos / ruta entera con la ruta")
+  local lock = ES:RouteLock("Tailoring")
+  KitBatch((lock.started or NOW) + 1)
+  A.Update()
+  expect_eq(A.State().profKey, A.BATCH, "con el lote empezado después")
+  -- El lote no tiene modo de compra: en su sitio, la duración de sus subastas
+  expect(not A.Frame().mode:IsShown(), "el selector por tramos / ruta entera sale con el lote")
+  expect(A.Frame().duration:IsShown(), "sin el selector de duración con el lote")
+  expect(width ~= routeW, "con el lote, la pestaña de arriba no se ajusta al selector de duración")
+  -- La X se guarda en el lote
+  A.Close()
+  A.Update()
+  expect(not A.Frame():IsShown(), "cerrado con la X, el asistente vuelve a salir con el lote")
+  expect_eq(ES.charData.batch.assistantHidden, ES.charData.batch.started, "la X guardada en el lote")
+  ES.Earn.StopBatch()
+  A.Update()
+  expect_eq(A.State().profKey, "Tailoring", "al dejar el lote")
+  expect(A.Frame():IsShown(), "al dejar el lote el asistente no vuelve a la ruta")
+  expect_eq(width, routeW, "al volver a la ruta, el ancho de la pestaña de arriba")
+  expect(not A.Frame().duration:IsShown(), "el selector de duración sigue con la ruta")
+  top.SetWidth = setWidth
+end, { state = "scan" })
+
+test("el botón del asistente en Ganar dinero lo vuelve a abrir con el lote tras cerrarlo con la X", function()
+  A = ES.Assistant
+  OpenPage("money")
+  ES:RenderEarn()
+  local page = ES.earnPage
+  expect(not page.assistButton:IsShown(), "el botón del asistente sale sin lote empezado")
+  -- Una ruta empezada después del lote: el botón abre el lote igual
+  KitBatch(NOW - 10)
+  StartRoute("Tailoring", 1, 75)
+  OpenPage("money") -- (empezar la ruta abre su página)
+  ES:RenderEarn()
+  expect(page.assistButton:IsShown(), "sin botón del asistente con el lote empezado")
+  A.Update()
+  expect_eq(A.State().profKey, "Tailoring", "antes de pulsarlo sigue la ruta, la última empezada")
+  page.assistButton._scripts.OnClick(page.assistButton)
+  expect_eq(A.State().profKey, A.BATCH, "pulsarlo no pasa al lote")
+  expect(A.Frame():IsShown(), "pulsarlo no abre el asistente")
+  -- Cerrado con la X: el botón lo vuelve a abrir
+  A.Close()
+  A.Update()
+  expect(not A.Frame():IsShown(), "cerrado con la X, el asistente sigue a la vista")
+  page.assistButton._scripts.OnClick(page.assistButton)
+  expect(A.Frame():IsShown(), "tras la X, el botón no lo vuelve a abrir")
+  expect_eq(A.State().profKey, A.BATCH, "tras la X, lo que sigue")
+  -- Otra vez: lo cierra
+  page.assistButton._scripts.OnClick(page.assistButton)
+  expect(not A.Frame():IsShown(), "pulsarlo otra vez no lo cierra")
+  ES.Earn.StopBatch()
+  ES:RenderEarn()
+  expect(not page.assistButton:IsShown(), "el botón del asistente sigue tras dejar el lote")
+end, { state = "scan" })

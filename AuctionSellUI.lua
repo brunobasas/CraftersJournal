@@ -63,6 +63,26 @@ function Sell.Post(itemID, n, unit, hours, done, warn)
     ES.Ledger:PostOnAH(itemID, n, unit, hours)
     if done then done() end
   end
+  -- Precios viejos (Ledger.OLD_PRICES, una hora): antes de anunciar, ¿igual o escaneas
+  -- antes? Otros pueden haber bajado el precio. Un solo diálogo: dice también cuántas y a
+  -- qué precio (encadenar dos diálogos no se puede: el segundo se cerraba con el primero).
+  -- Su casilla "No volver a mostrar" apaga ES.db.noOldPricesConfirm (Options.lua)
+  local state, hoursOld
+  if ES.Ledger.PostPriceState then state, hoursOld = ES.Ledger:PostPriceState() end
+  if state == "old" and not ES.db.noOldPricesConfirm then
+    ES:Confirm({
+      key = "noOldPricesConfirm", title = L["Precios de la AH viejos"],
+      text = string.format(L["El último escaneo es de hace %d h: otros vendedores pueden haber bajado el precio."], math.max(1, hoursOld or 1))
+        .. "\n\n" .. string.format(L["¿Anunciar %d × %s a %s cada uno (%d h)?"], n,
+          (ES.UI.ItemLabel(itemID, "#" .. itemID)), ES.Money(ES.Ledger.PostPrice(unit)), hours or 24),
+      extra = 30, warn = warn,
+      yes = L["Anunciar igual"], no = L["Escanear antes"],
+      onYes = Post,
+      onNo = function() if ES.Scanner then ES.Scanner:Start() end end,
+      closeOn = "AUCTION_HOUSE_CLOSED",
+    })
+    return
+  end
   -- Sin confirmar: una sola unidad (un clic sin querer no hace daño), o si ahora no se
   -- puede (escaneando: PostOnAH ya lo dice)
   if n <= 1 or ES.db.noPostConfirm or (ES.Scanner and ES.Scanner:IsBusy()) then
