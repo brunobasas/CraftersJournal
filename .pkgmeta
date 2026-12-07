@@ -31,3 +31,7 @@ ignore:
   # Bancos del asistente de ruta (A.BANK, apagado): aún solo en la copia de desarrollo.
   # Su línea del .toc también va dentro de #@do-not-package@. El asistente se publica (beta)
   - Data/Bankers.lua
+  # Dónde salen bichos, vetas y hierbas (solo lo usa Farmeo, que aún solo existe con
+  # DevTools.lua): 431 KB que se cargarían sin usarse. Su línea del .toc también va dentro
+  # de #@do-not-package@. Se quitan las dos cosas cuando se publique Farmeo
+  - Data/FarmSpawns.lua

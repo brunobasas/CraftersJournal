@@ -174,6 +174,34 @@ test("lo publicado (sin DevTools.lua): ni pestaña de Farmeo ni botón Exportar 
   expect(not keys.noFarmZoneNotice, "la opción del aviso de zona de farmeo sale en las opciones")
 end, { boot = false })
 
+-- Los datos de dónde salen bichos y nodos (Data/FarmSpawns.lua, 431 KB) solo los usa
+-- Farmeo: no van en el zip (el .toc los lleva dentro de #@do-not-package@ y .pkgmeta y
+-- tools/package.py los ignoran). Sin ellos, el addon carga y abre igual
+local function ReadFile(path)
+  local f = assert(io.open(ADDON_DIR .. "/" .. path, "r"))
+  local s = f:read("*a")
+  f:close()
+  return s
+end
+
+test("lo publicado no lleva Data/FarmSpawns.lua (sigue en el repo) y arranca sin él", function()
+  local toc = ReadFile("CraftersJournal.toc")
+  local packaged = toc:gsub("#@do%-not%-package@.-#@end%-do%-not%-package@", "")
+  expect(toc:find("Data\\FarmSpawns.lua", 1, true), "Data\\FarmSpawns.lua ya no está en el .toc (la copia de desarrollo lo necesita)")
+  expect(not packaged:find("FarmSpawns", 1, true), "Data\\FarmSpawns.lua va en el .toc publicado")
+  expect(ReadFile(".pkgmeta"):find("%- Data/FarmSpawns%.lua"), ".pkgmeta no ignora Data/FarmSpawns.lua")
+  expect(ReadFile("tools/package.py"):find('"Data/FarmSpawns.lua"', 1, true), "tools/package.py no ignora Data/FarmSpawns.lua")
+  -- Como el zip: sin DevTools.lua ni los datos
+  ES.devToolsLoaded, ES.DevCommand = nil, nil
+  ES.Data.FarmSpawns, ES.Data.FarmDrops = nil, nil
+  Boot("full")
+  VisitAllTabs(true)
+  no_error(function()
+    ES.FarmData.SpotMobs(1446, "mining", { 2770 })
+    ES.FarmData.SpotMobs(1446, "mobs", { 2589 }, { [5419] = 3 })
+  end)
+end, { boot = false })
+
 test("la copia del desarrollador (con DevTools.lua): con Farmeo y el botón Exportar a la web", function()
   Boot("full")
   expect(ES.devToolsLoaded, "las pruebas no cargan DevTools.lua")

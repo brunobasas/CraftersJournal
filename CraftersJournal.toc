@@ -27,7 +27,10 @@ Data\Cooking.lua
 Data\FirstAid.lua
 Data\Mining.lua
 Data\Sources.lua
+#@do-not-package@
+# Solo para Farmeo (en desarrollo): vuelve al paquete cuando se publique (y en .pkgmeta)
 Data\FarmSpawns.lua
+#@end-do-not-package@
 Data\MatVendors.lua
 Data\Crates.lua
 Data\Names_esES.lua
