@@ -11,3 +11,5 @@ openspec/
 .agents/
 .claude/skills/
 .claude/settings.local.json
+# Worktrees locales de Claude Code
+.claude/worktrees/
