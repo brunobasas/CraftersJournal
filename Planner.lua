@@ -1217,10 +1217,9 @@ local MAX_CRAFT_DEPTH = 3
 local EPS = 1e-6
 
 -- Probabilidad clásica de subir punto. Naranja es el 100% y gris no da puntos.
--- SKILL_BONUS (Working Overtime) está a 0: las rutas no lo cuentan hasta que se sepa
--- cómo lo aplica el juego (ver ES.COUNT_OVERTIME en Core.lua). Si se activa, aquí
--- multiplica (×1,16 con 4 rangos): sumado, al final del verde un 3% pasaba a 19% y la
--- ruta pedía menos de la mitad de las fabricaciones (CurseForge: "casi el triple")
+-- SKILL_BONUS (Working Overtime, ES:UpdateSkillUpBonus en Core.lua) multiplica
+-- (×1,16 con 4 rangos), como lo mide SkillUp Forever #741: sumado, al final del verde
+-- un 3% pasaba a 19% y la ruta pedía menos de la mitad de las fabricaciones
 Planner.SKILL_BONUS = 0
 function Planner.Chance(t, skill)
   local yellow, grey = t[2], t[4]
