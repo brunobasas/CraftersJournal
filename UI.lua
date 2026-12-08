@@ -193,7 +193,7 @@ local function CreateMainFrame()
 
   -- Working Overtime activo (talento de legado, ES:UpdateSkillUpBonus): su icono y una
   -- etiqueta junto al título, en las páginas de rutas. Su tooltip dice si las rutas lo
-  -- cuentan (ES.COUNT_OVERTIME; por ahora no) y que comprar por tramos lo compensa
+  -- cuentan (ES.COUNT_OVERTIME) o, si no, que comprar por tramos lo compensa
   local ot = CreateFrame("Frame", nil, f)
   ot:SetSize(200, 22)
   ot:EnableMouse(true)

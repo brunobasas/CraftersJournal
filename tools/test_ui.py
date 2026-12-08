@@ -3544,7 +3544,7 @@ step("lista de la compra: cuenta lo que hicieron pasos anteriores", function()
   end
   assert(need[item] < made + per, string.format("la lista pide %d hechos antes y solo se hicieron %.1f (fabricaciones de %d)", need[item], made, per))
 end)
-step("Working Overtime: se lee del árbol de legado (las rutas aún no lo cuentan)", function()
+step("Working Overtime: se lee del árbol de legado y las rutas lo cuentan multiplicando", function()
   -- Árbol de legado simulado como lo da C_Traits (sistema 45): un nodo con el talento
   local savedT, savedName, savedGSI, savedPrint = C_Traits, C_Spell, GetSpellInfo, ES.Print
   local rank = 5
@@ -3561,14 +3561,16 @@ step("Working Overtime: se lee del árbol de legado (las rutas aún no lo cuenta
   ES.db.overtimeSpell = nil
   local r, spell = ES:ReadWorkingOvertime()
   assert(r == 5 and spell == 999001 and ES.db.overtimeSpell == 999001, "rango y hechizo de Working Overtime: " .. tostring(r))
-  -- Por ahora las rutas NO lo cuentan (ES.COUNT_OVERTIME = false): se lee el rango para
-  -- el indicador, pero la probabilidad no cambia
+  -- Con ES.COUNT_OVERTIME = false (apagado a mano) se lee el rango para el indicador,
+  -- pero la probabilidad no cambia
+  assert(ES.COUNT_OVERTIME == true, "las rutas cuentan Working Overtime por defecto")
+  ES.COUNT_OVERTIME = false
   local t = { 1, 100, 125, 150 }
   ES.Planner.SKILL_BONUS = 0
   ES:UpdateSkillUpBonus()
   assert(ES.overtimeRank == 5 and ES.Planner.SKILL_BONUS == 0, "sin contarlo, el rango no cambia las rutas: " .. ES.Planner.SKILL_BONUS)
   assert(math.abs(ES.Planner.Chance(t, 125) - 0.50) < 1e-9, "sin contarlo, verde al 50% se queda en 50%")
-  -- Si se activa, multiplica (×1,20), no suma: 50% -> 60%; al final del verde, 2% -> 2,4%
+  -- Por defecto multiplica (×1,20), no suma: 50% -> 60%; al final del verde, 2% -> 2,4%
   -- (sumado daba 22%: la ruta pedía menos de la mitad de las fabricaciones)
   ES.COUNT_OVERTIME = true
   ES:UpdateSkillUpBonus()
@@ -3581,7 +3583,12 @@ step("Working Overtime: se lee del árbol de legado (las rutas aún no lo cuenta
   rank = 0
   ES:UpdateSkillUpBonus()
   assert(ES.Planner.SKILL_BONUS == 0 and ES:PlanKey("Leatherworking", 1, 150, nil) ~= keyWith, "sin el talento: otra clave de ruta")
-  ES.COUNT_OVERTIME = false
+  -- Un rango: ×1,04 (verde al 50% -> 52%)
+  rank = 1
+  ES:UpdateSkillUpBonus()
+  assert(math.abs(ES.Planner.Chance(t, 125) - 0.52) < 1e-9, "rango 1, verde al 50% -> 52%: " .. ES.Planner.Chance(t, 125))
+  rank = 0
+  ES:UpdateSkillUpBonus()
   -- Indicador en la cabecera (sin comando: se lee del juego): con rango, icono y
   -- "Working Overtime +12%" en las páginas de rutas; sin rango, nada
   local mf = ES:GetMainFrame()

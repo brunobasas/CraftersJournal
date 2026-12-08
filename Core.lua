@@ -431,14 +431,16 @@ end
 -- talento Diplomat: el nodo cuyo hechizo es Working Overtime, y su rango comprado.
 -- Se reconoce por su hechizo (1225451) o, si cambiara, por
 -- el nombre; el ID encontrado se guarda (ES.db.overtimeSpell).
--- LAS RUTAS NO LO CUENTAN POR AHORA: ninguna fuente dice si suma o multiplica
--- ("Aura #657", valores 4/8/12/16/20), y en verde la diferencia es enorme.
--- Sumado, la ruta prometía menos de la mitad de las fabricaciones (CurseForge: "casi
--- el triple"). Sin contarlo, quien lo tiene necesita algunas menos de las que dice
--- la ruta: con la compra por tramos solo le sobra parte de un tramo. Se lee el rango
--- para el indicador; cuando se sepa cómo funciona, COUNT_OVERTIME = true y Planner.Chance
+-- LAS RUTAS LO CUENTAN, MULTIPLICANDO: la probabilidad base x (1 + 0,04 x rango), no
+-- sumando puntos. Medido: 408 fabricaciones amarillas y verdes a 5/5 (SkillUp Forever
+-- #741, https://github.com/cjber/skillup-forever/issues/741, CSV en
+-- https://gist.github.com/jp7312/e7961014d2f5b43617263ed67e9ebc50) dan x1,20 (IC 95%
+-- 1,11-1,24); +20 puntos queda a z = -5 y da por seguro un fallo registrado (Wicked
+-- Leather Belt a 299, base 80%). Sumado, la ruta prometía menos de la mitad de las
+-- fabricaciones (CurseForge: "casi el triple"). Los rangos 1-4 se extrapolan de la
+-- curva del juego (4/8/12/16/20). COUNT_OVERTIME = false lo vuelve a dejar fuera
 ---------------------------------------------------------------------------
-ES.COUNT_OVERTIME = false
+ES.COUNT_OVERTIME = true
 local LEGACY_SYSTEM_ID = 45
 local OVERTIME_SPELL = 1225451
 local OVERTIME_NAME = "Working Overtime"
