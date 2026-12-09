@@ -1,22 +1,22 @@
 {
- "millones de instrucciones 1-300 Alchemy": 154.2,
- "millones de instrucciones 1-300 Blacksmithing": 506.9,
- "millones de instrucciones 1-300 Blacksmithing de un minero": 591.7,
- "millones de instrucciones 1-300 Cooking": 66.3,
- "millones de instrucciones 1-300 Enchanting": 143.2,
- "millones de instrucciones 1-300 Engineering": 730.5,
- "millones de instrucciones 1-300 FirstAid": 25.3,
- "millones de instrucciones 1-300 Leatherworking": 527.9,
- "millones de instrucciones 1-300 Tailoring": 712.9,
- "pasadas 1-300 Alchemy": 351,
+ "millones de instrucciones 1-300 Alchemy": 150.5,
+ "millones de instrucciones 1-300 Blacksmithing": 507.7,
+ "millones de instrucciones 1-300 Blacksmithing de un minero": 592.4,
+ "millones de instrucciones 1-300 Cooking": 85.1,
+ "millones de instrucciones 1-300 Enchanting": 143.4,
+ "millones de instrucciones 1-300 Engineering": 732.1,
+ "millones de instrucciones 1-300 FirstAid": 25.4,
+ "millones de instrucciones 1-300 Leatherworking": 343.5,
+ "millones de instrucciones 1-300 Tailoring": 451,
+ "pasadas 1-300 Alchemy": 348,
  "pasadas 1-300 Blacksmithing": 1160,
  "pasadas 1-300 Blacksmithing de un minero": 1106,
- "pasadas 1-300 Cooking": 158,
+ "pasadas 1-300 Cooking": 234,
  "pasadas 1-300 Enchanting": 315,
  "pasadas 1-300 Engineering": 1803,
  "pasadas 1-300 FirstAid": 93,
- "pasadas 1-300 Leatherworking": 1102,
- "pasadas 1-300 Tailoring": 1476,
+ "pasadas 1-300 Leatherworking": 776,
+ "pasadas 1-300 Tailoring": 873,
  "ruta 1-300 Alchemy": {
   "fees": 90200,
   "net": 154571,
@@ -67,19 +67,21 @@
   "steps": 18
  },
  "ruta 1-300 Cooking": {
-  "fees": 30810,
-  "net": -46194,
+  "fees": 31331,
+  "net": -48738,
   "reached": 300,
-  "reagents": 86829,
+  "reagents": 90955,
   "recipes": [
-   "1-65 Slitherskin Mackerel ×72",
-   "65-100 Rainbow Fin Albacore ×37",
+   "1-25 Slitherskin Mackerel ×24",
+   "25-45 Skywall Souffle ×55",
+   "45-52 Pincer Bites ×17",
+   "52-100 Rainbow Fin Albacore ×50",
    "100-175 Seasoned Wolf Kabob ×120",
    "175-255 Jungle Stew ×212",
    "255-300 Spotted Yellowtail ×90"
   ],
-  "resale": 163833,
-  "steps": 5
+  "resale": 171024,
+  "steps": 7
  },
  "ruta 1-300 Enchanting": {
   "fees": 64750,
@@ -142,10 +144,10 @@
   "steps": 6
  },
  "ruta 1-300 Leatherworking": {
-  "fees": 136000,
-  "net": 1592484,
+  "fees": 128500,
+  "net": 1629483,
   "reached": 300,
-  "reagents": 2768267,
+  "reagents": 2944820,
   "recipes": [
    "1-35 Light Armor Kit ×35",
    "35-58 Cured Light Hide ×25",
@@ -155,18 +157,15 @@
    "132-139 Cured Heavy Hide ×8",
    "139-150 Hillman's Leather Gloves ×12",
    "150-180 Dusky Leather Armor ×34",
-   "180-194 Guardian Gloves ×17",
-   "194-203 Thick Armor Kit ×11",
-   "203-213 Mystic Thick Armor Kit ×12",
-   "213-225 Nightscape Pants ×12",
-   "225-232 Cured Rugged Hide ×11",
-   "232-235 Nightscape Pants ×6",
+   "180-195 Guardian Gloves ×19",
+   "195-210 Nightscape Headband ×19",
+   "210-235 Nightscape Pants ×29",
    "235-265 Wicked Leather Gauntlets ×34",
    "265-270 Runic Leather Headband ×5",
    "270-300 Heavy Scorpid Helm ×34"
   ],
-  "resale": 1311783,
-  "steps": 17
+  "resale": 1443837,
+  "steps": 14
  },
  "ruta 1-300 Tailoring": {
   "fees": 205350,

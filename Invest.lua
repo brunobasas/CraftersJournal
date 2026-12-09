@@ -15,8 +15,12 @@ local _, ES = ...
 -- ES.db.invest = { account = { [RealmKey] = cartera } }
 -- (una versión de desarrollo tuvo también carteras por personaje, invest.chars: no se
 -- leen)
--- cartera = { [itemID] = { moves = { { t, kind = "buy"|"sell", n, unit, total? }, ... } } }
+-- cartera = { [itemID] = { moves = { { t, kind = "buy"|"sell", n, unit, total?, cut?, mail? }, ... } } }
 --   unit: cobre por unidad; total: el total escrito (si se escribió así), que manda
+--   cut (solo ventas): la comisión que cobró la AH, en cobre, si se sabe (las ventas
+--     apuntadas desde el correo la traen de la factura: InvestMail.lua); sin ella, el 5 %
+--     (Invest.AH_CUT). Una versión anterior del addon no la lee y aplica el 5 %
+--   mail (solo ventas): apuntada desde el correo (para decirlo en su tooltip)
 -- Fabricar con materiales de la cartera (Invest:Craft) apunta dos tipos más, enlazados
 -- por el mismo id `craft` (se borran juntos y no se editan):
 --   en cada material que se gasta: { t, kind = "use", n, unit, craft, into }: sale a la
@@ -62,6 +66,15 @@ end
 -- Cobre por unidad de una línea (unit, o total / n si se escribió el total)
 local function Amount(m) return m.total or m.n * m.unit end
 
+-- La comisión de la AH de una venta: la de la factura si se guardó (cut), si no, el 5 %
+function Invest.SellCut(m)
+  local cut = tonumber(m.cut)
+  if cut and cut >= 0 then return cut end
+  return Amount(m) * Invest.AH_CUT
+end
+-- Lo que cobraste de una venta (neto de la comisión)
+function Invest.SellNet(m) return Amount(m) - Invest.SellCut(m) end
+
 -- Lo que sale de unos movimientos con un precio de ahora (o sin él):
 --   units, cost (de lo que tienes), avg, realized (neto de la comisión), sold, bought,
 --   closed (vendido todo), broken (una venta de más unidades de las que había),
@@ -81,7 +94,7 @@ function Invest.Compute(moves, price)
       else
         local avg = cost / units
         if m.kind == "sell" then
-          realized = realized + amount * (1 - Invest.AH_CUT) - m.n * avg
+          realized = realized + amount - Invest.SellCut(m) - m.n * avg
           sold = sold + m.n
         else
           -- (gastado al fabricar: su coste pasa al producto, no se gana ni se pierde)
@@ -134,11 +147,17 @@ local function MakeMove(kind, n, price, isTotal, t)
 end
 
 -- Apunta una compra o venta. price: cobre (por unidad, o el total si isTotal).
+-- extra (solo ventas): { cut = comisión real en cobre, mail = true } (InvestMail.lua)
 -- Devuelve true, o false y por qué: "qty", "price", "units" (venta de más; y cuántas hay)
-function Invest:Add(itemID, kind, n, price, isTotal)
+function Invest:Add(itemID, kind, n, price, isTotal, extra)
   if type(itemID) ~= "number" then return false, "item" end
   local move, why = MakeMove(kind, n, price, isTotal)
   if not move then return false, why end
+  if move.kind == "sell" and type(extra) == "table" then
+    local cut = tonumber(extra.cut)
+    if cut and cut >= 0 and cut == cut and cut ~= math.huge then move.cut = math.floor(cut + 0.5) end
+    if extra.mail then move.mail = true end
+  end
   local book = Invest.Book()
   local entry = book[itemID]
   if move.kind == "sell" then
@@ -165,6 +184,12 @@ function Invest:Update(itemID, i, n, price, isTotal)
   if old.craft then return false, "craft" end
   local move, why = MakeMove(old.kind, n, price, isTotal, old.t)
   if not move then return false, why end
+  -- Una venta del correo sigue con su comisión, en la misma proporción del total
+  if old.cut then
+    local before = Amount(old)
+    move.cut = before > 0 and math.floor(old.cut * Amount(move) / before + 0.5) or 0
+  end
+  move.mail = old.mail
   local moves = {}
   for k, m in ipairs(entry.moves) do moves[k] = k == i and move or m end
   if Invest.Compute(moves).broken and not Invest.Compute(entry.moves).broken then

@@ -1682,6 +1682,18 @@ function Planner.StationSkill(recipe)
   return st and st.skill and st.skill > 0 and st.skill or nil
 end
 
+-- ¿Pide una estación que no está en la ciudad? (Data/Stations.lua: de campamento de
+-- Forever, como el Fermenter, o de un sitio fijo, como el Black Anvil). Las rutas no las
+-- usan, ni sabiéndolas, ni como paso ni como material intermedio (openspec
+-- route-crafting-stations, opción (a). CurseForge: la ruta mandó hacer Viridian Dye en
+-- Felwood sin decir que pide el Fermenter). Las de yunque, forja y fuego, sí
+-- (`id`: el de la receta, si no lleva recipe.id)
+function Planner.NeedsStation(recipe, id)
+  local list = ES.Data and ES.Data.StationRecipes
+  id = id or recipe and recipe.id
+  return (list and id and list[id] or recipe and recipe.station) and true or false
+end
+
 local BaseLearnSkill
 
 -- Nivel mínimo para aprender la receta, o nil si no la consideramos disponible.
@@ -1689,6 +1701,7 @@ local BaseLearnSkill
 -- hasta ese nivel aunque se aprenda antes, ni sabiéndola: la ruta no la usa antes
 -- (Discord, 0.73.0: Blue Suede Hat de 290 a 300 pedía la Sewing Machine, que se pone a 300)
 function Planner.LearnSkill(recipe, opts)
+  if Planner.NeedsStation(recipe) then return nil end
   local learn = BaseLearnSkill(recipe, opts)
   local need = learn and Planner.StationSkill(recipe)
   if need and need > learn then return need end
@@ -1899,7 +1912,11 @@ local function NewContext(data, opts)
       ctx.foreign, ctx.foreignProf = fp.recipes, fp.prof
       for itemID, ids in pairs(fp.producers) do
         local list = ctx.producers[itemID] or {}
-        for _, id in ipairs(ids) do list[#list + 1] = id end
+        for _, id in ipairs(ids) do
+          -- (las que piden estación, no: ver NeedsStation)
+          local fr = fp.recipes[id]
+          if not Planner.NeedsStation(fr, id) then list[#list + 1] = id end
+        end
         ctx.producers[itemID] = list
       end
     end
@@ -4260,7 +4277,8 @@ end
 -- anunciado, que es lo que tendrías que igualar para vender.
 ---------------------------------------------------------------------------
 -- opts.all: todas las recetas (también las que no puedes conseguir ahora y las
--- que no fabrican objeto, como los encantamientos), para la Colección
+-- que no fabrican objeto, como los encantamientos), para la Colección. opts.noStations:
+-- sin las que piden estación (Ganar dinero)
 function Planner:RecipeMarket(data, opts)
   local o = { from = 1, to = 300, includeScrolls = false, ignoreSupply = true,
     hours = opts.hours, neutral = opts.neutral, sourcedScrolls = opts.sourcedScrolls, noQuests = opts.noQuests,
@@ -4271,7 +4289,11 @@ function Planner:RecipeMarket(data, opts)
   -- "rep": se lista para que veas qué te daría subir la reputación, pero la ruta no la usa
   local OBTAINABLE = { trainer = true, vendor = true, scroll = true, quest = true, ah = true, owned = true, known = true, rep = true }
   for id, r in pairs(data.recipes) do
-    if (r.out or opts.all) and not r.conversion and not r.intermediate then
+    -- opts.noStations (Ganar dinero): sin las que piden una estación de campamento o de
+    -- un sitio fijo (ver NeedsStation; Discord: proponía recetas de cocina que piden una
+    -- estación cara). La Colección sí las lista
+    if (r.out or opts.all) and not r.conversion and not r.intermediate
+        and not (opts.noStations and Planner.NeedsStation(r, id)) then
       local learnCost, learnSource = Planner.LearnCost(ctx, r)
       local basic = learnSource == nil and Planner.LearnSkill(r, o) ~= nil
       -- opts.anySource: también las de fuente desconocida (vista Recetas: que el buscador las encuentre)

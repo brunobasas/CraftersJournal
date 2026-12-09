@@ -2390,6 +2390,9 @@ function ES:CreateProfessionPage(page, profKey)
     GameTooltip:AddDoubleLine(L["Ventas al vendedor"], "-" .. ES.Money(plan.resale), 1, 1, 1, 1, 1, 1)
     GameTooltip:AddDoubleLine(L["Instructor y herramientas"], ES.Money(plan.fees + plan.toolsCost), 1, 1, 1, 1, 1, 1)
     GameTooltip:AddDoubleLine(plan.net <= -0.5 and L["Ganas"] or L["Total"], ES.Money(math.abs(plan.net)), 1, 0.82, 0, 1, 0.82, 0)
+    -- Con qué precios se calculó (tu escaneo o el de la comunidad, y cuánto tienen)
+    local source = ES.CommunityPrices.SourceText(ES:CurrentScan())
+    if source then GameTooltip:AddLine(source) end
     GameTooltip:AddLine(" ")
     AddHowTooltip()
     local t = page.totalAHInfo
@@ -6326,6 +6329,8 @@ end
 
 function ES:RenderPlan(page)
   local plan = page.plan
+  -- El botón Exportar a la web solo sale con una ruta calculada en la página (Export.lua)
+  if self.UpdateExportButton then self:UpdateExportButton() end
 
   -- Calculando la primera ruta: nada que enseñar aún
   local stats = page.stats

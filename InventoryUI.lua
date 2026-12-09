@@ -696,12 +696,14 @@ function ES:RenderInventory()
     lines[#lines + 1] = { section = title }
     for _, e in ipairs(items) do lines[#lines + 1] = Line(e, mode) end
   end
+  -- "No se venden" la primera: ahí se deshace el clic derecho de "no venderlo nunca", y
+  -- al final de la lista nadie la encontraba (CurseForge, en cada versión)
+  Section(L["No se venden"], never, "never")
   Section(L["Ha subido: véndelo ahora"], rising)
   Section(L["Vender en la Casa de Subastas"], ah)
   Section(L["Vender al vendedor"], vendor)
   Section(L["Guardar para tus rutas"], keep, "keep")
   Section(L["No compensa venderlo ahora"], sec.notWorth, "notworth")
-  Section(L["No se venden"], never, "never")
   page.empty:SetText(#lines == 0 and L["No llevas nada que se pueda vender."] or "")
   ES.UI.RenderLines(page, lines)
 end

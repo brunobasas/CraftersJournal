@@ -19,7 +19,7 @@ local Engine = {}
 -- historial de precios y precio justo (History, Market), de dónde sale cada receta y quién enseña cada rango (Waypoints)
 Engine.FILES = {
   "Data/Leatherworking.lua", "Data/Enchanting.lua", "Data/Tailoring.lua", "Data/Blacksmithing.lua",
-  "Data/Alchemy.lua", "Data/Engineering.lua", "Data/Cooking.lua", "Data/FirstAid.lua", "Data/Mining.lua",
+  "Data/Alchemy.lua", "Data/Engineering.lua", "Data/Cooking.lua", "Data/FirstAid.lua", "Data/Mining.lua", "Data/Stations.lua",
   "Data/Sources.lua", "Data/MatVendors.lua", "Data/Crates.lua",
   "History.lua", "Market.lua", "Waypoints.lua", "Planner.lua",
 }

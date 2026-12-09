@@ -26,6 +26,7 @@ Data\Engineering.lua
 Data\Cooking.lua
 Data\FirstAid.lua
 Data\Mining.lua
+Data\Stations.lua
 Data\Sources.lua
 #@do-not-package@
 # Solo para Farmeo (en desarrollo): vuelve al paquete cuando se publique (y en .pkgmeta)
@@ -60,6 +61,7 @@ Shopping.lua
 Collection.lua
 PriceHistory.lua
 Invest.lua
+InvestMail.lua
 Farm.lua
 FarmData.lua
 FarmUI.lua

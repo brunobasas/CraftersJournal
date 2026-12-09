@@ -655,6 +655,7 @@ function ES:SelectPage(key)
   main.navTitle:SetText(main.pageTitles[key] or "")
   self:RefreshOvertimeBadge(key)
   if key == "home" then self:RenderHome() end
+  if self.UpdateExportButton then self:UpdateExportButton() end -- (solo con una ruta en la página)
 end
 
 -- El indicador de Working Overtime: en la portada de profesiones y en cada profesión
@@ -876,8 +877,16 @@ function ES:RefreshScanButtons()
   else
     self.auctionatorRetries = nil
   end
-  local progress
-  if busy then
+  local progress, ahProgress
+  -- (show-whose-ah-scan) El escaneo de otro addon (el automático de Auctionator al abrir
+  -- la AH...) dice de quién es: con solo el % parecía que lo había lanzado el addon
+  local foreign = self.Scanner:ForeignSource()
+  if busy and foreign then
+    local pct = string.format("%d%%", math.floor((self.Scanner.progress or 0) * 100))
+    local who = self.Scanner.ForeignName(foreign)
+    progress = who .. ES.SEP .. pct
+    ahProgress = string.format(L["Leyendo el escaneo de %s: %s"], who, pct)
+  elseif busy then
     progress = string.format("%d%%", math.floor((self.Scanner.progress or 0) * 100))
     if self.Scanner.state == "waiting" and (self.Scanner.waited or 0) > 0 then
       progress = progress .. string.format(ES.SEP .. "%ds", self.Scanner.waited) -- esperando al servidor
@@ -902,7 +911,8 @@ function ES:RefreshScanButtons()
     -- (CurseForge: con la cuenta atrás en gris no había forma de abrirlo desde la AH).
     -- La opción de esconder el botón Escanear no le afecta (solo la cabecera)
     ahButton:SetEnabled(self:IsAuctionHouseOpen())
-    ahButton:SetText(progress and ("Crafter's Journal: " .. progress) or L["Crafter's Journal: Escanear"])
+    ahButton:SetText(ahProgress or progress and ("Crafter's Journal: " .. progress) or L["Crafter's Journal: Escanear"])
+    self:RefreshScanNeed(enabled)
   end
   self:UpdatePostStatus()
   -- Mientras dure el límite, la cuenta atrás avanza cada segundo
@@ -956,13 +966,14 @@ function ES:UpdatePostStatus()
   end
 end
 
--- "Último escaneo: hace 3 min" junto al botón (de la AH activa)
+-- "Precios: tu escaneo · hace 3 min" junto al botón (de la AH activa)
 function ES:UpdateLastScan()
   if not main or not main.lastScan then return end
   local key = self:RealmKey()
   -- (el de la comunidad si es más nuevo que el tuyo: CommunityPrices.lua)
   local scan = self:CurrentScan(key)
   local fail = self:LastScanFail()
+  local tipScan
   -- Sin el botón Escanear (oculto en las opciones, escanea Auctionator), el progreso
   -- sale aquí, como en el botón de encima de la AH: si no, no se veía que escaneaba
   if self.Scanner:IsBusy() and not self:ScanButtonsOn() then
@@ -975,7 +986,14 @@ function ES:UpdateLastScan()
     -- El último intento no acabó: que "hace 2 días" no parezca un escaneo perdido
     main.lastScan:SetText("|cffff9933" .. L["Cancelado · último: "] .. (scan and TimeAgo(scan.time) or L["nunca"]) .. "|r")
   else
-    main.lastScan:SetText(scan and (L["Último escaneo: "] .. TimeAgo(scan.time) .. (scan.community and L[" (comunidad)"] or "")) or L["Sin escanear"])
+    -- «Precios: comunidad · hace 25 min» / «Precios: tu escaneo · hace 3 h», con color
+    -- por edad; el ratón dice de dónde salen (change community-prices-source)
+    main.lastScan:SetText(self.CommunityPrices.SourceText(scan) or L["Sin escanear"])
+    tipScan = scan
+  end
+  main.lastScanScan = tipScan -- (el tooltip de la cabecera, HeaderUI.lua)
+  if main.lastScanHover then
+    main.lastScanHover:SetWidth(math.max(1, main.lastScan:GetStringWidth() or 0))
   end
 end
 
@@ -1017,6 +1035,7 @@ function ES:OnAuctionHouseShow()
       elseif problem then
         GameTooltip:AddLine(problem, 1, 0.6, 0.2, true)
       end
+      ES:AddScanNeedTooltip()
       -- (con Auctionator en modo resumen, su botón no actualiza el addon: este sí)
       if ES.Scanner.AuctionatorSummaryMode() then
         GameTooltip:AddLine(string.format(L["Auctionator está en modo resumen: su botón Escanear no actualiza Crafter's Journal. Usa este botón, o activa en las opciones de Auctionator «%s»."],
@@ -1025,6 +1044,26 @@ function ES:OnAuctionHouseShow()
       GameTooltip:Show()
     end)
     ahButton:SetScript("OnLeave", function() GameTooltip:Hide() end)
+    -- (voluntary-ah-scan) Encima del botón, de dónde salen los precios y cuánto tienen
+    -- (debajo está el botón de cerrar de la AH); y un brillo cuando hace falta escanear
+    ahButton.ageText = ahButton:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+    ahButton.ageText:SetPoint("BOTTOMRIGHT", ahButton, "TOPRIGHT", -4, 2)
+    ahButton.ageText:SetJustifyH("RIGHT")
+    ahButton.ageText:Show()
+    local glow = ahButton:CreateTexture(nil, "OVERLAY")
+    glow:SetPoint("TOPLEFT", ahButton, "TOPLEFT", 2, -2)
+    glow:SetPoint("BOTTOMRIGHT", ahButton, "BOTTOMRIGHT", -2, 2)
+    glow:SetColorTexture(1, 0.82, 0.25, 1)
+    glow:SetBlendMode("ADD")
+    glow:SetAlpha(0)
+    glow:Hide()
+    local ag = glow:CreateAnimationGroup()
+    local up = ag:CreateAnimation("Alpha")
+    up:SetFromAlpha(0) up:SetToAlpha(0.35) up:SetDuration(0.8) up:SetOrder(1)
+    local down = ag:CreateAnimation("Alpha")
+    down:SetFromAlpha(0.35) down:SetToAlpha(0) down:SetDuration(0.8) down:SetOrder(2)
+    ag:SetLooping("REPEAT")
+    ahButton.glow, ahButton.glowAnim = glow, ag
   end
   -- (escondidos si la última AH fue la neutral: vuelven a salir)
   if self.ahListButton then self.ahListButton:Show() end
@@ -1032,6 +1071,56 @@ function ES:OnAuctionHouseShow()
   self.Scanner.statusText = nil
   self:RefreshScanButtons()
   if self.SetupAuctionPanel then self:SetupAuctionPanel(ahFrame) end
+end
+
+-- Escanear es voluntario (voluntary-ah-scan): encima del botón de la AH, de dónde salen
+-- los precios y cuánto tienen; el botón brilla solo si no hay precios o tienen más de
+-- 2 h (ES.SCAN_STALE) y se puede escanear ya (canScan: sin escaneo en curso ni cuenta atrás)
+function ES:RefreshScanNeed(canScan)
+  if not ahButton or not ahButton.ageText then return end
+  local scan, _, stale = self:ScanFreshness()
+  ahButton.ageText:SetText(scan and self.CommunityPrices.SourceText(scan) or L["Sin precios de esta Casa de Subastas"])
+  local glow = (stale and canScan) and true or false
+  if glow ~= ahButton.stale then
+    ahButton.stale = glow
+    if glow then
+      ahButton.glow:Show()
+      ahButton.glowAnim:Play()
+    else
+      ahButton.glowAnim:Stop()
+      ahButton.glow:SetAlpha(0)
+      ahButton.glow:Hide()
+    end
+  end
+end
+
+-- En el tooltip de los botones de escanear: si hace falta escanear y, si Auctionator
+-- escanea solo al abrir la AH, que lo hace (sin cambiar nada suyo)
+-- (show-whose-ah-scan) Mientras se lee el escaneo de otro addon: que no es nuestro
+function ES:AddForeignScanTooltip()
+  local foreign = self.Scanner:ForeignSource()
+  if not foreign then return false end
+  GameTooltip:AddLine(string.format(L["Este escaneo lo ha pedido %s, no Crafter's Journal: el addon solo lee sus datos."],
+    self.Scanner.ForeignName(foreign)), 1, 0.82, 0, true)
+  return true
+end
+
+function ES:AddScanNeedTooltip()
+  self:AddForeignScanTooltip()
+  local scan, _, stale = self:ScanFreshness()
+  if not scan then
+    GameTooltip:AddLine(L["No hay precios de esta Casa de Subastas: escanea para tenerlos."], 1, 0.82, 0, true)
+  elseif stale then
+    GameTooltip:AddLine(string.format(L["Precios de %s: escanea para actualizarlos."], ES.TimeAgo(scan.time)), 1, 0.82, 0, true)
+  else
+    GameTooltip:AddLine(string.format(L["Los precios tienen menos de %d h: no hace falta escanear."], math.floor(ES.SCAN_STALE / 3600)),
+      0.5, 1, 0.5, true)
+  end
+  local minutes = self.Scanner.AuctionatorAutoscan()
+  if minutes then
+    GameTooltip:AddLine(string.format(L["Auctionator escanea solo al abrir la Casa de Subastas (como mucho cada %d min)."], minutes),
+      0.8, 0.8, 0.8, true)
+  end
 end
 
 -- El botón Escanear de la cabecera sale por defecto; la opción «Esconder el botón

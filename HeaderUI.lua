@@ -261,6 +261,14 @@ function ES:CreateHeader(f)
     local lock = ES:ScanButtonsLock()
     if lock then
       GameTooltip:AddLine(lock, 1, 0.6, 0.2, true)
+    elseif ES:AddForeignScanTooltip() then
+      -- (show-whose-ah-scan) el de otro addon: de quién es y, si es el automático de
+      -- Auctionator, cada cuánto salta
+      local minutes = ES.Scanner.AuctionatorAutoscan()
+      if minutes and ES.Scanner:ForeignSource() == "auctionator" then
+        GameTooltip:AddLine(string.format(L["Auctionator escanea solo al abrir la Casa de Subastas (como mucho cada %d min)."], minutes),
+          0.8, 0.8, 0.8, true)
+      end
     elseif ES.Scanner:IsBusy() then
       GameTooltip:AddLine(L["Escaneo en curso."], 0.8, 0.8, 0.8, true)
     elseif wait > 0 then
@@ -297,12 +305,27 @@ function ES:CreateHeader(f)
   scan:SetEnabled(false)
   f.scanButton = scan
 
-  -- "Último escaneo: hace 3 min", en pequeño a la izquierda del botón; se actualiza cada 30 s
+  -- "Precios: tu escaneo · hace 3 min", en pequeño a la izquierda del botón; se actualiza cada 30 s
   f.lastScan = f:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
   f.lastScan:SetPoint("RIGHT", scan, "LEFT", -10, 0)
   f.lastScan:SetWidth(275) -- cabe "Cancelado · último: hace 2 días" (y en ruso)
   f.lastScan:SetJustifyH("RIGHT")
   f.lastScan:SetWordWrap(false)
+  -- De dónde salen los precios (tu escaneo o el de la comunidad) al pasar el ratón por
+  -- encima; del ancho del texto (ES:UpdateLastScan), para no tapar nada de la página
+  local hover = CreateFrame("Frame", nil, f)
+  hover:SetPoint("RIGHT", f.lastScan, "RIGHT", 0, 0)
+  hover:SetSize(1, 16)
+  hover:EnableMouse(true)
+  hover:SetScript("OnEnter", function(self)
+    local s = f.lastScanScan
+    if not s then return end
+    GameTooltip:SetOwner(self, "ANCHOR_BOTTOM")
+    ES.CommunityPrices.AddSourceTooltip(s)
+    GameTooltip:Show()
+  end)
+  hover:SetScript("OnLeave", function() GameTooltip:Hide() end)
+  f.lastScanHover = hover
   local ticker = CreateFrame("Frame", nil, f)
   ticker.elapsed = 0
   ticker:SetScript("OnUpdate", function(self, delta)

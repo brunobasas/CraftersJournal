@@ -158,6 +158,7 @@ end
 -- De dónde sale un precio: "De tu escaneo de hoy" o "Del historial de Auctionator"
 local function SourceText(source, age)
   if source == "auctionator" then return L["Del historial de Auctionator"] end
+  if source == "community" then return string.format(L["De la comunidad, %s"], Age(age or 0)) end
   return string.format(L["De tu escaneo de %s"], Age(age or 0))
 end
 
@@ -267,8 +268,12 @@ local function UpdatePreview(f)
     end
   else
     local cut = total * Invest.AH_CUT
+    -- (corrigiendo una venta del correo: su comisión real, en proporción al total)
+    local old = f.editIndex and Invest:Item(f.itemID).moves[f.editIndex]
+    local real = old and old.cut and (old.total or old.n * old.unit) > 0
+    if real then cut = old.cut * total / (old.total or old.n * old.unit) end
     local net = total - cut
-    rows[2] = { "cut", L["Comisión de la AH (5%)"], RED .. "-" .. Money(cut) .. "|r" }
+    rows[2] = { "cut", real and L["Comisión de la AH"] or L["Comisión de la AH (5%)"], RED .. "-" .. Money(cut) .. "|r" }
     rows[3] = { "net", L["Cobras (neto)"], Money(net) }
     if n > cur.units then
       f.err:SetText(ORANGE .. string.format(L["Solo tienes %d para vender."], cur.units) .. "|r")
@@ -1863,7 +1868,7 @@ function ES.UI.LineChart(parent)
           Dot(x, y, 6, 0.6, 0.6, 0.6, 0.9)
         elseif alone[d] and d ~= last then
           Dot(x, y, 7, LINE_GOLD[1], LINE_GOLD[2], LINE_GOLD[3], 1)
-        elseif d.source == "scans" and d ~= last then
+        elseif (d.source == "scans" or d.source == "community") and d ~= last then
           -- (los días de tus escaneos, con un punto pequeño sobre la curva; los de
           -- Auctionator, solo la línea)
           Dot(x, y, 5, 1, 0.92, 0.6, 1)
@@ -1880,7 +1885,9 @@ function ES.UI.LineChart(parent)
             GameTooltip:AddLine(Money(p.price), 1, 1, 1)
             if p.avail then GameTooltip:AddLine(string.format(L["%s a la venta"], ES.Num(p.avail)), 0.8, 0.8, 0.8) end
             if p.source then
-              GameTooltip:AddLine(p.source == "auctionator" and L["Del historial de Auctionator"] or L["De tu escaneo"], 0.5, 0.8, 1)
+              local from = p.source == "auctionator" and L["Del historial de Auctionator"]
+                or p.source == "community" and L["De la comunidad"] or L["De tu escaneo"]
+              GameTooltip:AddLine(from, 0.5, 0.8, 1)
             end
             if p.spike then
               GameTooltip:AddLine(L["Subida sin confirmar: más del triple que el día anterior. No cuenta hasta que se repita otro día."], 0.6, 0.6, 0.6, true)
@@ -1970,8 +1977,9 @@ local function MoveTooltip(m)
     GameTooltip:AddDoubleLine(L["Por unidad"], Money(amount / m.n), 0.8, 0.8, 0.8, 1, 1, 1)
     GameTooltip:AddDoubleLine(m.kind == "sell" and L["Total de la venta"] or L["Total"], Money(amount), 0.8, 0.8, 0.8, 1, 1, 1)
     if m.kind == "sell" then
-      GameTooltip:AddDoubleLine(L["Comisión de la AH (5%)"], "-" .. Money(amount * Invest.AH_CUT), 0.8, 0.8, 0.8, 1, 0.5, 0.5)
-      GameTooltip:AddDoubleLine(L["Cobras (neto)"], Money(amount * (1 - Invest.AH_CUT)), 1, 0.82, 0, 1, 1, 1)
+      GameTooltip:AddDoubleLine(m.cut and L["Comisión de la AH"] or L["Comisión de la AH (5%)"], "-" .. Money(Invest.SellCut(m)), 0.8, 0.8, 0.8, 1, 0.5, 0.5)
+      GameTooltip:AddDoubleLine(L["Cobras (neto)"], Money(Invest.SellNet(m)), 1, 0.82, 0, 1, 1, 1)
+      if m.mail then GameTooltip:AddLine(L["Apuntada al cobrarla en el correo."], 0.6, 0.6, 0.6) end
     end
     GameTooltip:AddLine(" ")
     GameTooltip:AddLine(L["Clic: editar la cantidad o el precio"], 0.5, 0.8, 1)
@@ -2315,7 +2323,7 @@ function ES:RenderInvestItem()
       title = (sell and (RED .. L["Vendido"] .. "|r") or (GREEN .. L["Comprado"] .. "|r")) .. "  " .. GREY .. DateText(m.t) .. "|r",
       sub = string.format(L["%d u a %s"], m.n, Money(amount / m.n)),
       -- (lo que pagas en rojo, lo que cobras neto en verde)
-      value = ES.UI.Signed(sell and -(amount * (1 - Invest.AH_CUT)) or amount),
+      value = ES.UI.Signed(sell and -Invest.SellNet(m) or amount),
       tooltip = MoveTooltip(m),
       onClick = function()
         GameTooltip:Hide()
@@ -2349,4 +2357,258 @@ function ES:RenderInvestItem()
   if page.movesList.indicator then page.movesList.indicator:Update() end
   -- Sin movimientos (borrado el último): vuelve a la cartera
   if #lines == 0 then self:SelectPage("invest") end
+end
+
+---------------------------------------------------------------------------
+-- Ventana de ventas cobradas en el correo (InvestMail.lua): una sola, con una línea por
+-- objeto con inversión abierta. Cada línea: casilla (marcada), icono y nombre, Cantidad
+-- y Total que se pueden corregir, y a la derecha lo que cobras neto y el realizado a tu
+-- media. Apuntar guarda las marcadas; No (o Escape) las descarta todas. Como mucho
+-- MAIL_ROWS líneas a la vez: las demás salen al cerrarla
+---------------------------------------------------------------------------
+local mailWin
+local MAIL_ROWS, MAIL_ROW_H, MAIL_TOP = 8, 44, 78
+
+-- Lo escrito en una línea: n, total (cobre), o nil y qué falta ("qty", "price")
+local function MailRowValues(row)
+  local n = Invest.ParseQty(row.qty:GetText())
+  if not n then return nil, nil, "qty" end
+  local total = ES.Calc.ParseMoney(row.total:GetText())
+  if not total or total < 0 then return n, nil, "price" end
+  return n, total
+end
+
+local function UpdateMailRow(row)
+  local line = row.line
+  if not line then return end
+  local n, total, why = MailRowValues(row)
+  row.bad = nil
+  local note
+  local item = Invest:Item(line.itemID)
+  if why then
+    row.bad = why
+    note = ORANGE .. (why == "qty" and L["Escribe la cantidad vendida."] or L["Escribe el total de la venta."]) .. "|r"
+    row.value:SetText(DASH)
+  else
+    local cut = line.bid > 0 and line.cut * total / line.bid or 0
+    local net = total - cut
+    if n > item.units then
+      row.bad = "units"
+      note = ORANGE .. string.format(L["Solo tienes %d en la cartera."], item.units) .. "|r"
+    elseif row.over then
+      note = ORANGE .. string.format(L["Vendiste %d; en la cartera tenías %d."], row.over, item.units) .. "|r"
+    end
+    row.value:SetText(Money(net) .. "\n" .. (item.avg and SignedMoney(net - n * item.avg) or ""))
+  end
+  if not note then
+    note = GREY .. (line.sales > 1 and string.format(L["%d ventas sumadas"], line.sales) or L["1 venta"]) .. "|r"
+  end
+  row.note:SetText(note)
+end
+
+local function UpdateMailTotals(f)
+  local net, any, bad = 0, false, false
+  for _, row in ipairs(f.rows) do
+    if row:IsShown() and row.check:GetChecked() then
+      any = true
+      local n, total = MailRowValues(row)
+      if row.bad or not n then
+        bad = true
+      else
+        local line = row.line
+        net = net + total - (line.bid > 0 and line.cut * total / line.bid or 0)
+      end
+    end
+  end
+  f.sum:SetText(any and (L["Cobrado (neto) de lo marcado: "] .. Money(net)) or GREY .. L["Nada marcado."] .. "|r")
+  f.ok:SetEnabled(any and not bad)
+end
+
+local function MailRow(f, i)
+  local row = CreateFrame("Frame", nil, f)
+  row:SetHeight(MAIL_ROW_H)
+  row:SetPoint("TOPLEFT", 18, -MAIL_TOP - (i - 1) * MAIL_ROW_H)
+  row:SetPoint("TOPRIGHT", -18, -MAIL_TOP - (i - 1) * MAIL_ROW_H)
+  row.check = CreateFrame("CheckButton", nil, row, "UICheckButtonTemplate")
+  row.check:SetSize(24, 24)
+  row.check:SetPoint("LEFT", 0, 0)
+  row.check:SetScript("OnClick", function(self)
+    if row.line then row.line.off = not self:GetChecked() or nil end
+    UpdateMailTotals(f)
+  end)
+  row.icon = row:CreateTexture(nil, "ARTWORK")
+  row.icon:SetSize(30, 30)
+  row.icon:SetPoint("LEFT", 28, 0)
+  row.icon:SetTexCoord(0.07, 0.93, 0.07, 0.93)
+  row.name = ES.UI.Label(row, "", "GameFontHighlight")
+  row.name:SetPoint("TOPLEFT", row.icon, "TOPRIGHT", 8, -1)
+  row.name:SetWidth(150)
+  row.name:SetJustifyH("LEFT")
+  row.name:SetWordWrap(false)
+  row.note = ES.UI.Label(row, "", "GameFontHighlightSmall")
+  row.note:SetPoint("BOTTOMLEFT", row.icon, "BOTTOMRIGHT", 8, 1)
+  row.note:SetWidth(150)
+  row.note:SetJustifyH("LEFT")
+  row.note:SetWordWrap(false)
+  local function Box(width, x, field)
+    local b = CreateFrame("EditBox", nil, row, "InputBoxTemplate")
+    b:SetSize(width, 22)
+    b:SetPoint("LEFT", x, 0)
+    b:SetAutoFocus(false)
+    b:SetScript("OnTextChanged", function(self)
+      if row.line then row.line[field] = self:GetText() end
+      UpdateMailRow(row)
+      UpdateMailTotals(f)
+    end)
+    b:SetScript("OnEscapePressed", function(self) self:ClearFocus() end)
+    b:SetScript("OnEnterPressed", function(self) self:ClearFocus() end)
+    return b
+  end
+  row.qty = Box(56, 222, "qtyText")
+  row.qty:SetMaxLetters(7)
+  row.total = Box(104, 290, "totalText")
+  row.value = ES.UI.Label(row, "", "GameFontHighlightSmall")
+  row.value:SetPoint("RIGHT", -4, 0)
+  row.value:SetJustifyH("RIGHT")
+  row:Hide()
+  return row
+end
+
+-- Apunta las marcadas, descarta las demás y lo dice en el chat
+local function SaveMail(f)
+  local saved = 0
+  for _, row in ipairs(f.rows) do
+    local line = row:IsShown() and row.line
+    if line then
+      if row.check:GetChecked() then
+        local n, total = MailRowValues(row)
+        if n and total and not row.bad then
+          local ok = ES.InvestMail.Save(line, n, total)
+          if ok then
+            saved = saved + 1
+            SayMove("add", line.itemID, "sell", n, total)
+          end
+        end
+      else
+        ES.InvestMail.Resolve(line.itemID)
+      end
+    end
+  end
+  f.resolved = true
+  f:Hide()
+  ES:RenderInvest()
+  ES:RenderInvestItem()
+  -- (quedaban más de las que caben: salen ahora)
+  if #ES.InvestMail.Lines() > 0 then ES.OpenInvestMailSales() end
+  return saved
+end
+
+local function MailFrame()
+  if mailWin then return mailWin end
+  local f = CreateFrame("Frame", "CraftersJournalInvestMail", UIParent, "BackdropTemplate")
+  mailWin = f
+  f:SetWidth(560)
+  f:SetPoint("CENTER", 0, 80)
+  f:SetFrameStrata("FULLSCREEN_DIALOG")
+  f:EnableMouse(true)
+  f:SetMovable(true)
+  f:RegisterForDrag("LeftButton")
+  f:SetScript("OnDragStart", f.StartMoving)
+  f:SetScript("OnDragStop", f.StopMovingOrSizing)
+  f:SetBackdrop({
+    bgFile = "Interface\\Buttons\\WHITE8X8",
+    edgeFile = "Interface\\DialogFrame\\UI-DialogBox-Border",
+    tile = true, tileSize = 16, edgeSize = 26,
+    insets = { left = 7, right = 7, top = 7, bottom = 7 },
+  })
+  f:SetBackdropColor(0.13, 0.10, 0.07, 1)
+  f:Hide() -- (antes de su OnHide: se abre con lo que haya, en ES.OpenInvestMailSales)
+  tinsert(UISpecialFrames, "CraftersJournalInvestMail") -- (Escape la cierra: como No)
+
+  f.icon = f:CreateTexture(nil, "ARTWORK")
+  f.icon:SetSize(32, 32)
+  f.icon:SetPoint("TOPLEFT", 22, -20)
+  f.icon:SetTexture(Invest.ICON)
+  f.title = ES.UI.Label(f, L["Ventas cobradas en el correo"], "GameFontNormalLarge")
+  f.title:SetPoint("TOPLEFT", f.icon, "TOPRIGHT", 10, -1)
+  f.sub = ES.UI.Label(f, L["Tienes inversión en estos objetos. ¿Apuntar las ventas en Inversiones?"], "GameFontHighlightSmall")
+  f.sub:SetPoint("BOTTOMLEFT", f.icon, "BOTTOMRIGHT", 10, 1)
+  f.sub:SetPoint("RIGHT", -22, 0)
+  f.sub:SetJustifyH("LEFT")
+  -- Cabeceras de las columnas
+  local function Head(text, x)
+    local h = ES.UI.Label(f, text, "GameFontDisableSmall")
+    h:SetPoint("TOPLEFT", 18 + x, -MAIL_TOP + 12)
+    return h
+  end
+  Head(L["Cantidad"], 222)
+  Head(L["Total de la venta"], 290)
+  local hv = ES.UI.Label(f, L["Neto · realizado"], "GameFontDisableSmall")
+  hv:SetPoint("TOPRIGHT", -22, -MAIL_TOP + 12)
+
+  f.rows = {}
+  for i = 1, MAIL_ROWS do f.rows[i] = MailRow(f, i) end
+
+  f.sum = ES.UI.Label(f, "", "GameFontHighlight")
+  f.sum:SetJustifyH("LEFT")
+  f.ok = CreateFrame("Button", nil, f, "UIPanelButtonTemplate")
+  f.ok:SetSize(130, 26)
+  f.ok:SetPoint("BOTTOMRIGHT", f, "BOTTOM", -5, 20)
+  f.ok:SetText(L["Apuntar"])
+  f.ok:SetScript("OnClick", function() SaveMail(f) end)
+  f.cancel = CreateFrame("Button", nil, f, "UIPanelButtonTemplate")
+  f.cancel:SetSize(130, 26)
+  f.cancel:SetPoint("BOTTOMLEFT", f, "BOTTOM", 5, 20)
+  f.cancel:SetText(L["No"])
+  f.cancel:SetScript("OnClick", function() f:Hide() end)
+  -- Cerrada sin Apuntar (No, Escape): se descartan las que se veían
+  f:SetScript("OnHide", function()
+    if f.resolved then f.resolved = nil return end
+    for _, row in ipairs(f.rows) do
+      if row:IsShown() and row.line then ES.InvestMail.Resolve(row.line.itemID) end
+    end
+    if #ES.InvestMail.Lines() > 0 then ES.OpenInvestMailSales() end
+  end)
+  return f
+end
+ES.InvestMailFrame = function() return mailWin end -- (pruebas)
+
+-- Abre (o rehace, si llegan más ventas con ella abierta) la ventana con las ventas sin
+-- resolver de InvestMail
+function ES.OpenInvestMailSales()
+  local lines = ES.InvestMail.Lines()
+  if #lines == 0 then
+    if mailWin and mailWin:IsShown() then mailWin.resolved = true mailWin:Hide() end
+    return
+  end
+  local f = MailFrame()
+  local shown = math.min(#lines, MAIL_ROWS)
+  for i, row in ipairs(f.rows) do
+    local line = lines[i]
+    row.line = i <= shown and line or nil
+    if row.line then
+      local n, total, _, over = ES.InvestMail.Proposal(line)
+      row.over = over
+      row.icon:SetTexture(ItemIcon(line.itemID))
+      row.name:SetText(ItemLabel(line.itemID))
+      row.check:SetChecked(not line.off)
+      -- (lo que se escribió antes, si se rehace con la ventana abierta)
+      local qtyText, totalText = line.qtyText, line.totalText
+      row.qty:SetText(qtyText or (n and tostring(n) or ""))
+      row.total:SetText(totalText or ES.Calc.FormatMoney(total))
+      line.qtyText, line.totalText = qtyText, totalText
+      UpdateMailRow(row)
+      row:Show()
+    else
+      row:Hide()
+    end
+  end
+  f.sum:ClearAllPoints()
+  f.sum:SetPoint("TOPLEFT", 24, -MAIL_TOP - shown * MAIL_ROW_H - 6)
+  f.more = #lines - shown
+  f.sum.more = f.more
+  f:SetHeight(MAIL_TOP + shown * MAIL_ROW_H + 80)
+  UpdateMailTotals(f)
+  if f.more > 0 then f.sum:SetText(f.sum:GetText() .. GREY .. "  " .. string.format(L["(%d más después)"], f.more) .. "|r") end
+  f:Show()
 end

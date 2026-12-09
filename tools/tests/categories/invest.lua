@@ -1865,3 +1865,305 @@ test("fabricar: el detalle compara con vender hoy los materiales", function()
   ES:RenderInvestItem()
   expect_eq(page.materialsValue, nil, "con un material sin precio sale la línea")
 end)
+---------------------------------------------------------------------------
+-- Historial de 7 días de la comunidad (free-community-prices 3.4, la app lo escribe en
+-- CraftersJournalPrices.houses[clave].history)
+---------------------------------------------------------------------------
+test("historial de la comunidad: solo si no tienes días tuyos del objeto, marcado y sin guardarlo", function()
+  local key = ES:RealmKey()
+  local today = ES.Invest.Day()
+  CraftersJournalPrices = { v = 1, region = "eu", generated = NOW, houses = { [key] = { time = NOW - 600, total = 1,
+    items = ";" .. SILK .. ":500:10:2:500:500;",
+    history = ";" .. SILK .. "=" .. (today - 2) .. ":480," .. (today - 1) .. ":490," .. today .. ":500;"
+      .. LOTUS .. "=" .. today .. ":9;" } } }
+  ES.PriceHistory.Clear()
+  Buy(SILK, 1, 4 * S)
+  local h = expect(ES.PriceHistory:Get(SILK), "sin precio con el historial de la comunidad")
+  expect_eq(h.source, "community", "fuente")
+  expect_eq(h.now.price, 500, "precio de hoy")
+  expect_eq(#h.days, 3, "días")
+  expect_eq(h.days[1].source, "community", "fuente de cada día")
+  local saved = ES.db.investPrices and ES.db.investPrices[key]
+  expect(not (saved and saved[SILK]), "el de la comunidad se ha guardado en ES.db")
+  -- Otra Casa de Subastas o una cadena rara: nada
+  expect_eq(ES.CommunityPrices.HistoryDays(SILK, "gm99-Alliance"), nil, "otra casa")
+  expect_eq(ES.CommunityPrices.HistoryDays(WOOL), nil, "objeto sin historial")
+  -- Con días tuyos del objeto, los tuyos (no se mezclan)
+  ES.Invest.RecordScan(ScanWith(SILK, { 7 * S, 5 }))
+  ES.PriceHistory.Clear()
+  h = expect(ES.PriceHistory:Get(SILK), "sin precio con tu escaneo")
+  expect_eq(h.source, "scans", "con días tuyos")
+  expect_eq(h.now.price, 7 * S, "tu precio")
+  expect_eq(#h.days, 1, "solo tus días")
+  -- En el modo Auctionator, solo Auctionator
+  InstallAuctionator()
+  ES.PriceHistory.Clear()
+  expect_eq(ES.PriceHistory:Get(LOTUS), nil, "modo Auctionator con el de la comunidad")
+  CraftersJournalPrices.houses[key].history = "basura"
+  expect_eq(ES.CommunityPrices.HistoryDays(SILK), nil, "cadena rara")
+  CraftersJournalPrices = nil
+  expect_eq(ES.CommunityPrices.HistoryDays(SILK), nil, "sin precios de la comunidad")
+end)
+
+---------------------------------------------------------------------------
+-- Ventas cobradas en el correo (InvestMail.lua, change invest-mail-sales): al cobrar la
+-- venta de un objeto con inversión abierta, una ventana con una línea por objeto para
+-- apuntarla con la cantidad, el total y la comisión de la factura
+---------------------------------------------------------------------------
+local GROMS, DREAM, LINEN = 8846, 13463, 2589
+local IM = function() return ES.InvestMail end
+
+-- Un buzón simulado: MAILS[i] = { subject, money, invoice = { tipo, nombre, bid, comisión,
+-- count } }. Cobrar (TakeInboxMoney) lo borra, como hace el servidor
+local MAILS
+local function Mailbox(list)
+  MAILS = list
+  GetInboxNumItems = function() return #MAILS, #MAILS end
+  GetInboxHeaderInfo = function(i)
+    local m = MAILS[i]
+    if not m then return nil end
+    return nil, nil, "Auction House", m.subject or ("Auction successful: " .. (m.invoice and m.invoice[2] or "?")),
+      m.money or 0, 0, m.days or 30, 0, false, false, true, false, false
+  end
+  GetInboxInvoiceInfo = function(i)
+    local m = MAILS[i]
+    local v = m and m.invoice
+    if not v then return nil end
+    -- invoiceType, itemName, playerName, bid, buyout, deposit, consignment, moneyDelay,
+    -- etaHour, etaMin, count, commerceAuction
+    return v[1], v[2], nil, v[3], v[3], 0, v[4], 0, 0, 0, v[5], false
+  end
+end
+-- Una venta de `n` objetos por `bid` con `cut` de comisión
+local function SaleMail(name, n, bid, cut)
+  return { money = bid - cut, invoice = { "seller", name, bid, cut, n } }
+end
+-- Cobrar el correo i (lo que hace el gancho de TakeInboxMoney) y que el servidor lo borre
+local function Take(i)
+  IM().OnTake(i)
+  table.remove(MAILS, i)
+end
+local function MailWin() return ES.InvestMailFrame() end
+local function ShownRows()
+  local out = {}
+  local f = MailWin()
+  if not f or not f:IsShown() then return out end
+  for _, row in ipairs(f.rows) do if row:IsShown() then out[#out + 1] = row end end
+  return out
+end
+local function ClickOk() local f = MailWin() f.ok._scripts.OnClick(f.ok) end
+
+test("comisión real: una venta con la comisión de la factura da el realizado exacto", function()
+  Buy(LOTUS, 10, 8 * G)
+  local ok = ES.Invest:Add(LOTUS, "sell", 10, 100 * G, true, { cut = 15 * G, mail = true })
+  expect(ok, "la venta con comisión no se guarda")
+  local item = ES.Invest:Item(LOTUS)
+  expect_eq(item.realized, 5 * G, "realizado (100g - 15g - 80g)")
+  local m = item.moves[2]
+  expect_eq(m.cut, 15 * G, "comisión guardada")
+  expect_eq(m.mail, true, "marca de venta del correo")
+  -- Las de siempre, con el 5 %
+  Buy(SILK, 10, 1 * G)
+  ES.Invest:Add(SILK, "sell", 10, 30 * G, true)
+  expect_eq(ES.Invest:Item(SILK).realized, 30 * G - 150 * S - 10 * G, "realizado de una venta a mano (5 %)")
+  -- Corregir una venta del correo: su comisión, en proporción al total nuevo
+  expect(ES.Invest:Update(LOTUS, 2, 10, 50 * G, true), "no se corrige la venta del correo")
+  local fixed = ES.Invest:Item(LOTUS).moves[2]
+  expect_eq(fixed.cut, 750 * S, "comisión tras corregir el total a la mitad")
+  expect_eq(fixed.mail, true, "sigue marcada como del correo")
+end)
+
+test("correo: leer la factura de una venta cobrable, y no las pendientes, compras ni correos sin dinero", function()
+  Mailbox({
+    SaleMail("Gromsblood", 20, 12 * G, 60 * S),
+    { money = 0, invoice = { "seller_temp_invoice", "Gromsblood", 12 * G, 60 * S, 20 } },
+    { money = 0, invoice = { "buyer", "Gromsblood", 12 * G, 0, 20 } },
+    { money = 5 * G, subject = "Hola", invoice = nil },
+    { money = 11 * G, subject = "Auction successful: Dreamfoil (15)" },
+  })
+  local s = IM().ReadSale(1)
+  expect(s, "la venta no se lee")
+  expect_eq(s.name, "Gromsblood", "objeto")
+  expect_eq(s.n, 20, "unidades")
+  expect_eq(s.bid, 12 * G, "total")
+  expect_eq(s.cut, 60 * S, "comisión")
+  expect(not IM().ReadSale(2), "una venta pendiente se lee como cobrable")
+  expect(not IM().ReadSale(3), "una compra se lee como venta")
+  expect(not IM().ReadSale(4), "un correo cualquiera se lee como venta")
+  -- Sin factura: el asunto da el objeto y las unidades, y el dinero hace de total
+  local subj = IM().ReadSale(5)
+  expect(subj, "sin factura no se lee el asunto")
+  expect_eq(subj.name, "Dreamfoil", "objeto del asunto")
+  expect_eq(subj.n, 15, "unidades del asunto")
+  expect_eq(subj.bid, 11 * G, "total sin factura")
+end)
+
+test("correo: la venta de un material con inversión sale en la ventana y Apuntar la guarda con su comisión", function()
+  Buy(GROMS, 40, 50 * S)
+  Mailbox({ SaleMail("Gromsblood", 20, 12 * G, 60 * S) })
+  Take(1)
+  expect(not MailWin() or not MailWin():IsShown(), "la ventana sale antes de acabar de cobrar")
+  RunTimers()
+  local rows = ShownRows()
+  expect_eq(#rows, 1, "líneas de la ventana")
+  expect_eq(rows[1].line.itemID, GROMS, "objeto de la línea")
+  expect_eq(rows[1].qty:GetText(), "20", "cantidad propuesta")
+  expect_eq(ES.Calc.ParseMoney(rows[1].total:GetText()), 12 * G, "total propuesto")
+  expect(rows[1].check:GetChecked(), "la línea no sale marcada")
+  expect(MailWin().ok:IsEnabled(), "Apuntar no está activo")
+  ClickOk()
+  local item = ES.Invest:Item(GROMS)
+  expect_eq(item.units, 20, "unidades tras apuntar")
+  expect_eq(item.realized, 140 * S, "realizado (12g - 60s - 10g)")
+  expect(not MailWin():IsShown(), "la ventana sigue abierta tras apuntar")
+  expect_eq(#IM().Lines(), 0, "quedan ventas sin resolver")
+end)
+
+test("correo: lo que no está en la cartera, una inversión cerrada o con la opción apagada no pregunta nada", function()
+  Buy(SILK, 10, 1 * G)
+  ES.Invest:Add(SILK, "sell", 10, 20 * G, true)
+  Mailbox({ SaleMail("Linen Cloth", 20, 1 * G, 5 * S), SaleMail("Silk Cloth", 5, 2 * G, 10 * S) })
+  Take(1)
+  Take(1)
+  RunTimers()
+  expect_eq(#ShownRows(), 0, "líneas sin inversión abierta")
+  Buy(GROMS, 40, 50 * S)
+  ES.db.noInvestMailSales = true
+  Mailbox({ SaleMail("Gromsblood", 20, 12 * G, 60 * S) })
+  Take(1)
+  RunTimers()
+  expect_eq(#ShownRows(), 0, "líneas con la opción apagada")
+  expect_eq(#IM().Lines(), 0, "ventas guardadas con la opción apagada")
+end)
+
+test("correo: cobrar todo de golpe da una sola ventana con una línea por objeto, y se apuntan solo las marcadas", function()
+  Buy(GROMS, 40, 50 * S)
+  Buy(DREAM, 30, 1 * G)
+  Mailbox({
+    SaleMail("Gromsblood", 5, 3 * G, 15 * S), SaleMail("Linen Cloth", 20, 1 * G, 5 * S),
+    SaleMail("Gromsblood", 5, 3 * G, 15 * S), SaleMail("Dreamfoil", 10, 15 * G, 75 * S),
+    SaleMail("Linen Cloth", 20, 1 * G, 5 * S), SaleMail("Gromsblood", 10, 6 * G, 30 * S),
+  })
+  -- «Abrir todo»: el primero cada vez (el servidor borra el anterior)
+  for _ = 1, 6 do
+    Take(1)
+    RunTimers(0.5) -- (cada correo tarda un poco: la ventana aún no sale)
+    expect(not MailWin() or not MailWin():IsShown(), "la ventana sale a mitad de cobrar")
+  end
+  RunTimers()
+  local rows = ShownRows()
+  expect_eq(#rows, 2, "líneas (Gromsblood y Dreamfoil; Linen Cloth no está en la cartera)")
+  expect_eq(rows[1].line.itemID, GROMS, "primera línea")
+  expect_eq(rows[1].qty:GetText(), "20", "Gromsblood: suma de unidades")
+  expect_eq(ES.Calc.ParseMoney(rows[1].total:GetText()), 12 * G, "Gromsblood: suma del total")
+  expect_eq(rows[1].line.sales, 3, "Gromsblood: ventas sumadas")
+  expect_eq(rows[2].line.itemID, DREAM, "segunda línea")
+  -- Desmarcar Dreamfoil: solo se apunta Gromsblood
+  rows[2].check:SetChecked(false)
+  rows[2].check._scripts.OnClick(rows[2].check)
+  ClickOk()
+  expect_eq(ES.Invest:Item(GROMS).units, 20, "Gromsblood tras apuntar")
+  expect_eq(ES.Invest:Item(DREAM).units, 30, "Dreamfoil desmarcado se apuntó")
+  expect_eq(#IM().Lines(), 0, "lo desmarcado se vuelve a proponer")
+end)
+
+test("correo: el mismo correo cobrado dos veces cuenta una; dos ventas iguales seguidas, dos", function()
+  Buy(GROMS, 40, 50 * S)
+  Mailbox({ SaleMail("Gromsblood", 5, 3 * G, 15 * S), SaleMail("Gromsblood", 5, 3 * G, 15 * S) })
+  IM().OnTake(1) -- (un addon de correo llama dos veces antes de que el servidor lo borre)
+  IM().OnTake(1)
+  table.remove(MAILS, 1)
+  IM().OnTake(1) -- (el segundo correo, igual, ya con uno menos en el buzón)
+  table.remove(MAILS, 1)
+  RunTimers()
+  local rows = ShownRows()
+  expect_eq(#rows, 1, "líneas")
+  expect_eq(rows[1].line.sales, 2, "ventas contadas")
+  expect_eq(rows[1].qty:GetText(), "10", "unidades")
+end)
+
+test("correo: vendiste más de lo que hay en la cartera: propone lo que hay, con el total en proporción", function()
+  Buy(SILK, 25, 1 * S)
+  Mailbox({ SaleMail("Silk Cloth", 40, 2 * G, 10 * S) })
+  Take(1)
+  RunTimers()
+  local rows = ShownRows()
+  expect_eq(#rows, 1, "líneas")
+  expect_eq(rows[1].qty:GetText(), "25", "cantidad propuesta")
+  expect_eq(ES.Calc.ParseMoney(rows[1].total:GetText()), 125 * S, "total en proporción")
+  expect(rows[1].note:GetText():find("40", 1, true), "la nota no dice cuántas se vendieron: %s", rows[1].note:GetText())
+  ClickOk()
+  local item = ES.Invest:Item(SILK)
+  expect_eq(item.units, 0, "unidades tras apuntar")
+  expect_eq(item.moves[2].cut, 625 / 100 * 100, "comisión en proporción (10s x 25/40)")
+end)
+
+test("correo: No (o Escape) no apunta nada y no se vuelve a preguntar", function()
+  Buy(GROMS, 40, 50 * S)
+  Mailbox({ SaleMail("Gromsblood", 20, 12 * G, 60 * S) })
+  Take(1)
+  RunTimers()
+  expect_eq(#ShownRows(), 1, "líneas")
+  local f = MailWin()
+  f.cancel._scripts.OnClick(f.cancel)
+  expect(not f:IsShown(), "la ventana sigue abierta")
+  expect_eq(ES.Invest:Item(GROMS).units, 40, "la cartera cambió")
+  expect_eq(#IM().Lines(), 0, "la venta se vuelve a proponer")
+  RunTimers()
+  expect(not f:IsShown(), "la ventana vuelve a salir")
+end)
+
+test("correo: en combate la ventana espera a que acabe", function()
+  Buy(GROMS, 40, 50 * S)
+  Mailbox({ SaleMail("Gromsblood", 20, 12 * G, 60 * S) })
+  IN_COMBAT = true
+  Take(1)
+  RunTimers()
+  expect(not MailWin() or not MailWin():IsShown(), "la ventana sale en combate")
+  IN_COMBAT = false
+  FireEvent("PLAYER_REGEN_ENABLED")
+  expect_eq(#ShownRows(), 1, "líneas al acabar el combate")
+end)
+
+test("correo: sin unidades en la factura, salen de lo anunciado; sin anuncio, hay que escribirlas", function()
+  Buy(GROMS, 40, 50 * S)
+  IM().AddHint(GROMS, 20, 30 * S)
+  Mailbox({
+    { money = 6 * G - 30 * S, invoice = { "seller", "Gromsblood", 6 * G, 30 * S, nil } },
+  })
+  Take(1)
+  RunTimers()
+  local rows = ShownRows()
+  expect_eq(rows[1] and rows[1].qty:GetText(), "20", "unidades por el anuncio (6g / 30s)")
+  ClickOk()
+  -- Sin anuncio que cuadre: la cantidad vacía y Apuntar desactivado hasta escribirla
+  Mailbox({ { money = 7 * G, invoice = { "seller", "Gromsblood", 7 * G, 35 * S, nil } } })
+  Take(1)
+  RunTimers()
+  rows = ShownRows()
+  expect_eq(rows[1].qty:GetText(), "", "cantidad sin anuncio")
+  expect(not MailWin().ok:IsEnabled(), "Apuntar activo sin cantidad")
+  rows[1].qty:SetText("10")
+  rows[1].qty._scripts.OnTextChanged(rows[1].qty)
+  expect(MailWin().ok:IsEnabled(), "Apuntar no se activa al escribir la cantidad")
+  ClickOk()
+  expect_eq(ES.Invest:Item(GROMS).units, 10, "unidades tras apuntar las dos")
+end)
+
+test("correo: los ganchos de cobrar (TakeInboxMoney) llevan la venta a la ventana", function()
+  Buy(GROMS, 40, 50 * S)
+  Mailbox({ SaleMail("Gromsblood", 20, 12 * G, 60 * S) })
+  TakeInboxMoney = function(i) end
+  AutoLootMailItem = function(i) end
+  hooksecurefunc = function(t, name, fn)
+    if type(t) == "string" then t, name, fn = _G, t, name end
+    local orig = t[name]
+    t[name] = function(...) local r = { orig(...) } fn(...) return unpack(r) end
+  end
+  IM().hooked = nil
+  IM().Install()
+  TakeInboxMoney(1)
+  table.remove(MAILS, 1)
+  RunTimers()
+  expect_eq(#ShownRows(), 1, "líneas tras cobrar con TakeInboxMoney")
+end)

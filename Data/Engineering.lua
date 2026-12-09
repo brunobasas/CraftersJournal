@@ -211,9 +211,9 @@ ES.Data.Engineering = {
     [1249634] = { name = "Sandpaper", t = { 1, 130, 142, 155 }, fee = 500, train = 120, tr = { 5174, 8736, 11017, 249235 }, r = { { 249425, 2 }, { 2996, 1 } }, out = { 249432, 1 }, oq = 2 },
     [1263034] = { name = "Repair Bot", t = { 1, 140, 140, 140 }, scroll = 273092, train = 140, sq = 2, r = { { 4375, 2 }, { 4371, 1 }, { 4234, 1 } }, tool2 = 14, out = { 279949, 1 }, oq = 1 },
     [1263083] = { name = "Anarchist's Workbench", t = { 1, 300, 300, 300 }, scroll = 273117, train = 300, sq = 2, r = { { 273129, 1 }, { 15994, 2 } }, tool2 = 14, out = { 279989, 1 }, oq = 1 },
-    [1266893] = { name = "SAF-T Tabs", t = { 1, 25, 27, 30 }, scroll = 264201, train = 25, sq = 1, favor = 45, r = { { 2570, 1 }, { 249409, 1 } }, out = { 260784, 1 }, oq = 1 },
+    [1266893] = { name = "SAF-T Tabs", t = { 1, 25, 27, 30 }, scroll = 264201, train = 25, sq = 1, favor = 45, r = { { 2589, 1 }, { 249409, 1 } }, out = { 260784, 1 }, oq = 1 },
     [1266905] = { name = "SAF-T Dynamite", t = { 1, 25, 30, 35 }, scroll = 264202, train = 25, sq = 1, favor = 45, r = { { 4357, 2 }, { 2589, 1 } }, out = { 260792, 1 }, oq = 1 },
-    [1266906] = { name = "SAF-T Copper Bomb", t = { 1, 55, 60, 65 }, scroll = 264203, train = 55, sq = 1, favor = 45, r = { { 2840, 1 }, { 4359, 1 }, { 4357, 2 }, { 2570, 1 }, { 260784, 2 } }, tool = 162, out = { 260793, 1 }, oq = 1 },
+    [1266906] = { name = "SAF-T Copper Bomb", t = { 1, 55, 60, 65 }, scroll = 264203, train = 55, sq = 1, favor = 45, r = { { 2840, 1 }, { 4359, 1 }, { 4357, 2 }, { 2589, 1 }, { 260784, 2 } }, tool = 162, out = { 260793, 1 }, oq = 1 },
     [1266907] = { name = "EZ-Thro Wrap", t = { 1, 100, 102, 105 }, scroll = 264204, train = 100, sq = 1, favor = 45, r = { { 2592, 1 }, { 249410, 1 } }, out = { 260794, 1 }, oq = 1 },
     [1266908] = { name = "EZ-Thro Copper Bomb XL", t = { 1, 130, 155, 180 }, scroll = 264205, train = 130, sq = 1, favor = 45, r = { { 2840, 3 }, { 4364, 4 }, { 4404, 1 }, { 260794, 1 } }, tool = 162, out = { 260795, 1 }, oq = 1 },
     [1266909] = { name = "No Slip SAF-T Padding", t = { 1, 145, 147, 150 }, scroll = 264206, train = 145, sq = 1, favor = 45, r = { { 4234, 1 }, { 249430, 1 } }, out = { 260796, 1 }, oq = 1 },
@@ -242,12 +242,12 @@ ES.Data.Engineering = {
     [1266932] = { name = "EZ-Thro Field Transporter: Gadgetzan", t = { 1, 320, 330, 340 }, scroll = 264229, train = 300, sq = 1, r = { { 18986, 1 }, { 260815, 1 } }, tool = 162, tool2 = 14, out = { 260819, 1 }, oq = 2 },
     [1266933] = { name = "SAF-T Emergency Ripper: Everlook", t = { 1, 320, 330, 340 }, scroll = 264230, train = 300, sq = 1, r = { { 18984, 1 }, { 260813, 2 } }, tool = 162, tool2 = 14, out = { 260820, 1 }, oq = 2 },
     [1266934] = { name = "EZ and SAF Field Transporter: Mt. Hyjal", t = { 1, 320, 330, 340 }, scroll = 264231, train = 300, sq = 1, r = { { 260823, 1 }, { 260815, 1 }, { 260813, 1 } }, tool = 162, tool2 = 14, out = { 260821, 1 }, oq = 2 },
-    [1266935] = { name = "Ultrasafe Rechargeable Battery", t = { 1, 320, 330, 340 }, scroll = 264232, train = 300, sq = 1, favor = 360, favorRep = 6, r = { { 249410, 2 }, { 249426, 1 }, { 249431, 1 }, { 12359, 3 }, { 3860, 1 }, { 248822, 1 } }, tool = 14, tool2 = 15, out = { 260822, 1 }, oq = 2 },
+    [1266935] = { name = "Ultrasafe Rechargeable Battery", t = { 1, 320, 330, 340 }, scroll = 264232, train = 300, sq = 1, favor = 360, favorRep = 6, r = { { 249410, 2 }, { 249426, 1 }, { 249431, 1 }, { 12359, 2 }, { 3860, 1 }, { 248822, 1 } }, tool = 14, tool2 = 15, out = { 260822, 1 }, oq = 2 },
     [1266936] = { name = "Dimensional Transporter - Mt. Hyjal", t = { 1, 320, 330, 340 }, scroll = 264233, train = 300, scrollPrice = 100000, sq = 1, r = { { 3860, 10 }, { 18631, 1 }, { 7075, 4 }, { 7082, 4 }, { 251290, 2 } }, tool = 162, tool2 = 14, out = { 260823, 1 }, oq = 2 },
     [1266937] = { name = "Gnomish Poultryizer", t = { 1, 320, 330, 340 }, scroll = 264234, train = 300, sq = 1, favor = 360, favorRep = 6, r = { { 16204, 10 }, { 14344, 2 }, { 249726, 2 }, { 251290, 2 } }, tool = 14, tool2 = 15, out = { 260824, 1 }, oq = 3, bop = true },
-    [1266938] = { name = "Ultralight Goblin Glider", t = { 1, 320, 330, 340 }, scroll = 264235, train = 300, sq = 1, favor = 360, favorRep = 6, r = { { 249431, 2 }, { 249726, 2 }, { 249429, 8 }, { 12359, 8 } }, tool = 14, tool2 = 15, out = { 260825, 1 }, oq = 2 },
+    [1266938] = { name = "Ultralight Goblin Glider", t = { 1, 320, 330, 340 }, scroll = 264235, train = 300, sq = 1, favor = 360, favorRep = 6, r = { { 249431, 2 }, { 249726, 2 }, { 249429, 8 }, { 12359, 6 } }, tool = 14, tool2 = 15, out = { 260825, 1 }, oq = 2 },
     [1266939] = { name = "Gnomish Weather Machine", t = { 1, 320, 330, 340 }, scroll = 264236, train = 300, sq = 1, r = { { 7076, 2 }, { 7078, 2 }, { 7082, 2 }, { 7080, 2 }, { 248822, 2 } }, tool = 14, tool2 = 15, out = { 260826, 1 }, oq = 2 },
-    [1266940] = { name = "Stealthman 52", t = { 1, 320, 330, 340 }, scroll = 264237, train = 300, sq = 1, favor = 360, favorRep = 6, r = { { 7082, 6 }, { 16204, 6 }, { 248820, 2 }, { 251290, 2 }, { 248823, 4 } }, tool = 14, tool2 = 15, out = { 260827, 1 }, oq = 2 },
+    [1266940] = { name = "Stealthman 52", t = { 1, 320, 330, 340 }, scroll = 264237, train = 300, sq = 1, favor = 360, favorRep = 6, r = { { 15994, 2 }, { 16204, 2 }, { 15992, 2 } }, tool = 14, tool2 = 15, out = { 260827, 1 }, oq = 2 },
     [1286792] = { name = "Centaur Banner Deployment Device", t = { 1, 190, 197, 205 }, scroll = 269901, train = 190, scrollPrice = 3000, sq = 2, r = { { 4387, 6 }, { 4389, 2 }, { 10558, 4 }, { 4234, 30 } }, tool = 14, tool2 = 15, out = { 269900, 1 }, oq = 2 },
     [1286796] = { name = "Hoof-Shaped Foot Pedal", t = { 1, 150, 155, 160 }, scroll = 269903, train = 140, scrollPrice = 3000, sq = 2, r = { { 4387, 3 }, { 4382, 2 }, { 4389, 1 }, { 10558, 1 }, { 4234, 4 } }, tool = 14, tool2 = 15, out = { 269902, 1 }, oq = 1 },
     [1293088] = { name = "9-60 Battery Pack", t = { 1, 125, 135, 145 }, scroll = 274049, train = 125, sq = 1, r = { { 249409, 1 }, { 249391, 1 }, { 3575, 1 } }, tool = 14, tool2 = 15, out = { 274048, 1 }, oq = 1 },
@@ -260,11 +260,11 @@ ES.Data.Engineering = {
     [1308179] = { name = "Gizmo Girdle", t = { 1, 180, 182, 185 }, scroll = 280322, train = 175, sq = 2, favor = 180, favorRep = 5, r = { { 4375, 2 }, { 4382, 1 }, { 2319, 4 } }, tool = 14, tool2 = 15, out = { 280307, 1 }, oq = 2, bop = true },
     [1308180] = { name = "Clanking Cord", t = { 1, 180, 182, 185 }, scroll = 280323, train = 175, sq = 2, favor = 180, favorRep = 5, r = { { 4371, 2 }, { 4363, 1 }, { 2319, 4 } }, tool = 14, tool2 = 15, out = { 280308, 1 }, oq = 2, bop = true },
     [1308182] = { name = "Serrated Strap", t = { 1, 180, 182, 185 }, scroll = 280324, train = 175, sq = 2, r = { { 4363, 2 }, { 4371, 1 }, { 3575, 1 } }, tool = 14, tool2 = 15, out = { 280309, 1 }, oq = 1 },
-    [1308183] = { name = "Floppy Goggles", t = { 1, 205, 207, 210 }, scroll = 280325, train = 200, sq = 2, favor = 180, favorRep = 5, r = { { 5507, 1 }, { 4389, 1 }, { 4339, 4 } }, tool = 14, tool2 = 15, out = { 280310, 1 }, oq = 2, bop = true },
+    [1308183] = { name = "Floppy Goggles", t = { 1, 205, 207, 210 }, scroll = 280325, train = 200, sq = 2, favor = 180, favorRep = 5, r = { { 5507, 1 }, { 4389, 1 }, { 4339, 2 } }, tool = 14, tool2 = 15, out = { 280310, 1 }, oq = 2, bop = true },
     [1308184] = { name = "Bent Goggles", t = { 1, 205, 207, 210 }, scroll = 280326, train = 200, sq = 2, favor = 180, favorRep = 5, r = { { 5507, 1 }, { 4389, 1 }, { 4234, 8 } }, tool = 14, tool2 = 15, out = { 280311, 1 }, oq = 2, bop = true },
     [1308185] = { name = "Stuckbutton Goggles", t = { 1, 205, 207, 210 }, scroll = 280327, train = 200, sq = 2, favor = 180, favorRep = 5, r = { { 5507, 1 }, { 4389, 1 }, { 4234, 8 } }, tool = 14, tool2 = 15, out = { 280312, 1 }, oq = 2, bop = true },
     [1308186] = { name = "Dented Goggles", t = { 1, 205, 207, 210 }, scroll = 280328, train = 200, sq = 2, favor = 180, favorRep = 5, r = { { 5507, 1 }, { 4389, 1 }, { 3860, 2 } }, tool = 14, tool2 = 15, out = { 280313, 1 }, oq = 2, bop = true },
-    [1317270] = { name = "Unsanctified Grenade", t = { 1, 280, 290, 300 }, scroll = 284870, train = 260, sq = 1, r = { { 18631, 1 }, { 12655, 2 }, { 15992, 3 }, { 14047, 2 } }, tool = 162, out = { 284869, 3 }, oq = 1 },
+    [1317270] = { name = "Unsanctified Grenade", t = { 1, 280, 290, 300 }, scroll = 284870, train = 260, sq = 1, r = { { 18631, 1 }, { 12359, 1 }, { 15992, 3 }, { 14047, 2 } }, tool = 162, out = { 284869, 3 }, oq = 1 },
     [1317958] = { name = "Satchel of Copper Bombs", t = { 1, 90, 92, 95 }, scroll = 285285, train = 85, sq = 2, favor = 45, r = { { 4360, 20 }, { 2318, 6 }, { 4359, 4 } }, out = { 285275, 1 }, oq = 2, bop = true },
     [1317959] = { name = "Satchel of Bronze Bombs", t = { 1, 170, 172, 175 }, scroll = 285286, train = 165, sq = 2, favor = 180, favorRep = 5, r = { { 4380, 20 }, { 2319, 6 }, { 4375, 1 } }, out = { 285276, 1 }, oq = 2, bop = true },
     [1317960] = { name = "Satchel of Iron Bombs", t = { 1, 235, 237, 240 }, scroll = 285287, train = 230, sq = 2, favor = 270, favorRep = 6, r = { { 4394, 20 }, { 4304, 6 }, { 4389, 1 } }, out = { 285277, 1 }, oq = 2, bop = true },
@@ -319,7 +319,6 @@ ES.Data.SellPrices[1529] = 700
 ES.Data.SellPrices[1705] = 600
 ES.Data.SellPrices[2318] = 15
 ES.Data.SellPrices[2319] = 50
-ES.Data.SellPrices[2570] = 11
 ES.Data.SellPrices[2589] = 13
 ES.Data.SellPrices[2592] = 33
 ES.Data.SellPrices[2835] = 2
@@ -578,9 +577,7 @@ ES.Data.SellPrices[22728] = 5000
 ES.Data.SellPrices[213369] = 280
 ES.Data.SellPrices[213379] = 280
 ES.Data.SellPrices[215430] = 250
-ES.Data.SellPrices[248820] = 15000
 ES.Data.SellPrices[248822] = 1500
-ES.Data.SellPrices[248823] = 150
 ES.Data.SellPrices[249391] = 100
 ES.Data.SellPrices[249409] = 75
 ES.Data.SellPrices[249410] = 125
@@ -633,7 +630,7 @@ ES.Data.SellPrices[260826] = 5000
 ES.Data.SellPrices[260827] = 5000
 ES.Data.SellPrices[269900] = 500
 ES.Data.SellPrices[269902] = 100
-ES.Data.SellPrices[273129] = 25000
+ES.Data.SellPrices[273129] = 5000
 ES.Data.SellPrices[277132] = 200
 ES.Data.SellPrices[279272] = 25000
 ES.Data.SellPrices[279273] = 66347
@@ -662,7 +659,6 @@ ES.Data.ItemNames[1529] = "Jade"
 ES.Data.ItemNames[1705] = "Lesser Moonstone"
 ES.Data.ItemNames[2318] = "Light Leather"
 ES.Data.ItemNames[2319] = "Medium Leather"
-ES.Data.ItemNames[2570] = "Linen Cloak"
 ES.Data.ItemNames[2589] = "Linen Cloth"
 ES.Data.ItemNames[2592] = "Wool Cloth"
 ES.Data.ItemNames[2835] = "Rough Stone"
@@ -936,9 +932,7 @@ ES.Data.ItemNames[213381] = "Pile of Tarnished Gears"
 ES.Data.ItemNames[213383] = "Polished Truesilver Gears"
 ES.Data.ItemNames[215430] = "Gnomeregan Fallout"
 ES.Data.ItemNames[237023] = "Pop-Up Shrub"
-ES.Data.ItemNames[248820] = "Torbernite"
 ES.Data.ItemNames[248822] = "Death Lotus"
-ES.Data.ItemNames[248823] = "Marefoil"
 ES.Data.ItemNames[249391] = "Pyrite"
 ES.Data.ItemNames[249409] = "Cerulean Dye"
 ES.Data.ItemNames[249410] = "Sulfuric Acid"
@@ -1207,7 +1201,6 @@ ES.Data.GatheredBy[13467] = 182
 ES.Data.GatheredBy[19726] = 182
 ES.Data.GatheredBy[22202] = 186
 ES.Data.GatheredBy[248822] = 182
-ES.Data.GatheredBy[248823] = 182
 ES.Data.GatheredBy[249391] = 186
 ES.Data.GatheredBy[249425] = 186
 ES.Data.GatheredBy[249426] = 186

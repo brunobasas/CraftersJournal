@@ -192,3 +192,26 @@ test("vender al vendedor: con él abierto, el botón vende lo de esa sección", 
   RunTimers()
   expect(BAGS[4306] == 0, "no se vendió el gris (quedan %s)", tostring(BAGS[4306]))
 end)
+
+-- CurseForge (cada versión): marcaban algo como «no vender nunca» con un clic derecho
+-- sin querer y no encontraban cómo deshacerlo. La sección "No se venden", donde se
+-- deshace, va la primera de la pestaña, no al final de una lista larga
+test("«No se venden» sale arriba del todo, encima de lo que se vende", function()
+  BAGS[2318], BAGS[4306] = 12, 7
+  BAG_FLAGS[4306] = { quality = 0 }
+  ES.Inventory.SetNeverSell(2318, true)
+  local render, sections = ES.UI.RenderLines, {}
+  ES.UI.RenderLines = function(page, lines)
+    if page == ES.inventoryPage then
+      for _, l in ipairs(lines) do if l.section then sections[#sections + 1] = l.section end end
+    end
+    return render(page, lines)
+  end
+  OpenPage("inventory")
+  ES:RenderInventory()
+  ES.UI.RenderLines = render
+  expect(#sections >= 2, "secciones pintadas: %d (falta la de vender o la de no vender)", #sections)
+  expect_eq(sections[1], ES.L["No se venden"], "primera sección")
+  -- (el aviso del clic derecho va en la primera sección de vender, no en esta)
+  expect(sections[2]:find(ES.L["Vender al vendedor"], 1, true), "la segunda no es la del vendedor: %s", sections[2])
+end)

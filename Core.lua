@@ -1093,6 +1093,7 @@ events:SetScript("OnEvent", function(_, event, arg1)
     -- (con el modo de Auctionator: en resumen, su botón no actualiza el addon)
     ES:ScanLog("AUCTION_HOUSE_SHOW" .. (ES.Scanner.AuctionatorSummaryMode() and ", Auctionator en modo resumen" or ""))
     ES.ahSession = (ES.ahSession or 0) + 1
+    ES.ahShownAt = time() -- (el escaneo automático de Auctionator salta al abrir: Scanner)
     -- La neutral: como si no hubiera AH abierta (sin botones ni ventanas del addon)
     if DetectAuctionHouse() then
       ES:ScanLog("AH neutral: sin soporte")

@@ -853,3 +853,30 @@ test("el lote termina al fabricarlo todo y quitarlo de las bolsas", function()
   ES.Earn.StopBatch()
   expect(ES.Earn.LastBatch() == nil, "dejar el lote lo apunta como terminado")
 end, { state = "full" })
+
+-- Las recetas que piden una estación de campamento o de un sitio fijo no se proponen
+-- (openspec route-crafting-stations, como en las rutas; Discord: proponía recetas de
+-- cocina que piden una estación cara). Viridian Dye (Fermenter), sabida, barata de hacer
+-- y cara de vender: sin la estación en los datos sale (la prueba mira lo que debe); con
+-- ella, ni en las ideas ni entre las recetas para aprender
+test("no propone recetas que piden una estación de campamento o fija (Viridian Dye)", function()
+  local VIRIDIAN, DYE, VINE, VIAL = 1249632, 249431, 249274, 8925
+  SKILLS[ES.Data.Alchemy.skillLine] = { 260, 300 }
+  SetPrice(VINE, 10, 500)
+  SetPrice(VIAL, 10, 500)
+  SetPrice(DYE, 50000, 40)
+  KNOWN_SPELLS[VIRIDIAN] = true
+  ES.CheckLearned()
+  local function Proposed()
+    local res = Ideas()
+    for _, list in ipairs({ res.ideas or {}, res.learnable or {} }) do
+      for _, i in ipairs(list) do if i.e.id == VIRIDIAN then return true end end
+    end
+    return false
+  end
+  ES.Data.StationRecipes[VIRIDIAN] = nil
+  local before = Proposed()
+  ES.Data.StationRecipes[VIRIDIAN] = 2248
+  expect(before, "sin la estación, Ganar dinero no propone Viridian Dye: la prueba no prueba nada")
+  expect(not Proposed(), "Ganar dinero propone Viridian Dye, que pide el Fermenter")
+end, { state = "full" })

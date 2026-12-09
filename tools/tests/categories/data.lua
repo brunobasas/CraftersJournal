@@ -273,6 +273,57 @@ test("ningún vendedor es hostil a los dos bandos", function()
   expect_eq(dala[2], "", "bando de Dala Fairmaw")
 end, { boot = false })
 
+-- Parche de diciembre de 2026 (spec forever-patch-reagents): Forever cambió los reactivos
+-- de 191 recetas (las de reputación más baratas, Runecloth Bag sin tintes...) y nuestros CSV
+-- de tools/wago son de antes. tools/forever/reagent_changes.csv trae la lista nueva completa
+-- de cada una y gen_profession.py la pone en Data/*.lua
+test("recetas con reactivos nuevos de Forever: Data/*.lua lleva los de reagent_changes.csv", function()
+  local f = assert(io.open(ADDON_DIR .. "/tools/forever/reagent_changes.csv", "rb"))
+  local bad, n = {}, 0
+  local header = true
+  for line in f:lines() do
+    line = line:gsub("\r$", "")
+    if line:sub(1, 1) ~= "#" and line ~= "" then
+      if header then
+        header = false
+      else
+        local prof, spell, list = line:match("^(%a+),(%d+),.-,([%d:;]+),")
+        expect(prof, "fila sin leer: %s", line)
+        spell = tonumber(spell)
+        local data = ES.Data[prof]
+        local r = data and data.recipes[spell]
+        local want = {}
+        for item, q in list:gmatch("(%d+):(%d+)") do want[#want + 1] = item .. "x" .. q end
+        local have = {}
+        for _, rq in ipairs(r and r.r or {}) do have[#have + 1] = rq[1] .. "x" .. rq[2] end
+        want, have = table.concat(want, " "), table.concat(have, " ")
+        if not r then
+          bad[#bad + 1] = string.format("%s %d: no está en los datos", prof, spell)
+        elseif want ~= have then
+          bad[#bad + 1] = string.format("%s %d %s: %s (debe ser %s)", prof, spell, r.name, have, want)
+        end
+        n = n + 1
+      end
+    end
+  end
+  f:close()
+  expect(n >= 195, "reagent_changes.csv: %d filas", n)
+  Report(bad, "recetas con los reactivos de antes del parche")
+  -- Ejemplos: la Runecloth Bag ya no pide tintes; el Pristine Circlet, sin Greater Astral
+  -- Essence; las SAF-T Tabs, Linen Cloth en vez de Linen Cloak (25 nov)
+  local bag = ES.Data.Tailoring.recipes[18405]
+  expect_eq(#bag.r, 3, "reactivos de la Runecloth Bag")
+  for _, rq in ipairs(ES.Data.Tailoring.recipes[1257400].r) do
+    expect(rq[1] ~= 11082, "Pristine Circlet sigue pidiendo Greater Astral Essence")
+  end
+  expect_eq(ES.Data.Engineering.recipes[1266893].r[1][1], 2589, "SAF-T Tabs: Linen Cloth")
+  -- Lo que paga el vendedor (7 dic): Lich's Index Finger y compañía, 50 s
+  for _, id in ipairs({ 273125, 273127, 273128, 273129, 273130, 273131 }) do
+    expect_eq(ES.Data.SellPrices[id], 5000, "precio de venta de " .. id)
+  end
+  note("%d recetas", n)
+end, { boot = false })
+
 -- Quién enseña cada receta en Classic (tools/cmangos/trainer_spells.csv, filas sin rank_step)
 local function ClassicTeachers()
   local f = assert(io.open(ADDON_DIR .. "/tools/cmangos/trainer_spells.csv", "rb"))

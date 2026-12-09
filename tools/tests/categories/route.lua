@@ -478,44 +478,63 @@ test("con una especialización, solo se aprenden sus recetas", function()
   expect(ES.Planner.LearnSkill(rapier, opts), "con Master Swordsmith no se puede aprender Blazing Rapier")
 end)
 
--- Discord (0.73.0): «de 290 a 300 la guía manda hacer Blue Suede Hat, que pide una Sewing
--- Machine, y la máquina solo se pone con Peletería 300». Las recetas que piden una estación
--- que se pone con nivel (recipe.station) no se usan antes de ese nivel, aunque se sepan
-test("Blue Suede Hat (pide Sewing Machine, de Peletería 300) no sale en la ruta de 290 a 300", function()
-  local LW = ES.Data.Leatherworking
-  ES.Planner.Annotate(LW)
-  local HAT = 1255017
-  local hat = LW.recipes[HAT]
-  expect(hat and hat.station == 2264, "Blue Suede Hat sin station = 2264 en los datos")
-  expect(ES.Data.Stations and ES.Data.Stations[2264] and ES.Data.Stations[2264].skill == 300,
-    "falta ES.Data.Stations[2264] (Sewing Machine, Peletería 300)")
-  -- Solo el sombrero (y las intermedias): si se pudiera usar, la ruta lo usaría
-  local function Route()
-    local opts = ES:PlanOptions("Leatherworking", 290, 300)
-    opts.includeScrolls = true
-    opts.excluded = {}
-    for id, r in pairs(LW.recipes) do
-      if id ~= HAT and not r.intermediate then opts.excluded[id] = true end
+-- Recetas que piden una estación que no está en la ciudad (Data/Stations.lua): de
+-- campamento de Forever o de un sitio fijo. La ruta no las usa nunca, ni sabiéndolas
+-- (openspec route-crafting-stations, opción (a)).
+--  - CurseForge: «fui a Felwood a fabricar Viridian Dye y no llevaba el Fermenter que pide»
+--  - Discord (0.73.0): «de 290 a 300 la guía manda hacer Blue Suede Hat, que pide una
+--    Sewing Machine, y la máquina solo se pone con Peletería 300»
+--  - Cured Rugged Hide (Tanning Rack): la ruta 1-300 de Peletería la fabricaba de 225 a 232
+-- Para cada una, una ruta en la que solo se puede usar esa receta (y las intermedias), ya
+-- sabida: sin la estación en los datos la usa (la prueba mira lo que debe); con ella, no
+test("recetas con estación de campamento o fija: la ruta no las usa ni sabiéndolas", function()
+  local CASES = {
+    { "Alchemy", 1249632, 2248, 230, 250 },        -- Viridian Dye: Fermenter
+    { "Leatherworking", 1255017, 2264, 290, 300 }, -- Blue Suede Hat: Sewing Machine
+    { "Leatherworking", 19047, 2249, 225, 235 },   -- Cured Rugged Hide: Tanning Rack
+  }
+  for _, c in ipairs(CASES) do
+    local prof, id, focus, from, to = c[1], c[2], c[3], c[4], c[5]
+    local data = ES.Data[prof]
+    ES.Planner.Annotate(data)
+    local r = data.recipes[id]
+    expect_eq(ES.Data.StationRecipes[id], focus, r.name .. ": foco en Data/Stations.lua")
+    local function Route()
+      local opts = ES:PlanOptions(prof, from, to)
+      opts.includeScrolls = true
+      opts.excluded = {}
+      for rid, rr in pairs(data.recipes) do
+        if rid ~= id and not rr.intermediate then opts.excluded[rid] = true end
+      end
+      local plan = ES.Planner:Plan(data, opts)
+      for _, st in ipairs(plan and plan.steps or {}) do
+        if st.id == id then return true end
+      end
+      return false
     end
-    local plan = ES.Planner:Plan(LW, opts)
-    for _, st in ipairs(plan and plan.steps or {}) do
-      if st.id == HAT then return true, plan end
-    end
-    return false, plan
+    KNOWN_SPELLS[id] = true
+    local station = r.station
+    ES.Data.StationRecipes[id], r.station = nil, nil
+    local used = Route()
+    ES.Data.StationRecipes[id], r.station = focus, station
+    expect(used, "%s: sin la estación, la ruta de %d a %d no la usa: la prueba no prueba nada", r.name, from, to)
+    expect(ES.Planner.LearnSkill(r, ES:PlanOptions(prof, from, to)) == nil,
+      "%s: sabiéndola, se puede usar (pide %s)", r.name, ES.Data.StationFoci[focus][2])
+    used = Route()
+    KNOWN_SPELLS[id] = nil
+    expect(not used, "la ruta de %s de %d a %d manda hacer %s, que pide %s", prof, from, to, r.name, ES.Data.StationFoci[focus][2])
   end
-  -- (sin la estación, la ruta sí lo usa: la prueba mira lo que debe)
-  -- (ya sabida, como quien lo contó: así no depende del precio del pergamino)
-  local opts = ES:PlanOptions("Leatherworking", 290, 300)
-  KNOWN_SPELLS[HAT] = true
-  hat.station = nil
-  local used = Route()
-  hat.station = 2264
-  expect(used, "sin la estación, la ruta de 290 a 300 no usa Blue Suede Hat: la prueba no prueba nada")
-  expect(ES.Planner.LearnSkill(hat, opts) == 300, "sabiéndola, Blue Suede Hat se puede usar a %s (la máquina pide 300)",
-    tostring(ES.Planner.LearnSkill(hat, opts)))
-  used = Route()
-  KNOWN_SPELLS[HAT] = nil
-  expect(not used, "la ruta de 290 a 300 manda hacer Blue Suede Hat, que pide la Sewing Machine (Peletería 300)")
+end)
+
+-- Las de yunque, forja y fuego sí: están en la ciudad, junto a los instructores
+test("las recetas de yunque, forja y fuego se siguen usando", function()
+  local ANVIL, FIRE = 2663, 2538 -- Copper Bracers (yunque), Charred Wolf Meat (fuego)
+  expect(ES.Data.StationRecipes[ANVIL] == nil and ES.Data.StationRecipes[FIRE] == nil,
+    "Copper Bracers o Charred Wolf Meat en Data/Stations.lua")
+  ES.Planner.Annotate(ES.Data.Blacksmithing)
+  ES.Planner.Annotate(ES.Data.Cooking)
+  expect(not ES.Planner.NeedsStation(ES.Data.Blacksmithing.recipes[ANVIL]), "Copper Bracers pide estación")
+  expect(not ES.Planner.NeedsStation(ES.Data.Cooking.recipes[FIRE]), "Charred Wolf Meat pide estación")
 end)
 
 -- Ninguna ruta 1-300 usa una receta antes del nivel de su estación
@@ -1698,6 +1717,9 @@ test("una receta en enfriamiento no sale en la ruta (Mooncloth)", function()
   local MOONCLOTH, FELCLOTH, MOONCLOTH_ITEM = 18560, 14256, 14342
   local r = expect(ES.Data.Tailoring.recipes[MOONCLOTH], "no está Mooncloth en los datos")
   expect(ES.Planner.Cooldown(r, MOONCLOTH), "Mooncloth sin enfriamiento")
+  -- (Mooncloth pide el Moonwell, de sitio fijo, y la ruta no la usaría nunca: aquí se
+  -- prueba el enfriamiento, así que como si no lo pidiera; ver Data/Stations.lua)
+  ES.Data.StationRecipes[MOONCLOTH] = nil
   SKILLS[ES.Data.Tailoring.skillLine] = { 233, 300 }
   -- (barata de hacer y cara de vender: lista, la ruta la elige para su punto)
   SetPrice(FELCLOTH, 1)
@@ -2741,4 +2763,42 @@ test("Materiales: cada fila de compra dice una sola cuenta (lo que compras es lo
     end
   end
   expect(rows > 3, "solo %d filas con cuenta en Materiales", rows)
+end, { state = "scan" })
+
+-- Un material intermedio que pide estación no se fabrica: se compra. Cured Rugged Hide
+-- (Tanning Rack) para Peletería, y Viridian Dye (Fermenter) para un sastre que también
+-- es alquimista y la sabe (Mooncloth Reagent Bag pide 10 por bolsa)
+test("un material que pide estación no se fabrica en la ruta: se compra", function()
+  local HIDE, RUGGED, SALT = 15407, 8171, 15409
+  local DYE, VINE, VIAL, VIRIDIAN = 249431, 249274, 8925, 1249632
+  -- Fabricarlos sale mucho más barato que comprarlos
+  SetPrice(HIDE, 50000)
+  SetPrice(RUGGED, 100)
+  SetPrice(SALT, 100)
+  SetPrice(DYE, 50000)
+  SetPrice(VINE, 100)
+  SetPrice(VIAL, 100)
+  -- (sastre de 250 que también es alquimista)
+  SKILLS[ES.Data.Tailoring.skillLine] = { 250, 300 }
+  SKILLS[ES.Data.Alchemy.skillLine] = { 250, 300 }
+  Know({ 19047, VIRIDIAN })
+  local function Crafts(prof, item)
+    local actions = AcquireActions(prof, item, 10, 250, 300)
+    return Find(actions, "craft", item) ~= nil
+  end
+  local function Without(id, focus, f)
+    ES.Data.StationRecipes[id] = nil
+    ES.foreignCache = {}
+    local ok, v = pcall(f)
+    ES.Data.StationRecipes[id] = focus
+    ES.foreignCache = {}
+    if not ok then error(v, 0) end
+    return v
+  end
+  expect(Without(19047, 2249, function() return Crafts("Leatherworking", HIDE) end),
+    "sin la estación, Peletería no fabrica Cured Rugged Hide: la prueba no prueba nada")
+  expect(not Crafts("Leatherworking", HIDE), "Peletería fabrica Cured Rugged Hide, que pide el Tanning Rack")
+  expect(Without(VIRIDIAN, 2248, function() return Crafts("Tailoring", DYE) end),
+    "sin la estación, el sastre alquimista no fabrica Viridian Dye: la prueba no prueba nada")
+  expect(not Crafts("Tailoring", DYE), "el sastre alquimista fabrica Viridian Dye, que pide el Fermenter")
 end, { state = "scan" })

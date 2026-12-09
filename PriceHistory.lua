@@ -191,7 +191,9 @@ end
 -- (h.source = "auctionator"): precio, gráfica y "últimos 4 días" son lo mismo que su
 -- historial, y se ponen al día al escanear o buscar con Auctionator. En modo Crafter's
 -- Journal, los precios por día de tus escaneos con el addon (h.source = "scans",
--- Invest.OwnDays).
+-- Invest.OwnDays) o, si no tienes ninguno de ese objeto, los 7 días de la comunidad que
+-- escribe la app (h.source = "community", CommunityPrices.HistoryDays). En el modo
+-- Auctionator no: solo Auctionator.
 -- (Se probó juntar las dos fuentes por día: con dos formas de medir el precio en una
 -- misma gráfica, los precios no cuadraban con los de Auctionator)
 function PH:Get(itemID)
@@ -204,10 +206,15 @@ function PH:Get(itemID)
       m = PH.Analyze(days)
       if m then m.source = "auctionator" end
     elseif ES.Invest then
-      local days = ES.Invest.OwnDays(itemID)
-      for _, d in ipairs(days) do d.source = "scans" end
+      -- Sin días tuyos del objeto, los 7 días de la comunidad (free-community-prices 3.4,
+      -- h.source = "community"): no se guardan ni se mezclan con los tuyos
+      local days, source = ES.Invest.OwnDays(itemID), "scans"
+      if #days == 0 and ES.CommunityPrices then
+        days, source = ES.CommunityPrices.HistoryDays(itemID) or {}, "community"
+      end
+      for _, d in ipairs(days) do d.source = source end
       m = PH.Analyze(days, ES.Invest.Day())
-      if m then m.source = "scans" end
+      if m then m.source = source end
     end
     memo[itemID] = m or false
   end

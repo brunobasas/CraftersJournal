@@ -97,6 +97,21 @@ function Scanner:IsBusy()
   return self.state ~= "idle"
 end
 
+-- ¿De quién es el escaneo que se está leyendo, si no lo pediste tú con Escanear?
+-- "auctionator" (su escaneo automático al abrir la AH, o su botón), "other" (otro addon)
+-- o nil (no escaneando, o es tuyo: el del addon o el de Auctionator lanzado con nuestro
+-- botón). Para que los botones no enseñen su progreso como si fuera nuestro
+-- (show-whose-ah-scan)
+function Scanner:ForeignSource()
+  if not self:IsBusy() or self.mine or self.source == "own" then return nil end
+  return self.source == "auctionator" and "auctionator" or "other"
+end
+
+-- Nombre de quién lanzó el escaneo, para los botones: "Auctionator" u "Otro addon"
+function Scanner.ForeignName(source)
+  return source == "auctionator" and "Auctionator" or L["Otro addon"]
+end
+
 -- Progreso del escaneo (0-1) para el botón de la cabecera: al pedir los datos,
 -- WAIT_PROGRESS; al procesarlos, de ahí al 100% según las subastas leídas
 local WAIT_PROGRESS = 0.05
@@ -248,8 +263,9 @@ end
 -- escaneos completos. Con la AH clásica siempre hace el completo. Si falta algo de su
 -- configuración o da error: falso, como antes de mirarlo. En modo Crafter's Journal,
 -- también falso: su botón no es el del addon y no hay nada que avisar
-function Scanner.AuctionatorSummaryMode()
-  if not Scanner.UsesAuctionator() then return false end
+-- (lo mismo sin mirar el modo del addon: lo que hace su escaneo, se lea o no)
+local function AuctionatorScansSummary()
+  if not Scanner.HasAuctionator() then return false end
   local inc, cfg = Auctionator.IncrementalScan, Auctionator.Config
   -- (Events solo lo define Auctionator con la AH moderna)
   if type(inc) ~= "table" or type(inc.Events) ~= "table" then return false end
@@ -258,6 +274,51 @@ function Scanner.AuctionatorSummaryMode()
   if option == nil then return false end
   local ok, replicate = pcall(cfg.Get, option)
   return ok and not replicate
+end
+
+function Scanner.AuctionatorSummaryMode()
+  return Scanner.UsesAuctionator() and AuctionatorScansSummary()
+end
+
+-- Minutos del escaneo automático de Auctionator al abrir la AH (su opción AUTOSCAN,
+-- apagada por defecto, y AUTOSCAN_INTERVAL), o nil: apagado, en modo resumen (eso ya
+-- tiene su aviso), o si falta algo de su configuración o da error. Solo se lee: el addon
+-- nunca cambia la configuración de Auctionator (voluntary-ah-scan)
+function Scanner.AuctionatorAutoscan()
+  if not Scanner.HasAuctionator() then return nil end
+  local cfg = Auctionator.Config
+  if type(cfg) ~= "table" or type(cfg.Get) ~= "function" or type(cfg.Options) ~= "table" then return nil end
+  local option = cfg.Options.AUTOSCAN
+  if option == nil then return nil end
+  local ok, on = pcall(cfg.Get, option)
+  if not ok or not on or AuctionatorScansSummary() then return nil end
+  local minutes
+  if cfg.Options.AUTOSCAN_INTERVAL ~= nil then
+    local okI, v = pcall(cfg.Get, cfg.Options.AUTOSCAN_INTERVAL)
+    minutes = okI and tonumber(v) or nil
+  end
+  if not minutes or minutes <= 0 then minutes = 15 end
+  return math.floor(minutes)
+end
+
+-- El escaneo automático de Auctionator al abrir la AH, con precios de menos de 2 h: se
+-- dice una vez por sesión, con cómo quitarlo (voluntary-ah-scan). Se mira al oír la
+-- petición, con los precios de antes de leerla. No cuenta el que lanza nuestro botón
+-- (launchingAuctionator) ni su botón pulsado más tarde (solo en los primeros segundos
+-- tras abrir la AH, cuando salta su escaneo automático)
+local AUTOSCAN_WINDOW = 5
+function Scanner:NoteAuctionatorAutoscan()
+  if self.autoscanSaid or self.launchingAuctionator or self:IsBusy() then return end
+  if not Scanner.AuctionatorScanning() then return end
+  if not ES.ahShownAt or time() - ES.ahShownAt > AUTOSCAN_WINDOW then return end
+  local minutes = Scanner.AuctionatorAutoscan()
+  if not minutes then return end
+  local scan, _, stale = ES:ScanFreshness()
+  if not scan or stale then return end
+  self.autoscanSaid = true
+  ES:ScanLog(string.format("escaneo automático de Auctionator (cada %d min) con precios recientes: se avisa", minutes))
+  ES:Print(string.format(L["Auctionator escanea solo al abrir la Casa de Subastas (cada %d min), aunque los precios tienen menos de %d h. Si no lo quieres, desactiva su escaneo automático o sube el intervalo en sus opciones."],
+    minutes, math.floor(ES.SCAN_STALE / 3600)))
 end
 
 -- Nombre de la opción de Auctionator que hace que su botón haga el escaneo completo, en
@@ -1031,6 +1092,7 @@ function Scanner:OnForeignScan(api)
     ES:RefreshScanButtons()
     return
   end
+  self:NoteAuctionatorAutoscan()
   LastFullScan()[OTHER_ADDON] = time()
   -- En modo «solo Crafter's Journal» con Auctionator cargado, el
   -- escaneo que pida Auctionator por su cuenta (su botón o su autoscan) no se lee: o todo

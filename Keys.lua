@@ -297,6 +297,26 @@ local function Changed()
   if ES.UpdateLastScan then ES:UpdateLastScan() end
 end
 
+---------------------------------------------------------------------------
+-- Casas de Subastas que juegas (change community-prices-source): la app de Windows
+-- pide los precios de la comunidad solo de estas (docs/SCAN_FORMATS.md).
+-- ES.db.seenHouses[clave] = última vez que se vio. Solo claves buenas
+-- ("gm<modo>-<bando>"), nunca provisionales ni antiguas; las de más de 60 días se borran
+---------------------------------------------------------------------------
+Keys.SEEN_DAYS = 60
+local function IsHouseKey(k) return type(k) == "string" and k:match("^gm%d+%-%a+$") ~= nil end
+function Keys.NoteSeen(key)
+  local db = ES.db
+  if not (db and IsHouseKey(key)) then return end
+  local now = time()
+  local seen = type(db.seenHouses) == "table" and db.seenHouses or {}
+  db.seenHouses = seen
+  seen[key] = now
+  for k, t in pairs(seen) do
+    if not IsHouseKey(k) or type(t) ~= "number" or now - t > Keys.SEEN_DAYS * 86400 then seen[k] = nil end
+  end
+end
+
 -- Mira otra vez el cliente: al cargar, al entrar, al cambiar el modo de juego
 function Keys.Refresh()
   local fresh, db = Keys.FromClient(), ES.db
@@ -310,6 +330,7 @@ function Keys.Refresh()
       Keys.Migrate(fresh, prev)
       if prev ~= nil and prev ~= fresh then Changed() end
     end
+    Keys.NoteSeen(fresh) -- (la del cliente: nunca la última buena ni la provisional)
     Keys.MigrateChar()
   elseif not current then
     local last = type(db.dataKey) == "table" and db.dataKey[Faction() or ""]

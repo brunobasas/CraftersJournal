@@ -448,6 +448,9 @@ local function RecipeMarketFor(profKey, data, scan)
     sourcedScrolls = ES.Waypoints.SOURCED_PROFESSIONS[profKey] or nil,
     -- Lo intermedio, solo con recetas que sabes: lo que no sepas hacer se compra hecho
     knownProducers = true,
+    -- Ni las que piden una estación de campamento o de un sitio fijo (Fermenter, Moonwell...):
+    -- como las rutas (openspec route-crafting-stations)
+    noStations = true,
   })
   -- (si faltaba algún precio de vendedor, se guarda igual y se tira cuando el juego
   -- mande objetos: abajo. Sin guardar, un objeto que no llegue nunca la dejaba sin caché)

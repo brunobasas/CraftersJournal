@@ -134,9 +134,10 @@ end, { boot = false })
 --   · Cocina de la Alianza a 1: la compra se paraba en la receta de Slitherskin Mackerel
 --     (Kriggon Talsone, Westfall, sin stock limitado): ibas a Westfall y volvías a la AH
 --     de Stormwind a por el pescado. Ahora la AH primero (Planner.WholeStop)
--- (hasta 60: a 65, la receta de Thistle Tea es de misión y sí para la compra)
-test("Cocina 1-60, ruta entera, Alianza: la AH antes que la receta de Westfall, sin volver", function()
-  local res = SimulateRoute("Cooking", 1, 60, { faction = "Alliance", whole = true })
+-- (hasta 24: a 25, la receta de Skywall Souffle es de misión de Zephras Isle y sí para la
+-- compra, como Thistle Tea a 65; la ruta la usa desde que Forever la abarató el 25 nov 2026)
+test("Cocina 1-24, ruta entera, Alianza: la AH antes que la receta de Westfall, sin volver", function()
+  local res = SimulateRoute("Cooking", 1, 24, { faction = "Alliance", whole = true })
   local s = TripSummary(res)
   for _, m in ipairs(res.moves) do note("%s", m) end
   expect_eq(s.stuck, "", "atasco")

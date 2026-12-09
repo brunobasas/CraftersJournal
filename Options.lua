@@ -356,6 +356,10 @@ local OPTIONS = {
   -- Borrar un movimiento (su X en el detalle) pregunta antes (InvestUI.lua, ES:Confirm)
   { key = "noInvestDeleteConfirm", cat = "invest", label = "Confirmar antes de borrar un movimiento",
     desc = "Al pulsar la X de una compra o venta en el detalle de un objeto, pregunta antes de borrarla." },
+  -- Ventas de la AH cobradas en el correo de objetos con inversión abierta: una ventana
+  -- para apuntarlas (InvestMail.lua). Se guarda en ES.db.noInvestMailSales (desmarcada = true)
+  { key = "noInvestMailSales", cat = "invest", label = "Preguntar al cobrar ventas del correo",
+    desc = "Al cobrar en el buzón una venta de la AH de un objeto en el que tienes inversión, sale una ventana para apuntarla en Inversiones con la cantidad, el total y la comisión de la factura. Lo que no está en tu cartera no se pregunta." },
   -- Columnas de la vista de lista que no se ven (InvestUI.lua, ES.InvestListColumns)
   { key = "investHiddenColumns", cat = "invest", kind = "hide", label = "Columnas de la lista",
     desc = "Clic en una columna para ocultarla de la vista de lista (o volver a mostrarla). El nombre del objeto gana el sitio.",

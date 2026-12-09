@@ -2,22 +2,33 @@ local _, ES = ...
 local L = ES.L
 
 -- Exportar la ruta a la web (como «Export to website» de Dungeon Journal): el addon no
--- puede conectarse a internet, así que enseña un código con la ruta para copiarlo y la
--- dirección de la página donde pegarlo (texto para copiar, no un enlace). La web rehace
--- esa ruta con el mismo motor (tools/engine) y la enseña a cualquiera unos días.
+-- puede conectarse a internet, así que enseña la dirección de la ruta con el código dentro
+-- (Export.URL .. "/" .. código), como texto para copiar y pegar en el navegador, no como
+-- enlace. La web rehace esa ruta con el mismo motor (tools/engine) y la enseña a cualquiera
+-- unos días (Export.DAYS desde que se exportó). El botón solo sale con una ruta calculada.
 --
--- Código v1: "CJR1." .. base64url("prof|desde|hasta|A/H|CLASE|región|clave AH|recetas|materiales")
+-- Código v1: "CJR1." .. base64url("prof|desde|hasta|A/H|CLASE|región|clave AH|recetas|materiales|hora")
 --   recetas:    "receta:nivelDesde-nivelHasta" por tramos (plan.choice: la receta de cada nivel)
 --   materiales: "objeto:c" (fabricar) o "objeto:b" (comprar) (plan.ctx.via)
+--   hora:       cuándo se exportó (time(), segundos); la web cuenta desde ahí los días del
+--               enlace. Opcional: los códigos sin ella se pegan en /route como antes
 -- Lo lee CraftersJournal-Services (server/src/engine/share.ts, decodeRoute)
 
 local Export = {}
 ES.RouteExport = Export
 
 Export.PREFIX = "CJR1."
--- Dónde se pega el código: la página /route de la web (sin miembros, abierta a todos).
--- Para probar con el servidor local (Arrancar-servidor.bat): http://localhost:8787/route
+-- La página /route de la web (sin miembros, abierta a todos): el enlace de cada ruta es
+-- Export.URL .. "/" .. código. Para probar con el servidor local (Arrancar-servidor.bat):
+-- http://localhost:8787/route
 Export.URL = "https://crafterjournalforever.com/route"
+-- Lo que dura el enlace en la web (server/src/engine/share.ts, SHARE_TTL_SECONDS)
+Export.DAYS = 7
+
+-- El enlace directo a la ruta del código
+function Export.Link(code)
+  return code and (Export.URL .. "/" .. code) or nil
+end
 
 -- Región del juego (GetCurrentRegion: 1 US, 2 KR, 3 EU, 4 TW, 5 CN), como la guarda la web
 local REGIONS = { "us", "kr", "eu", "tw", "cn" }
@@ -38,8 +49,9 @@ function Export.Base64(s)
   return table.concat(out)
 end
 
--- El código de la ruta `plan` de `profKey`. `who`: { faction, class, region, ah } (por
--- defecto, los de tu personaje). nil si la ruta no tiene pasos
+-- El código de la ruta `plan` de `profKey`. `who`: { faction, class, region, ah, at } (por
+-- defecto, los de tu personaje y la hora de ahora; sin `at`, el código no lleva la hora).
+-- nil si la ruta no tiene pasos
 function Export.Encode(profKey, plan, who)
   if not (plan and plan.choice and plan.ctx and plan.ctx.opts) then return nil end
   local opts = plan.ctx.opts
@@ -62,6 +74,7 @@ function Export.Encode(profKey, plan, who)
   who = who or Export.Who()
   local fields = { profKey, from, to, who.faction == "Horde" and "H" or "A", who.class or "", who.region or "",
     who.ah or "", table.concat(runs, ","), table.concat(via, ",") }
+  if who.at then fields[#fields + 1] = math.floor(who.at) end
   return Export.PREFIX .. Export.Base64(table.concat(fields, "|"))
 end
 
@@ -73,23 +86,19 @@ function Export.Who()
   local region = GetCurrentRegion and REGIONS[GetCurrentRegion() or 0] or ""
   local ah = ES:RealmKey() or ""
   if not ah:match("^gm%d+%-%a+$") then ah = "" end -- (provisional o de antes del parche)
-  return { faction = faction, class = class, region = region, ah = ah }
+  return { faction = faction, class = class, region = region, ah = ah, at = time and time() or nil }
 end
 
--- La ruta que se exporta: la de la profesión que tienes abierta en la ventana; si no, la
--- de la ruta empezada. Devuelve la clave de la profesión y el plan, o nil
+-- La ruta que se exporta: la que enseña la página de profesión abierta en la ventana (la
+-- calculada o la empezada), si tiene pasos. Devuelve la clave de la profesión y el plan, o
+-- nil (y entonces no hay botón Exportar)
 function Export.CurrentRoute()
   local key = ES.db and ES.db.lastPage
   local f = ES.exportFrame -- (la ventana principal, sin crearla si no está)
   local page = f and f.pages and key and f.pages[key]
-  if key and ES.Data[key] and ES.Data[key].recipes and page and page.plan and #page.plan.steps > 0 then
+  if key and ES.Data[key] and ES.Data[key].recipes and page and page.plan and page.plan.steps
+    and #page.plan.steps > 0 and not page.planFailed then
     return key, page.plan
-  end
-  for _, p in ipairs(ES.PROFESSIONS or {}) do
-    if ES:RouteLock(p.key) then
-      local plan = ES:LockedPlan(p.key)
-      if plan and #plan.steps > 0 then return p.key, plan end
-    end
   end
   return nil
 end
@@ -117,7 +126,7 @@ local function Dialog()
   if dialog then return dialog end
   local d = CreateFrame("Frame", "CraftersJournalExportDialog", UIParent, "BackdropTemplate")
   dialog = d
-  d:SetSize(520, 250)
+  d:SetSize(520, 210)
   d:SetPoint("CENTER", 0, 120)
   d:SetFrameStrata("FULLSCREEN_DIALOG")
   d:EnableMouse(true)
@@ -137,16 +146,14 @@ local function Dialog()
   d.text:SetPoint("TOPRIGHT", -26, -50)
   d.text:SetJustifyH("LEFT")
 
-  d.code = CopyBox(d, 460, function() return d.codeText or "" end)
-  d.code:SetPoint("TOPLEFT", d.text, "BOTTOMLEFT", 6, -10)
-
-  d.label = d:CreateFontString(nil, "OVERLAY", "GameFontNormal")
-  d.label:SetPoint("TOPLEFT", d.code, "BOTTOMLEFT", -6, -16)
-  d.url = CopyBox(d, 300, function() return Export.URL end)
-  d.url:SetPoint("LEFT", d.label, "RIGHT", 12, 0)
+  -- El enlace directo a la ruta (la dirección de la web con el código dentro)
+  d.link = CopyBox(d, 460, function() return d.linkText or "" end)
+  d.link:SetPoint("TOPLEFT", d.text, "BOTTOMLEFT", 6, -10)
 
   d.hint = d:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
-  d.hint:SetPoint("TOPLEFT", d.label, "BOTTOMLEFT", 0, -12)
+  d.hint:SetPoint("TOPLEFT", d.link, "BOTTOMLEFT", -6, -12)
+  d.hint:SetPoint("RIGHT", -26, 0)
+  d.hint:SetJustifyH("LEFT")
 
   d.hide = CreateFrame("CheckButton", nil, d, "UICheckButtonTemplate")
   d.hide:SetSize(24, 24)
@@ -164,28 +171,28 @@ local function Dialog()
   d:SetScript("OnShow", function()
     -- (textos al mostrarse: el idioma puede haber cambiado)
     d.title:SetText(L["Exportar a la web"])
-    d.label:SetText(L["Pega el código aquí:"])
-    d.hint:SetText(L["Ctrl+A y luego Ctrl+C para copiar, y pégalo en la web."])
     d.hideLabel:SetText(L["Ocultar el botón Exportar de la ventana"])
     d.hide:SetChecked(ES.db.noExportButton == true)
-    d.url:SetText(Export.URL)
     local profKey, plan = Export.CurrentRoute()
-    local code = profKey and Export.Encode(profKey, plan)
-    d.codeText = code
-    if code then
+    local link = profKey and Export.Link(Export.Encode(profKey, plan))
+    d.linkText, d.plan = link, link and plan or nil
+    if link then
       local opts = plan.ctx.opts
       local name = profKey
       for _, p in ipairs(ES.PROFESSIONS) do if p.key == profKey then name = p.name or p.label end end
-      d.text:SetText(string.format(L["Tu ruta de %s (%d-%d). ¿Quieres verla fuera del juego? Pega esto en la web:"], name,
-        opts.from, math.min(opts.to, plan.reached or opts.to)))
-      d.code:SetText(code)
-      d.code:Show()
-      d.code:SetFocus()
-      d.code:HighlightText()
+      d.text:SetText(string.format(L["Tu ruta de %s (%d-%d). Copia este enlace y ábrelo en tu navegador para verla fuera del juego:"],
+        name, opts.from, math.min(opts.to, plan.reached or opts.to)))
+      d.hint:SetText(string.format(L["Ctrl+A y luego Ctrl+C para copiar. El enlace caduca en %d días; si exportas otra vez, sale uno nuevo."],
+        Export.DAYS))
+      d.link:SetText(link)
+      d.link:Show()
+      d.link:SetFocus()
+      d.link:HighlightText()
     else
-      d.text:SetText(L["Abre la ruta de una profesión (o empieza una) para exportarla."])
-      d.code:SetText("")
-      d.code:Hide()
+      d.text:SetText(L["Calcula la ruta de una profesión para exportarla."])
+      d.hint:SetText("")
+      d.link:SetText("")
+      d.link:Hide()
     end
   end)
   return d
@@ -196,8 +203,10 @@ function ES:ShowExportDialog()
   if d:IsShown() then d:GetScript("OnShow")() else d:Show() end
 end
 
--- Botón «Exportar» en la cabecera, a la derecha de Informar (HeaderUI.lua). Se esconde con
--- la opción (ES.db.noExportButton: en la ventana de exportar o en /cj opciones, General)
+-- Botón «Exportar» en la cabecera, a la derecha de Informar (HeaderUI.lua). Solo se ve con
+-- una ruta que exportar (Export.CurrentRoute: se repasa al pintar la ruta y al cambiar de
+-- página) y se esconde con la opción (ES.db.noExportButton: en la ventana de exportar o en
+-- /cj opciones, General)
 function ES:CreateExportButton(f)
   ES.exportFrame = f
   local b = CreateFrame("Button", nil, f, "BackdropTemplate")
@@ -225,7 +234,7 @@ function ES:CreateExportButton(f)
   b:SetScript("OnEnter", function(self)
     GameTooltip:SetOwner(self, "ANCHOR_BOTTOM")
     GameTooltip:AddLine(L["Exportar a la web"])
-    GameTooltip:AddLine(L["Un código con tu ruta para verla en la web, fuera del juego."], 0.8, 0.8, 0.8, true)
+    GameTooltip:AddLine(L["Un enlace a tu ruta para verla en la web, fuera del juego."], 0.8, 0.8, 0.8, true)
     GameTooltip:Show()
   end)
   b:SetScript("OnLeave", function() GameTooltip:Hide() end)
@@ -237,7 +246,12 @@ function ES:UpdateExportButton()
   local b = f and f.exportButton
   if not b then return end
   b.text:SetText(L["Exportar"])
-  b:SetShown(not self.db.noExportButton)
+  b:SetShown(not self.db.noExportButton and Export.CurrentRoute() ~= nil)
+  -- La ventana abierta sigue a la ruta: sin ruta se cierra; con otra, otro enlace
+  if dialog and dialog:IsShown() then
+    local _, plan = Export.CurrentRoute()
+    if not plan then dialog:Hide() elseif plan ~= dialog.plan then dialog:GetScript("OnShow")() end
+  end
 end
 
 function ES:SetExportButtonHidden(hidden)

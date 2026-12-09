@@ -640,6 +640,43 @@ test("/cj sonda: apunta solo encendida", function()
   expect_eq(#ES.db.devProbe.events, 0, "borrar")
 end)
 
+-- /cj sonda correo (DevTools.lua, temporal: invest-mail-sales, tarea 1.1): cabecera y
+-- factura de cada correo y lo que se lee al cobrar, solo mientras está encendida
+test("/cj sonda correo: apunta el buzón y lo cobrado, solo encendida", function()
+  GetInboxNumItems = function() return 1, 1 end
+  GetInboxHeaderInfo = function(i)
+    return nil, nil, "Auction House", "Auction successful: Gromsblood", 1140000, 0, 30, 0, false, false, true, false, false
+  end
+  GetInboxInvoiceInfo = function(i) return "seller", "Gromsblood", nil, 120000, 120000, 0, 6000, 0, 0, 0, 20, false end
+  TakeInboxMoney = function() end
+  hooksecurefunc = function(t, name, fn)
+    if type(t) == "string" then t, name, fn = _G, t, name end
+    local orig = t[name]
+    t[name] = function(...) local r = { orig(...) } fn(...) return unpack(r) end
+  end
+  SlashCmdList.CRAFTERSJOURNAL("sonda correo borrar")
+  SlashCmdList.CRAFTERSJOURNAL("sonda correo")
+  FireEvent("MAIL_SHOW")
+  FireEvent("MAIL_INBOX_UPDATE") -- (el mismo correo: no se repite)
+  TakeInboxMoney(1)
+  SlashCmdList.CRAFTERSJOURNAL("sonda correo")
+  TakeInboxMoney(1)
+  FireEvent("MAIL_INBOX_UPDATE")
+  local events = ES.db.devMailProbe.events
+  local seen = {}
+  for _, ev in ipairs(events) do seen[#seen + 1] = ev.e end
+  expect_eq(table.concat(seen, ","), "PROBE_ON,MAIL_SHOW,MAIL_INBOX_UPDATE,TakeInboxMoney", "eventos apuntados")
+  expect_eq(#events[2].mails, 1, "correos al abrir el buzón")
+  expect_eq(#events[3].mails, 0, "correos repetidos al cambiar el buzón")
+  local inv = events[4].after.invoice
+  expect_eq(inv.count, 20, "unidades de la factura")
+  expect_eq(inv.returns, 12, "valores que devuelve la factura")
+  expect_eq(events[4].after.header.subject, "Auction successful: Gromsblood", "asunto")
+  expect(table.concat(PRINTS, "\n"):find("Sonda correo: TakeInboxMoney", 1, true), "no lo dice en el chat")
+  SlashCmdList.CRAFTERSJOURNAL("sonda correo borrar")
+  expect_eq(#ES.db.devMailProbe.events, 0, "borrar")
+end)
+
 -- Profesiones: «Parar de fabricar al llegar al tope o al final de la ruta» (ES.db.noCraftStop,
 -- ES:CheckCraftStop). Activada por defecto; desactivada, la fabricación en serie sigue
 test("parar de fabricar al llegar al tope: se quita en las opciones", function()

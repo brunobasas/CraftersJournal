@@ -514,11 +514,17 @@ function InstallAuctionator()
     } },
     -- Su configuración: AUCTIONATOR_REPLICATE = false es su modo resumen (el de por
     -- defecto en el juego). Aquí, por defecto, el completo: las pruebas de antes no cambian
+    -- (AUCTIONATOR_AUTOSCAN = true: su escaneo automático al abrir la AH, apagado por
+    -- defecto como en el juego; AUCTIONATOR_AUTOSCAN_INTERVAL, sus minutos, 15 por defecto;
+    -- AUCTIONATOR_CONFIG_SETS cuenta las veces que alguien cambia su configuración)
     Config = {
-      Options = { REPLICATE_SCAN = "replicate_scan_3" },
+      Options = { REPLICATE_SCAN = "replicate_scan_3", AUTOSCAN = "autoscan_2", AUTOSCAN_INTERVAL = "autoscan_interval" },
       Get = function(name)
         if name == "replicate_scan_3" then return AUCTIONATOR_REPLICATE ~= false end
+        if name == "autoscan_2" then return AUCTIONATOR_AUTOSCAN == true end
+        if name == "autoscan_interval" then return AUCTIONATOR_AUTOSCAN_INTERVAL or 15 end
       end,
+      Set = function() AUCTIONATOR_CONFIG_SETS = (AUCTIONATOR_CONFIG_SETS or 0) + 1 end,
     },
     -- (Events solo existe con la AH moderna, la de Forever)
     IncrementalScan = { Events = {} },

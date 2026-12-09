@@ -15,6 +15,8 @@ local _, ES = ...
 --   /cj cpu reset           vuelve a empezar
 --   /cj sonda               enciende / apaga la sonda del botín (change add-farming-tab,
 --                           tarea 1.1); /cj sonda borrar vacía lo apuntado
+--   /cj sonda correo        enciende / apaga la sonda del correo (change
+--                           invest-mail-sales, tarea 1.1); /cj sonda correo borrar
 --   /cj farmeo on | off     enciende / apaga Farmeo, en desarrollo (pestaña, panel, aviso
 --                           de zona, su opción y la grabación; ES.FarmEnabled, Core.lua).
 --                           Con este archivo cargado está encendido por defecto; off se
@@ -369,6 +371,161 @@ end
 ES.ProbeCommand = ProbeCommand -- (pruebas)
 
 ---------------------------------------------------------------------------
+-- /cj sonda correo: apunta en CraftersJournalDB.devMailProbe lo que da el juego en el
+-- buzón (change invest-mail-sales, tarea 1.1): cabecera y factura de cada correo al
+-- abrir el buzón y al cambiar, y al cobrar (TakeInboxMoney, AutoLootMailItem,
+-- TakeInboxItem) lo que se lee justo después y medio segundo más tarde. Así se ve si
+-- Forever da las unidades vendidas (count, la 11.ª de GetInboxInvoiceInfo) y si la
+-- factura se lee al cobrar con «Abrir todo». También dice en el chat lo de cada correo
+-- cobrado. Tras cobrar, /cj sonda correo y /reload para que se guarde el archivo.
+-- Temporal: se quita al cerrar la tarea 1.1.
+---------------------------------------------------------------------------
+local MAIL_PROBE_MAX = 400
+local mailProbe = { on = false, seen = {} }
+local HEADER_FIELDS = { "packageIcon", "stationeryIcon", "sender", "subject", "money", "COD", "daysLeft",
+  "itemCount", "wasRead", "wasReturned", "textCreated", "canReply", "isGM" }
+local INVOICE_FIELDS = { "invoiceType", "itemName", "playerName", "bid", "buyout", "deposit", "consignment",
+  "moneyDelay", "etaHour", "etaMin", "count", "commerceAuction" }
+
+local function MailProbeData()
+  if not ES.db then return nil end
+  ES.db.devMailProbe = ES.db.devMailProbe or { events = {} }
+  return ES.db.devMailProbe
+end
+
+-- Lo que devuelve una función con nombres: { campo = valor, returns = cuántos devolvió }
+-- (o { error = ... })
+local function Pack(...) return { n = select("#", ...), ... } end
+local function Named(fields, fn, ...)
+  if not fn then return { missing = true } end
+  local r = Pack(pcall(fn, ...))
+  if not r[1] then return { error = tostring(r[2]) } end
+  local out = { returns = r.n - 1 }
+  for i = 2, r.n do
+    local v = r[i]
+    if type(v) == "table" or type(v) == "function" or type(v) == "userdata" then v = tostring(v) end
+    out[fields[i - 1] or ("r" .. (i - 1))] = v
+  end
+  return out
+end
+
+-- Todo lo de un correo: cabecera, factura y el primer objeto adjunto
+local function MailSnapshot(index)
+  local s = { index = index }
+  s.header = Named(HEADER_FIELDS, GetInboxHeaderInfo, index)
+  s.invoice = Named(INVOICE_FIELDS, GetInboxInvoiceInfo, index)
+  if GetInboxItemLink then
+    local ok, link = pcall(GetInboxItemLink, index, 1)
+    if ok and link then s.itemLink = link end
+  end
+  if GetInboxItem then s.item = Named({ "name", "itemID", "texture", "count", "quality", "canUse" }, GetInboxItem, index, 1) end
+  return s
+end
+
+local function MailProbeAdd(rec)
+  local d = MailProbeData()
+  if not d then return end
+  if #d.events >= MAIL_PROBE_MAX then
+    if mailProbe.on then
+      mailProbe.on = false
+      if mailProbe.frame then mailProbe.frame:UnregisterAllEvents() end
+      ES:Print("Sonda correo: lleno (" .. MAIL_PROBE_MAX .. " eventos). Apagada; haz /reload para guardar.")
+    end
+    return
+  end
+  rec.t = GetTime and math.floor(GetTime() * 1000) / 1000
+  rec.server = GetServerTime and GetServerTime()
+  rec.money = GetMoney and GetMoney()
+  d.events[#d.events + 1] = rec
+end
+
+-- Al abrir el buzón o cambiar: cada correo, una vez (los que ya se vieron igual, no)
+local function MailProbeInbox(event)
+  local n, total = 0, 0
+  if GetInboxNumItems then n, total = GetInboxNumItems() end
+  local mails = {}
+  for i = 1, n or 0 do
+    local snap = MailSnapshot(i)
+    local h, v = snap.header, snap.invoice
+    local key = table.concat({ tostring(h.subject), tostring(h.money), tostring(h.daysLeft), tostring(v.invoiceType),
+      tostring(v.bid), tostring(v.count) }, "|")
+    if not mailProbe.seen[key] then
+      mailProbe.seen[key] = true
+      mails[#mails + 1] = snap
+    end
+  end
+  MailProbeAdd({ e = event, count = n, total = total, mails = mails })
+end
+
+-- Al cobrar: lo de ese correo justo después y medio segundo después
+local function MailProbeTake(fn, index)
+  if not mailProbe.on then return end
+  local now = MailSnapshot(index)
+  MailProbeAdd({ e = fn, index = index, after = now })
+  local h, v = now.header, now.invoice
+  ES:Print(string.format("Sonda correo: %s(%s): %s · %s · factura %s, %s x%s, bid %s, comisión %s",
+    fn, tostring(index), tostring(h.subject), ES.Money and h.money and ES.Money(h.money) or tostring(h.money),
+    tostring(v.invoiceType), tostring(v.itemName), tostring(v.count), tostring(v.bid), tostring(v.consignment)))
+  if C_Timer and C_Timer.After then
+    C_Timer.After(0.5, function()
+      if mailProbe.on then MailProbeAdd({ e = fn .. "+0.5s", index = index, after = MailSnapshot(index) }) end
+    end)
+  end
+end
+
+local MAIL_PROBE_EVENTS = { "MAIL_SHOW", "MAIL_INBOX_UPDATE", "MAIL_CLOSED", "CLOSE_INBOX_ITEM", "MAIL_SUCCESS",
+  "MAIL_FAILED", "PLAYER_MONEY", "CHAT_MSG_SYSTEM" }
+
+local function MailProbeOnEvent(_, event, ...)
+  if event == "MAIL_SHOW" or event == "MAIL_INBOX_UPDATE" then
+    MailProbeInbox(event)
+  elseif event == "CHAT_MSG_SYSTEM" then
+    MailProbeAdd({ e = event, msg = (...) })
+  else
+    MailProbeAdd({ e = event, arg = (...) })
+  end
+end
+
+local function MailProbeCommand(arg)
+  local d = MailProbeData()
+  if not d then return end
+  if arg == "borrar" or arg == "clear" then
+    d.events = {}
+    mailProbe.seen = {}
+    ES:Print("Sonda correo: vaciada.")
+    return
+  end
+  mailProbe.frame = mailProbe.frame or CreateFrame("Frame")
+  if mailProbe.on then
+    mailProbe.on = false
+    mailProbe.frame:UnregisterAllEvents()
+    ES:Print(string.format("Sonda correo: apagada, %d eventos apuntados. Haz /reload para que se guarden.", #d.events))
+    return
+  end
+  mailProbe.on = true
+  mailProbe.seen = {}
+  mailProbe.frame:SetScript("OnEvent", MailProbeOnEvent)
+  for _, e in ipairs(MAIL_PROBE_EVENTS) do pcall(mailProbe.frame.RegisterEvent, mailProbe.frame, e) end
+  -- (los ganchos, una vez: hooksecurefunc no se quita; con la sonda apagada no hacen nada)
+  if not mailProbe.hooked and hooksecurefunc then
+    mailProbe.hooked = true
+    for _, fn in ipairs({ "TakeInboxMoney", "AutoLootMailItem", "TakeInboxItem" }) do
+      if _G[fn] then hooksecurefunc(fn, function(index) MailProbeTake(fn, index) end) end
+    end
+  end
+  local strings = {}
+  for _, k in ipairs({ "AUCTION_SOLD_MAIL_SUBJECT", "AUCTION_WON_MAIL_SUBJECT", "AUCTION_EXPIRED_MAIL_SUBJECT",
+    "AUCTION_REMOVED_MAIL_SUBJECT", "AUCTION_OUTBID_MAIL_SUBJECT", "ERR_AUCTION_SOLD_S", "ERR_AUCTION_WON_S" }) do
+    strings[k] = _G[k]
+  end
+  MailProbeAdd({ e = "PROBE_ON", locale = GetLocale and GetLocale(), build = GetBuildInfo and select(4, GetBuildInfo()),
+    strings = strings })
+  if MailFrame and MailFrame.IsShown and MailFrame:IsShown() then MailProbeInbox("ALREADY_OPEN") end
+  ES:Print("Sonda correo: encendida. Abre el buzón y cobra ventas de la AH (una a mano y otras con «Abrir todo»); luego /cj sonda correo y /reload.")
+end
+ES.MailProbeCommand = MailProbeCommand -- (pruebas)
+
+---------------------------------------------------------------------------
 -- /cj farmeo on | off: el interruptor de Farmeo (en desarrollo). Aquí, encendido por
 -- defecto (nada guardado); off guarda false. Para los jugadores no existe (este archivo
 -- no se publica): Farmeo queda apagado y no hay nada de él
@@ -396,6 +553,8 @@ function ES.DevCommand(msg)
   -- (con Farmeo encendido, /cj farmeo a secas abre el panel, como /cj farm)
   local farmArg = msg:match("^farmeo%s+(%S+)%s*$")
   if farmArg or (msg == "farmeo" and not ES.FarmEnabled()) then FarmSwitchCommand(farmArg or "") return true end
+  local mailArg = msg:match("^sonda%s+correo%s*(%S*)%s*$") or msg:match("^probe%s+mail%s*(%S*)%s*$")
+  if mailArg then MailProbeCommand(mailArg) return true end
   local probeArg = msg:match("^sonda%s*(%S*)%s*$") or msg:match("^probe%s*(%S*)%s*$")
   if probeArg then ProbeCommand(probeArg) return true end
   if msg:match("^mem%s*$") then MemoryReport() return true end

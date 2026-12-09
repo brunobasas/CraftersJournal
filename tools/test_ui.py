@@ -2426,6 +2426,7 @@ step("cabecera: título, escanear e idioma", function()
   -- Botón Escanear: durante el escaneo muestra el % de progreso y al acabar vuelve a "Escanear"
   local savedBusy = ES.Scanner.IsBusy
   ES.Scanner.IsBusy = function() return true end
+  ES.Scanner.mine = true -- (tu escaneo; el de otro addon dice de quién es: show-whose-ah-scan)
   ES.Scanner.progress = 0.05
   ES:OnScanProgress()
   assert(f.scanButton._text == "5%", "progreso inicial: " .. tostring(f.scanButton._text))
@@ -2435,13 +2436,14 @@ step("cabecera: título, escanear e idioma", function()
   log[#log+1] = "     botón durante el escaneo: " .. tostring(f.scanButton._text)
   assert(f.scanButton._text == "53%", "progreso: " .. tostring(f.scanButton._text))
   ES.Scanner.IsBusy = savedBusy
+  ES.Scanner.mine = nil
   ES:RefreshScanButtons()
   assert(f.scanButton._text == "Escanear", "al acabar el botón vuelve a decir Escanear")
-  -- "Último escaneo: hace N min" junto al botón (sin intentos cancelados de pasos anteriores)
+  -- "Precios: tu escaneo · hace N min" junto al botón (sin intentos cancelados de pasos anteriores)
   ES.db.lastScanFail = nil
   ES:UpdateLastScan()
   log[#log+1] = "     junto al botón: " .. tostring(f.lastScan._text)
-  assert(tostring(f.lastScan._text):find("Último escaneo") or f.lastScan._text == "Sin escanear", "último escaneo")
+  assert(tostring(f.lastScan._text):find("Precios: tu escaneo", 1, true) or f.lastScan._text == "Sin escanear", "último escaneo")
   -- Idioma: desplegable con Español
   f.languageButton._scripts.OnClick(f.languageButton)
   f.languageButton._scripts.OnEnter(f.languageButton)

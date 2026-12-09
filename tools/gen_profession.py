@@ -170,6 +170,10 @@ FOREVER_FEES = HERE / "forever" / "trainer_fees.csv"
 PRIVATE = Path(os.environ.get("CJ_PRIVATE_DATA") or (HERE.parent.parent / "CraftersJournal-private"))
 FOREVER_TRAINERS = PRIVATE / "forever_trainers.csv"
 FOREVER_SELL = HERE / "forever" / "sell_prices.csv"
+# Recetas cuyos reactivos cambió Forever después de nuestros CSV de tools/wago (parche de
+# diciembre de 2026: 191 recetas de reputación y Runecloth Bag; arreglos del 25 nov): lista
+# completa nueva por hechizo, que sustituye a la del cliente
+REAGENT_CHANGES = HERE / "forever" / "reagent_changes.csv"
 # Recetas que el instructor solo enseña tras una misión (Discolored Healing Potion: Odd
 # Child y Apothecary Renferrel), con la misión y quién la da por bando
 QUEST_UNLOCKS = HERE / "forever" / "quest_unlocks.csv"
@@ -294,6 +298,21 @@ def rows(name):
         yield from csv.DictReader(f)
 
 
+def reagent_changes():
+    """{hechizo: [(objeto, cantidad)]} de REAGENT_CHANGES: los reactivos nuevos, completos."""
+    if not REAGENT_CHANGES.exists():
+        return {}
+    out = {}
+    with open(REAGENT_CHANGES, encoding="utf-8") as f:
+        for r in csv.DictReader(line for line in f if not line.startswith("#")):
+            lst = []
+            for part in r["reagents"].split(";"):
+                item, n = part.split(":")
+                lst.append((int(item), int(n)))
+            out[int(r["spell"])] = lst
+    return out
+
+
 def load_common():
     """Lo que no depende de la profesión (se usa para todas)."""
     sla = {}
@@ -314,6 +333,11 @@ def load_common():
     for spell, fixes in REAGENT_HOTFIXES.items():
         if spell in reagents:
             reagents[spell] = [(i, fixes.get(i, q)) for i, q in reagents[spell]]
+    for spell, lst in reagent_changes().items():
+        if reagents.get(spell) == lst:
+            # El cliente ya lo trae: la fila de reagent_changes.csv sobra
+            print(f"reagent_changes.csv: {spell} ya coincide con SpellReagents_forever.csv (se puede quitar)")
+        reagents[spell] = lst
     creates = {}
     for r in rows("SpellEffect_forever"):
         if r["Effect"] == "24" and r["EffectItemType"] not in ("", "0"):

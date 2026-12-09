@@ -257,10 +257,16 @@ test("un material con enfriamiento (Mooncloth) se compra en la AH, no se fabrica
   local cost, kinds = MoonclothCost()
   expect_eq(cost, 609999, "Mooncloth de la Mooncloth Bag")
   expect(kinds and kinds.ah, "la Mooncloth no sale comprada en la AH")
-  -- Si no hay ninguna a la venta, se fabrica igual (2 Felcloth)
+  -- Si no hay ninguna a la venta, no se fabrica: Mooncloth pide el Moonwell, de sitio
+  -- fijo, y lo intermedio que pide estación no se fabrica (openspec
+  -- route-crafting-stations, Data/Stations.lua): sin precio
   ES.db.scans[ES:RealmKey()].items[14342] = nil
   cost = MoonclothCost()
-  expect_eq(cost, 2 * 4694, "sin Mooncloth en la AH: fabricada")
+  expect(cost == nil, "sin Mooncloth en la AH, se fabrica (%s), y pide el Moonwell", tostring(cost))
+  -- (sin el Moonwell en los datos, sí: 2 Felcloth)
+  ES.Data.StationRecipes[18560] = nil
+  cost = MoonclothCost()
+  expect_eq(cost, 2 * 4694, "sin Mooncloth en la AH ni estación: fabricada")
 end)
 
 -- Robe of Winter Night (Discord 2026-11-27): la ficha decía «Vender lo fabricado 40g25 (AH)»

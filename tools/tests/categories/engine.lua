@@ -129,7 +129,7 @@ local function DecodeExport(code)
   end
   for id, w in f[9]:gmatch("(%d+):([cb])") do via[tonumber(id)] = w == "c" and "craft" or "buy" end
   return { prof = f[1], from = tonumber(f[2]), to = tonumber(f[3]), side = f[4], class = f[5], region = f[6], ah = f[7],
-    choice = choice, via = via, text = text }
+    choice = choice, via = via, at = tonumber(f[10]), nfields = #f, text = text }
 end
 
 test("Exportar: el código rehace la misma ruta con el motor de la web", function()
@@ -142,6 +142,7 @@ test("Exportar: el código rehace la misma ruta con el motor de la web", functio
   expect_eq(r.from, 1, "desde")
   expect_eq(r.to, 300, "hasta")
   expect_eq(r.side .. r.class .. r.region .. r.ah, "HMAGEeugm15-Horde", "personaje")
+  expect_eq(r.nfields, 9, "sin hora, el código no la lleva (como los de antes)")
   for s = 1, 299 do expect_eq(r.choice[s], plan.choice[s], "receta del nivel " .. s) end
   -- La web la rehace con la receta de cada nivel fija: los mismos pasos
   local engine = Engine.New(Read)
@@ -166,7 +167,38 @@ test("Exportar: código de la ruta de ejemplo para la web", function()
     { faction = "Alliance", class = "", region = "", ah = "" }))
 end)
 
-test("Exportar a la web: el botón abre el código y la dirección; se puede ocultar", function()
+test("Exportar: el código lleva la hora de exportación", function()
+  local plan = PlanRoute("Tailoring", 1, 300)
+  local code = ES.RouteExport.Encode("Tailoring", plan,
+    { faction = "Alliance", class = "", region = "eu", ah = "", at = 1796745600.7 })
+  local r = DecodeExport(code)
+  expect_eq(r.nfields, 10, "campos")
+  expect_eq(r.at, 1796745600, "hora (en segundos enteros)")
+  expect_eq(ES.RouteExport.Who().at, time(), "la hora de tu personaje es la de ahora")
+end)
+
+test("Exportar a la web: el botón solo sale con una ruta calculada en la página", function()
+  local f = OpenMain()
+  OpenPage("home")
+  local b = expect(f.exportButton, "sin botón Exportar")
+  expect(not b:IsShown(), "el botón sale en Inicio, sin ruta")
+  OpenPage("Tailoring")
+  expect(b:IsShown(), "el botón no sale con la ruta de Sastrería calculada")
+  OpenPage("home")
+  expect(not b:IsShown(), "el botón sigue al volver a Inicio")
+  -- Una página de profesión sin ruta (sin pasos) tampoco lo enseña
+  OpenPage("Tailoring")
+  local page = f.pages.Tailoring
+  local plan = page.plan
+  page.plan = nil
+  ES:RenderPlan(page)
+  expect(not b:IsShown(), "el botón sale sin ruta en la página")
+  page.plan = plan
+  ES:RenderPlan(page)
+  expect(b:IsShown(), "el botón no vuelve con la ruta")
+end)
+
+test("Exportar a la web: la ventana da el enlace directo a la ruta; el botón se puede ocultar", function()
   OpenPage("Tailoring")
   local f = ES:GetMainFrame()
   local b = expect(f.exportButton, "sin botón Exportar")
@@ -174,11 +206,16 @@ test("Exportar a la web: el botón abre el código y la dirección; se puede ocu
   b:GetScript("OnClick")(b)
   local d = expect(_G.CraftersJournalExportDialog, "sin ventana")
   expect(d:IsShown(), "la ventana no se abre")
-  local code = d.code:GetText()
-  expect(code:sub(1, 5) == "CJR1.", "sin código: %s", tostring(code))
-  expect_eq(d.url:GetText(), ES.RouteExport.URL, "dirección")
   expect_eq(ES.RouteExport.URL, "https://crafterjournalforever.com/route", "la dirección es la de la web publicada")
-  expect(DecodeExport(code).prof == "Tailoring", "otra profesión")
+  local link = d.link:GetText()
+  local prefix = ES.RouteExport.URL .. "/CJR1."
+  expect(link:sub(1, #prefix) == prefix, "el enlace no lleva a la ruta: %s", tostring(link))
+  expect(not link:find("[^%w%.%-_:/]"), "el enlace lleva caracteres raros: %s", link)
+  local r = DecodeExport(link:sub(#ES.RouteExport.URL + 2))
+  expect_eq(r.prof, "Tailoring", "profesión")
+  expect_eq(r.at, time(), "hora de exportación")
+  expect(d.hint:GetText():find("7", 1, true), "no dice cuánto dura: %s", tostring(d.hint:GetText()))
+  note("enlace de %d caracteres", #link)
   -- Ocultar desde la ventana
   d.hide:SetChecked(true)
   d.hide:GetScript("OnClick")(d.hide)
@@ -186,13 +223,17 @@ test("Exportar a la web: el botón abre el código y la dirección; se puede ocu
   expect(ES.db.noExportButton == true, "no se guarda")
   ES:SetExportButtonHidden(false)
   expect(b:IsShown(), "no vuelve")
+  -- Si la página deja de tener ruta, la ventana se cierra
+  OpenPage("home")
+  expect(not d:IsShown(), "la ventana sigue abierta sin ruta")
   d:Hide()
 end)
 
-test("Exportar a la web: sin ruta abierta lo dice y no da código", function()
+test("Exportar a la web: sin ruta abierta lo dice y no da enlace", function()
   OpenPage("home")
   ES:ShowExportDialog()
   local d = _G.CraftersJournalExportDialog
-  expect(not d.code:IsShown(), "enseña un código sin ruta")
-  expect(d.text:GetText():find(ES.L["Abre la ruta de una profesión (o empieza una) para exportarla."], 1, true), "sin aviso")
+  expect(not d.link:IsShown(), "enseña un enlace sin ruta")
+  expect(d.text:GetText():find(ES.L["Calcula la ruta de una profesión para exportarla."], 1, true), "sin aviso")
+  d:Hide()
 end)
