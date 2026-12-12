@@ -252,7 +252,7 @@ function ES:CreateHeader(f)
   scan:SetPoint("TOPRIGHT", f, "TOPRIGHT", -49, -59)
   scan:SetText(L["Escanear"])
   scan:SetMotionScriptsWhileDisabled(true) -- el tooltip explica por qué está gris
-  scan:SetScript("OnClick", function() ES.Scanner:Start() end)
+  scan:SetScript("OnClick", function() ES.Scanner:Start("cabecera") end)
   scan:SetScript("OnEnter", function(self)
     GameTooltip:SetOwner(self, "ANCHOR_BOTTOM")
     GameTooltip:AddLine(L["Escanear la Casa de Subastas"])

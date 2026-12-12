@@ -145,10 +145,32 @@ function ES:CurrentScan(key)
   return own
 end
 
--- Precios viejos (voluntary-ah-scan): con más de 2 h, el botón de la AH brilla para que
--- escanees; con menos, escanear es cosa tuya. El mismo corte que el verde de AgeColor
-CP.STALE = 2 * 3600
-ES.SCAN_STALE = CP.STALE
+-- Precios viejos (voluntary-ah-scan): más viejos que el corte, el botón de la AH brilla y,
+-- en «Si hace falta», escanea al pulsarlo; más nuevos, escanear es cosa tuya. El mismo
+-- corte que el verde de AgeColor. (choose-scan-stale-minutes) El corte lo eliges en las
+-- opciones, en minutos (ES.db.scanStaleMinutes; nada = STALE_MINUTES). No toca MIN_LEAD:
+-- ese decide de dónde salen los precios, no si hay que escanear
+CP.STALE_MINUTES = 60
+CP.STALE_STEPS = { 15, 30, 45, 60, 90, 120, 180, 240, 360 }
+
+function CP.StaleMinutes()
+  local m = ES.db and tonumber(ES.db.scanStaleMinutes)
+  if not m or m <= 0 then m = CP.STALE_MINUTES end
+  return math.floor(m)
+end
+
+function CP.StaleSeconds() return CP.StaleMinutes() * 60 end
+
+-- Una duración en minutos como texto: «45 min», «1 h», «1 h 30 min»
+function CP.MinutesText(m)
+  local L = ES.L
+  if m < 60 then return string.format(L["%d min"], m) end
+  if m % 60 == 0 then return string.format(L["%d h"], m / 60) end
+  return string.format(L["%d h %d min"], math.floor(m / 60), m % 60)
+end
+
+-- El corte elegido, como texto («1 h»), para los avisos
+function ES.ScanStaleText() return CP.MinutesText(CP.StaleMinutes()) end
 
 -- El escaneo con el que trabaja el addon, su edad en segundos y si está viejo (sin
 -- escaneo: nil, nil, true)
@@ -157,16 +179,16 @@ function ES:ScanFreshness(key)
   local t = scan and tonumber(scan.time)
   if not t then return nil, nil, true end
   local age = time() - t
-  return scan, age, age >= CP.STALE
+  return scan, age, age >= CP.StaleSeconds()
 end
 
 ---------------------------------------------------------------------------
 -- De dónde salen los precios y cuánto tienen, para la cabecera y las rutas. Texto
 -- neutro: nada de membresía, pagos, enlaces ni invitar a instalar nada
 ---------------------------------------------------------------------------
--- Color por edad: verde < 2 h, amarillo < 24 h, gris más
+-- Color por edad: verde si no está viejo (el corte de las opciones), amarillo < 24 h, gris más
 function CP.AgeColor(age)
-  if age < 2 * 3600 then return "|cff40ff40" end
+  if age < CP.StaleSeconds() then return "|cff40ff40" end
   if age < 24 * 3600 then return "|cffffd100" end
   return "|cff9d9d9d"
 end

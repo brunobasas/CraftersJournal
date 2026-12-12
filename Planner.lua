@@ -1725,7 +1725,7 @@ BaseLearnSkill = function(recipe, opts)
   -- Solo con su icono activado (opts.useFavor; por defecto no): entonces cuesta 0 oro
   if recipe.favor then return opts.useFavor and (recipe.train or 1) or nil end
   if Sourced(recipe, opts) then
-    local src = ES.Waypoints.RecipeSource(recipe, opts.prices or ScanPrices(), opts.noQuests, opts.noLimited)
+    local src = ES.Waypoints.RecipeSource(recipe, opts.prices or ScanPrices(), opts.noQuests, opts.noLimited, opts.noVendors, opts.noAHRecipes)
     return src and src.best and (recipe.train or 1) or nil
   end
   local rankCap, rankSkill, rankPrev
@@ -2253,7 +2253,7 @@ end
 -- vendedor, gana el pergamino). Es la fuente que usan la ruta y su fila "Conseguir receta"
 function Planner.RecipeSource(ctx, recipe)
   local opts = ctx.opts or {}
-  local src = ES.Waypoints.RecipeSource(recipe, ctx.prices, opts.noQuests, opts.noLimited)
+  local src = ES.Waypoints.RecipeSource(recipe, ctx.prices, opts.noQuests, opts.noLimited, opts.noVendors, opts.noAHRecipes)
   if not (src and src.options) then return src end
   local cache = ctx.sources
   if not cache then cache = {} ctx.sources = cache end
@@ -4282,7 +4282,7 @@ end
 function Planner:RecipeMarket(data, opts)
   local o = { from = 1, to = 300, includeScrolls = false, ignoreSupply = true,
     hours = opts.hours, neutral = opts.neutral, sourcedScrolls = opts.sourcedScrolls, noQuests = opts.noQuests,
-    noLimited = opts.noLimited, knownProducers = opts.knownProducers }
+    noLimited = opts.noLimited, noVendors = opts.noVendors, noAHRecipes = opts.noAHRecipes, knownProducers = opts.knownProducers }
   Annotate(data) -- (antes del contexto: knownProducers pregunta por r.id)
   local ctx = NewContext(data, o)
   local list = {}

@@ -317,8 +317,10 @@ end
 local function ItemLabel(itemID) return ES.UI.ItemLabel(itemID, L["Objeto "] .. itemID) end
 
 -- Cabecera con icono, título y subtítulo; franja de cifras; estado; lista con scroll.
--- stats = { { key, label } }
+-- stats = { { key, label } }; vacía, sin franja y con la lista más arriba (remove-farm-stats-strip)
+local STRIP_H = 46
 function ES.UI.ListPage(page, title, icon, stats)
+  local stripH = #stats > 0 and STRIP_H or 0
   local Label = ES.UI.Label
   local head = ES.UI.CardHead(page, 70) -- (fondo y colores de Subir profesiones)
   page.icon = head:CreateTexture(nil, "ARTWORK")
@@ -344,7 +346,8 @@ function ES.UI.ListPage(page, title, icon, stats)
   local strip = CreateFrame("Frame", nil, page)
   strip:SetPoint("TOPLEFT", head, "BOTTOMLEFT", 4, -6)
   strip:SetPoint("TOPRIGHT", head, "BOTTOMRIGHT", -4, -6)
-  strip:SetHeight(46)
+  strip:SetHeight(stripH)
+  page.strip = strip
   page.stats, page.statLabels = {}, {} -- (las etiquetas, para la página que las cambia)
   for i, s in ipairs(stats) do
     local label = Label(strip, s.label, "GameFontDisableSmall")
@@ -359,7 +362,7 @@ function ES.UI.ListPage(page, title, icon, stats)
   page.status:SetJustifyH("LEFT")
   page.status:SetWordWrap(false)
 
-  local list = ES.UI.ListPanel(page, head, 70)
+  local list = ES.UI.ListPanel(page, head, 70 - (STRIP_H - stripH))
   local scroll = ES.UI.WheelScroll(list)
   scroll:SetPoint("TOPLEFT", 8, -8)
   scroll:SetPoint("BOTTOMRIGHT", -8, 8)

@@ -309,6 +309,23 @@ local OPTIONS = {
     get = function() return ES.db.noScanButtons == true end,
     set = function(on) ES.db.noScanButtons = on or nil ES:ApplyOptions("noScanButtons", on) end,
     enabled = function() return ES.Scanner.UsesAuctionator() end },
+  -- (open-ah-without-scan) Cuándo escanea el botón de encima de la AH al pulsarlo para
+  -- abrir el addon (ES.db.ahButtonScan, ES:AHButtonScans): siempre que se pueda, solo con
+  -- precios viejos (por defecto) o nunca (escanear solo con Escanear de la cabecera)
+  { key = "ahButtonScan", cat = "auction", kind = "segmented", label = "Escanear al abrir el addon desde la AH",
+    desc = "Qué hace el botón de encima de la AH, además de abrir el addon. Siempre: escanea cada vez que se pueda (el servidor deja un escaneo completo cada 15 min). Si hace falta: solo si no hay precios o son más viejos que lo elegido en «Precios viejos a partir de». Nunca: solo abre el addon; escaneas tú con Escanear en la cabecera.",
+    choices = { { value = "always", text = "Siempre" }, { value = "stale", text = "Si hace falta" }, { value = "never", text = "Nunca" } },
+    default = "stale", apply = function() if ES.RefreshScanButtons then ES:RefreshScanButtons() end end },
+  -- (choose-scan-stale-minutes) A partir de cuántos minutos los precios están viejos
+  -- (ES.db.scanStaleMinutes, CommunityPrices.StaleSeconds): el botón de la AH escanea en «Si
+  -- hace falta» y brilla, y el verde de su edad. Los precios son el escaneo con el que
+  -- trabaja el addon (ES:CurrentScan): el tuyo o el compartido, si es más nuevo
+  { key = "scanStaleMinutes", cat = "auction", kind = "slider", label = "Precios viejos a partir de",
+    desc = "Con precios más viejos que esto (tu escaneo o los compartidos, los más nuevos), el botón de encima de la AH brilla y, en «Si hace falta», escanea al pulsarlo. Más corto, escaneas más a menudo; más largo, aprovechas más tiempo los precios que ya tienes.",
+    steps = ES.CommunityPrices.STALE_STEPS, default = ES.CommunityPrices.STALE_MINUTES,
+    text = function(v) return ES.CommunityPrices.MinutesText(v) end,
+    enabled = function() return ES:AHButtonScanMode() ~= "always" end,
+    apply = function() if ES.RefreshScanButtons then ES:RefreshScanButtons() end end },
   { key = "noAuctionSellWindow", cat = "auction", label = "Vender en la AH desde tus bolsas",
     desc = "Al abrir la AH: una ventana con lo de tus bolsas que se vende mejor en la AH. Clic en una fila para anunciarlo." },
   { key = "noPostConfirm", cat = "auction", label = "Confirmar antes de anunciar en la AH",
@@ -376,7 +393,7 @@ local OPTIONS = {
   -- (en desarrollo: solo con Farmeo encendido, ES.FarmEnabled en Core.lua)
   { key = "noFarmZoneNotice", cat = "general", label = "Avisar al entrar en una zona de farmeo",
     available = function() return ES.FarmEnabled() end,
-    desc = "Al entrar en una zona con farmeos conocidos (los de la comunidad o los tuyos), lo dice en el chat con lo que rinde por hora. Una vez por zona en cada sesión de juego." },
+    desc = "Al entrar en una zona con farmeos conocidos (los publicados o los tuyos), lo dice en el chat con lo que rinde por hora. Una vez por zona en cada sesión de juego." },
   -- Ganar dinero (la ventana junto a la profesión enseña lo que propone esa pestaña)
   { key = "noCraftWindow", cat = "earn", label = "Ventana junto a la profesión",
     desc = "Al abrir una profesión: lo que la pestaña Ganar dinero propone fabricar de esa profesión. Clic en una fila para fabricarlo." },

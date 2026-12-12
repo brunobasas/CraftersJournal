@@ -343,6 +343,36 @@ end, { state = "empty" })
 -- respondió» y no era el límite de 15 min. Si las subastas llegan y la lista se vacía
 -- antes de leerla (otro addon pide otro escaneo completo a la vez), se esperaba hasta los
 -- 120 s y se culpaba al servidor
+-- (stuck-ah-scan) Bruno, 2026-12-09: «se queda escaneando forever» en «Other addon · 5%»
+-- (ForeverForge_Auction escanea a los 3 s de abrir la AH). Si las subastas empiezan a
+-- llegar pero su número no se queda quieto, no había límite: se espera como mucho 5 min,
+-- se deja con un aviso y el registro dice cómo iba
+test("las subastas llegan y su número no se queda quieto: se deja a los 5 min, no se espera para siempre", function()
+  AUCTIONS = { { item = 2318, count = 5, buyout = 125, owner = "Ana", tl = 4 } }
+  local n = 0
+  QueryAuctionItems = nil
+  C_AuctionHouse = {
+    ReplicateItems = function() end,
+    GetNumReplicateItems = function() n = n + 1 return n end, -- (cambia en cada consulta)
+    GetReplicateItemInfo = function(i) return GetAuctionItemInfo("list", i + 1) end,
+    GetReplicateItemTimeLeft = function(i) return AUCTIONS[i + 1] and AUCTIONS[i + 1].tl - 1 end,
+  }
+  OpenAH()
+  local printed = #PRINTS
+  C_AuctionHouse.ReplicateItems()
+  ES.Scanner:OnForeignScan("modern", "ForeverForge_Auction")
+  expect(ES.Scanner:IsBusy(), "no sigue el escaneo de otro addon")
+  RunTimers(200)
+  expect(ES.Scanner:IsBusy(), "se dejó antes de tiempo")
+  RunTimers(200)
+  expect(not ES.Scanner:IsBusy(), "a los 400 s sigue esperando: se quedaría así para siempre")
+  local log = table.concat(ES.db.scanLog or {}, "\n")
+  expect(log:find("esperando 30 s:", 1, true), "el registro no dice cómo iba la espera: %s", log)
+  expect(log:find("no dejan de cambiar", 1, true), "el registro no dice por qué se dejó: %s", log)
+  expect(ES.db.scans[ES:RealmKey()] == nil, "guardó un escaneo a medias")
+  expect(not ES:GetMainFrame() or not tostring(ES:GetMainFrame().scanButton:GetText()):find("%%"), "el botón sigue con el %%")
+end, { state = "empty" })
+
 test("las subastas llegan y la lista se vacía: se deja pronto y no se culpa al servidor", function()
   AUCTIONS = { { item = 2318, count = 5, buyout = 125, owner = "Ana", tl = 4 } }
   local got = false
@@ -3218,9 +3248,9 @@ test("al abrir la AH, junto al botón: de dónde salen los precios y cuánto tie
   expect(not age:IsVisible(), "con la AH cerrada se ve el texto")
 end, { state = "empty" })
 
-test("el botón de la AH brilla solo sin precios o con más de 2 h, y el tooltip dice si hace falta escanear", function()
+test("el botón de la AH brilla solo sin precios o más viejos que el corte (1 h por defecto), y el tooltip dice si hace falta escanear", function()
   local L = ES.L
-  expect_eq(ES.SCAN_STALE, 2 * 3600, "umbral")
+  expect_eq(ES.CommunityPrices.StaleSeconds(), 3600, "umbral por defecto")
   ES.db.scans = {}
   OpenAH()
   local b = expect(CraftersJournalAHButton, "no hay botón encima de la AH")
@@ -3241,7 +3271,7 @@ test("el botón de la AH brilla solo sin precios o con más de 2 h, y el tooltip
   ES:RefreshScanButtons()
   expect(b.stale == false, "con 30 min brilla")
   expect(not b.glow:IsShown(), "con 30 min se ve el brillo")
-  local fresh = string.format(L["Los precios tienen menos de %d h: no hace falta escanear."], 2)
+  local fresh = string.format(L["Los precios tienen menos de %s: no hace falta escanear."], ES.ScanStaleText())
   expect(AHTooltip():find(fresh, 1, true), "tooltip con 30 min: %s", AHTooltip())
   -- Escaneando no brilla (no se puede pulsar para escanear)
   CraftersJournalPrices = nil
@@ -3258,7 +3288,7 @@ test("el botón de la AH brilla solo sin precios o con más de 2 h, y el tooltip
 end, { state = "empty" })
 
 local AUTOSCAN_TIP = "Auctionator escanea solo al abrir la Casa de Subastas (como mucho cada %d min)."
-local AUTOSCAN_SAID = "Auctionator escanea solo al abrir la Casa de Subastas (cada %d min), aunque los precios tienen menos de %d h. Si no lo quieres, desactiva su escaneo automático o sube el intervalo en sus opciones."
+local AUTOSCAN_SAID = "Auctionator escanea solo al abrir la Casa de Subastas (cada %d min), aunque los precios tienen menos de %s. Si no lo quieres, desactiva su escaneo automático o sube el intervalo en sus opciones."
 
 -- Auctionator pide su escaneo completo (sin ganchos: se sigue a mano, como el gancho)
 local function AuctionatorScans()
@@ -3285,7 +3315,7 @@ test("escaneo automático de Auctionator con precios recientes: se lee, el toolt
   OpenAH()
   local tip = string.format(L[AUTOSCAN_TIP], 30)
   expect(AHTooltip():find(tip, 1, true), "el tooltip no dice que Auctionator escanea solo: %s", AHTooltip())
-  local said = string.format(L[AUTOSCAN_SAID], 30, 2)
+  local said = string.format(L[AUTOSCAN_SAID], 30, ES.ScanStaleText())
   expect_eq(PrintsWith(said), 0, "avisos en el chat antes de su escaneo")
   CloseAHFully()
   OpenAHWithAutoscan()
@@ -3365,7 +3395,7 @@ test("escaneo automático de Auctionator en modo solo Crafter's Journal: no se l
   CloseAHFully()
   OpenAHWithAutoscan()
   expect(ES.db.scans[ES:RealmKey()] == nil, "se leyó el escaneo de Auctionator en modo propio")
-  expect_eq(PrintsWith(string.format(L[AUTOSCAN_SAID], 15, 2)), 1, "avisos en el chat")
+  expect_eq(PrintsWith(string.format(L[AUTOSCAN_SAID], 15, ES.ScanStaleText())), 1, "avisos en el chat")
 end, { state = "empty" })
 
 -- (show-whose-ah-scan) Bruno, 2026-12-09: al abrir la AH con precios de 16 min, el botón
@@ -3441,6 +3471,252 @@ test("escaneo de otro addon: «Otro addon · N%»; el tuyo, solo el % como antes
   RunTimers()
 end, { state = "empty" })
 
+-- (notify-auctionator-autoscan) Bruno, 2026-12-09: «¿pero podríamos informar?». Un aviso en
+-- la AH, una vez por sesión, hasta «No volver a mostrar»; con un botón a sus opciones
+local NOTICE = "Auctionator escanea solo al abrir la Casa de Subastas (cada %d min). Con Crafter's Journal no hace falta: escanea cuando quieras con su botón. Para quitarlo: /atr config y desmarca su escaneo automático."
+
+test("escaneo automático de Auctionator: aviso en la AH con sus opciones, hasta «No volver a mostrar»", function()
+  local L = ES.L
+  InstallAuctionator()
+  local called
+  SlashCmdList = SlashCmdList or {}
+  SlashCmdList.AUCTIONATOR_TEST = function(msg) called = msg end
+  SLASH_AUCTIONATOR_TEST1 = "/atr"
+  local ok, err = pcall(function()
+    AUCTIONATOR_AUTOSCAN = true
+    AUCTIONS = { { item = 2318, count = 5, buyout = 125, owner = "Ana", tl = 4 } }
+    ES.db.scans = {}
+    CommunityAt(time() - 20 * 60)
+    OpenAH()
+    expect(not (CraftersJournalAutoscanNotice and CraftersJournalAutoscanNotice:IsShown()), "aviso antes de su escaneo")
+    CloseAHFully()
+    OpenAHWithAutoscan()
+    local n = expect(CraftersJournalAutoscanNotice, "no hay aviso")
+    expect(n:IsShown(), "el aviso no se ve")
+    expect_eq(n.text:GetText(), string.format(L[NOTICE], 15), "texto del aviso")
+    expect(n.options:IsShown(), "sin el botón a las opciones de Auctionator")
+    n.options._scripts.OnClick(n.options)
+    expect_eq(called, "config", "no abrió las opciones de Auctionator")
+    expect(not n:IsShown(), "el aviso sigue tras abrir las opciones")
+    -- Otra sesión (el aviso es una vez por sesión): sale otra vez; «No volver a mostrar»
+    ES.Scanner.autoscanSaid = nil
+    CloseAHFully()
+    NOW = NOW + 16 * 60
+    CommunityAt(time() - 5 * 60)
+    OpenAHWithAutoscan()
+    expect(n:IsShown(), "en otra sesión no sale")
+    n.never._scripts.OnClick(n.never)
+    expect(ES.db.noAutoscanNotice == true, "no se guardó «No volver a mostrar»")
+    expect(not n:IsShown(), "sigue tras «No volver a mostrar»")
+    ES.Scanner.autoscanSaid = nil
+    CloseAHFully()
+    NOW = NOW + 16 * 60
+    CommunityAt(time() - 5 * 60)
+    local before = PrintsWith(string.format(L[AUTOSCAN_SAID], 15, ES.ScanStaleText()))
+    OpenAHWithAutoscan()
+    expect(not n:IsShown(), "sale tras «No volver a mostrar»")
+    expect_eq(PrintsWith(string.format(L[AUTOSCAN_SAID], 15, ES.ScanStaleText())), before + 1, "la línea del chat ya no sale")
+    expect_eq(AUCTIONATOR_CONFIG_SETS, nil, "se cambió la configuración de Auctionator")
+  end)
+  SlashCmdList.AUCTIONATOR_TEST, SLASH_AUCTIONATOR_TEST1 = nil, nil
+  if not ok then error(err, 0) end
+end, { state = "empty" })
+
+test("aviso del escaneo automático de Auctionator: sin autoscan, con precios viejos o sin su comando", function()
+  InstallAuctionator()
+  AUCTIONS = { { item = 2318, count = 5, buyout = 125, owner = "Ana", tl = 4 } }
+  ES.db.scans = {}
+  CommunityAt(time() - 20 * 60)
+  OpenAH()
+  CloseAHFully()
+  OpenAHWithAutoscan() -- (autoscan apagado)
+  expect(not (CraftersJournalAutoscanNotice and CraftersJournalAutoscanNotice:IsShown()), "aviso sin autoscan")
+  CloseAHFully()
+  NOW = NOW + 16 * 60
+  AUCTIONATOR_AUTOSCAN = true
+  ES.db.scans = {}
+  CommunityAt(time() - 3 * 3600)
+  OpenAHWithAutoscan()
+  expect(not (CraftersJournalAutoscanNotice and CraftersJournalAutoscanNotice:IsShown()), "aviso con precios de 3 h")
+  -- Sin su comando: aviso sin el botón de opciones
+  CloseAHFully()
+  NOW = NOW + 16 * 60
+  CommunityAt(time() - 5 * 60)
+  OpenAHWithAutoscan()
+  local n = expect(CraftersJournalAutoscanNotice, "no hay aviso")
+  expect(n:IsShown(), "no sale el aviso")
+  expect(not n.options:IsShown(), "botón de opciones sin el comando de Auctionator")
+  expect_eq(ES.Scanner.OpenAuctionatorOptions(), false, "abrir opciones sin su comando")
+end, { state = "empty" })
+
+-- (name-foreign-scan-addon) Bruno, 2026-12-09: «¿no podemos saber qué otro addon lanza los
+-- scans?». Por la pila de la llamada
+test("CallerAddon: el addon de la pila, sin el nuestro ni los de Blizzard", function()
+  local C = ES.Scanner.CallerAddon
+  expect_eq(C(nil), nil, "sin pila")
+  expect_eq(C("[string \"@macro\"]:1: in main chunk"), nil, "una macro")
+  expect_eq(C("Interface/AddOns/CraftersJournal/Scanner.lua:10: in function\nInterface/AddOns/ForeverForge_Auction/Scan.lua:42: in function 'Go'"),
+    "ForeverForge_Auction", "con / y el nuestro delante")
+  expect_eq(C("Interface\\AddOns\\Blizzard_AuctionUI\\Blizzard_AuctionUI.lua:5\nInterface\\AddOns\\Auctioneer\\Core.lua:9"),
+    "Auctioneer", "con \\ y Blizzard delante")
+end, { state = "empty" })
+
+test("escaneo de otro addon con nombre en la pila: los botones lo nombran", function()
+  local L = ES.L
+  AUCTIONS = { { item = 2318, count = 5, buyout = 125, owner = "Ana", tl = 4 } }
+  ES:ShowMainFrame()
+  local main = ES:GetMainFrame()
+  OpenAH()
+  QueryAuctionItems("", nil, nil, 0, nil, nil, true, false, nil)
+  ES.Scanner:OnForeignScan("legacy", "ForeverForge_Auction")
+  ES:RefreshScanButtons()
+  local text = tostring(main.scanButton:GetText())
+  -- (en la cabecera, de 120 px, el nombre largo se corta: se salía del botón)
+  expect(text:find("ForeverForg…" .. ES.SEP, 1, true) == 1, "cabecera: %s", text)
+  local ahText = tostring(CraftersJournalAHButton:GetText())
+  expect(ahText:find(string.format(L["Leyendo el escaneo de %s: %s"], "ForeverForge_Auction", ""), 1, true), "botón de la AH: %s", ahText)
+  local said = string.format(L["Este escaneo lo ha pedido %s, no Crafter's Journal: el addon solo lee sus datos."], "ForeverForge_Auction")
+  expect(AHTooltip():find(said, 1, true), "tooltip: %s", AHTooltip())
+  local logged = false
+  for _, line in ipairs(ES.db.scanLog or {}) do if line:find("ForeverForge_Auction", 1, true) then logged = true end end
+  expect(logged, "el registro no dice qué addon")
+  RunTimers()
+  -- Otro sin nombre en la pila, 16 min después: «Otro addon»
+  CloseAHFully()
+  NOW = NOW + 16 * 60
+  OpenAH()
+  QueryAuctionItems("", nil, nil, 0, nil, nil, true, false, nil)
+  ES.Scanner:OnForeignScan("legacy", nil)
+  ES:RefreshScanButtons()
+  text = tostring(main.scanButton:GetText())
+  expect(text:find(L["Otro addon"] .. ES.SEP, 1, true) == 1, "cabecera sin nombre: %s", text)
+  RunTimers()
+end, { state = "empty" })
+
+-- (open-ah-without-scan) Bruno, 2026-12-10: «¿por qué se lanza un scan si tengo uno reciente
+-- de la app?». Pulsaba el botón de encima de la AH para abrir el addon, y ese botón
+-- también escaneaba. Con precios de menos de 2 h ahora solo abre el addon
+test("botón de la AH con precios recientes: abre el addon sin escanear; con precios viejos, escanea", function()
+  local L = ES.L
+  InstallAuctionator()
+  AUCTIONS = { { item = 2318, count = 5, buyout = 125, owner = "Ana", tl = 4 } }
+  ES.db.scans = {}
+  CommunityAt(time() - 20 * 60)
+  OpenAH()
+  local b = expect(CraftersJournalAHButton, "no hay botón encima de la AH")
+  expect_eq(b:GetText(), "Crafter's Journal", "texto con precios recientes")
+  expect(AHTooltip():find(L["Abre Crafter's Journal. Con precios recientes no escanea: si quieres escanear igual, usa Escanear en la cabecera del addon."], 1, true),
+    "tooltip con precios recientes: %s", AHTooltip())
+  b._scripts.OnClick(b)
+  expect(not ES.Scanner:IsBusy(), "escaneó con precios de 20 min")
+  expect_eq(AUCTIONATOR_FULL_SCANS or 0, 0, "pidió el escaneo de Auctionator con precios de 20 min")
+  expect(ES:GetMainFrame():IsShown(), "no abrió el addon")
+  -- La cabecera sí escanea aunque sean recientes
+  ES:GetMainFrame().scanButton._scripts.OnClick(ES:GetMainFrame().scanButton)
+  expect(ES.Scanner:IsBusy(), "la cabecera no escanea")
+  RunTimers()
+  local log = table.concat(ES.db.scanLog or {}, "\n")
+  expect(log:find("Escanear pulsado: cabecera", 1, true), "el registro no dice desde dónde: %s", log)
+  -- Precios de 3 h, 16 min después: el botón de la AH escanea
+  CloseAHFully()
+  NOW = NOW + 16 * 60
+  ES.db.scans = {}
+  CommunityAt(time() - 3 * 3600)
+  OpenAH()
+  expect_eq(b:GetText(), L["Crafter's Journal: Escanear"], "texto con precios viejos")
+  b._scripts.OnClick(b)
+  expect(ES.Scanner:IsBusy(), "con precios de 3 h no escanea")
+  RunTimers()
+  log = table.concat(ES.db.scanLog or {}, "\n")
+  expect(log:find("Escanear pulsado: botón de la AH", 1, true), "el registro no dice desde dónde: %s", log)
+end, { state = "empty" })
+
+test("opción «Escanear al abrir el addon desde la AH»: siempre, si hace falta (por defecto) o nunca", function()
+  local L = ES.L
+  AUCTIONS = { { item = 2318, count = 5, buyout = 125, owner = "Ana", tl = 4 } }
+  expect_eq(ES:AHButtonScanMode(), "stale", "por defecto")
+  -- Siempre: con precios de 20 min, escanea
+  ES.db.scans = {}
+  CommunityAt(time() - 20 * 60)
+  ES.db.ahButtonScan = "always"
+  OpenAH()
+  local b = expect(CraftersJournalAHButton, "no hay botón encima de la AH")
+  expect_eq(b:GetText(), L["Crafter's Journal: Escanear"], "texto con Siempre")
+  b._scripts.OnClick(b)
+  expect(ES.Scanner:IsBusy(), "con Siempre no escanea")
+  RunTimers()
+  b._scripts.OnClick(b)
+  expect(not ES.Scanner:IsBusy(), "pidió otro escaneo dentro de los 15 min")
+  -- Nunca: sin precios, ni escanea ni brilla
+  CloseAHFully()
+  NOW = NOW + 16 * 60
+  ES.db.scans = {}
+  CraftersJournalPrices = nil
+  ES.db.ahButtonScan = "never"
+  OpenAH()
+  expect_eq(b:GetText(), "Crafter's Journal", "texto con Nunca")
+  expect(b.stale == false, "con Nunca brilla")
+  expect(AHTooltip():find(L["Abre Crafter's Journal. Para escanear, usa Escanear en la cabecera del addon (lo has elegido en las opciones)."], 1, true),
+    "tooltip con Nunca: %s", AHTooltip())
+  b._scripts.OnClick(b)
+  expect(not ES.Scanner:IsBusy(), "con Nunca escanea")
+  -- La cabecera sí
+  ES:GetMainFrame().scanButton._scripts.OnClick(ES:GetMainFrame().scanButton)
+  expect(ES.Scanner:IsBusy(), "con Nunca, la cabecera no escanea")
+  RunTimers()
+end, { state = "empty" })
+
+-- (choose-scan-stale-minutes) Bruno: elegir en las opciones a partir de cuántos minutos
+-- el botón de la AH escanea (por defecto 60), según la edad de los precios con los que
+-- trabaja el addon (los de la app o el tuyo)
+test("opción «Precios viejos a partir de»: 60 min por defecto, el botón de la AH escanea según lo elegido", function()
+  local L = ES.L
+  local CP = ES.CommunityPrices
+  AUCTIONS = { { item = 2318, count = 5, buyout = 125, owner = "Ana", tl = 4 } }
+  expect_eq(ES.db.scanStaleMinutes, nil, "guardado por defecto")
+  expect_eq(CP.StaleMinutes(), 60, "por defecto")
+  expect_eq(ES.ScanStaleText(), string.format(L["%d h"], 1), "texto por defecto")
+  -- Precios de la app de hace 45 min: no escanea
+  ES.db.scans = {}
+  CommunityAt(time() - 45 * 60)
+  OpenAH()
+  local b = expect(CraftersJournalAHButton, "no hay botón encima de la AH")
+  expect_eq(b:GetText(), "Crafter's Journal", "texto con 45 min")
+  expect(b.stale == false, "con 45 min brilla")
+  b._scripts.OnClick(b)
+  expect(not ES.Scanner:IsBusy(), "escaneó con precios de 45 min")
+  -- De hace 75 min: escanea
+  CloseAHFully()
+  CommunityAt(time() - 75 * 60)
+  OpenAH()
+  expect_eq(b:GetText(), L["Crafter's Journal: Escanear"], "texto con 75 min")
+  expect(b.stale == true, "con 75 min no brilla")
+  -- Con la opción en 120 min, los de 75 min ya no
+  ES.db.scanStaleMinutes = 120
+  ES:RefreshScanButtons()
+  expect_eq(b:GetText(), "Crafter's Journal", "texto con 75 min y la opción en 120")
+  expect(b.stale == false, "con 75 min y la opción en 120 brilla")
+  expect(AHTooltip():find(string.format(L["Los precios tienen menos de %s: no hace falta escanear."], string.format(L["%d h"], 2)), 1, true),
+    "tooltip con la opción en 120: %s", AHTooltip())
+  b._scripts.OnClick(b)
+  expect(not ES.Scanner:IsBusy(), "escaneó con 75 min y la opción en 120")
+  -- Con 30 min, sí
+  ES.db.scanStaleMinutes = 30
+  ES:RefreshScanButtons()
+  b._scripts.OnClick(b)
+  expect(ES.Scanner:IsBusy(), "no escaneó con 75 min y la opción en 30")
+  RunTimers()
+  -- El verde de la edad sigue el mismo corte
+  ES.db.scanStaleMinutes = 90
+  expect_eq(CP.AgeColor(80 * 60), "|cff40ff40", "80 min con la opción en 90")
+  expect(CP.AgeColor(100 * 60) ~= "|cff40ff40", "100 min con la opción en 90 sale en verde")
+  expect_eq(CP.MinutesText(90), string.format(L["%d h %d min"], 1, 30), "90 min")
+  expect_eq(CP.MinutesText(45), string.format(L["%d min"], 45), "45 min")
+  -- Qué precios se usan no cambia: la app solo manda si es al menos 1 h más nueva
+  ES.db.scanStaleMinutes = 15
+  expect_eq(CP.MIN_LEAD, 3600, "MIN_LEAD")
+end, { state = "empty" })
+
 test("Auctionator con el escaneo automático sin su configuración o con error: como si no lo tuviera", function()
   local Autoscan = ES.Scanner.AuctionatorAutoscan
   expect(type(Autoscan) == "function", "no hay Scanner.AuctionatorAutoscan")
@@ -3459,9 +3735,10 @@ end, { state = "empty" })
 
 test("textos del escaneo voluntario: en todos los idiomas, sin membresía, app ni enlaces", function()
   local keys = { "Sin precios de esta Casa de Subastas", "No hay precios de esta Casa de Subastas: escanea para tenerlos.",
-    "Precios de %s: escanea para actualizarlos.", "Los precios tienen menos de %d h: no hace falta escanear.",
+    "Precios de %s: escanea para actualizarlos.", "Los precios tienen menos de %s: no hace falta escanear.",
     AUTOSCAN_TIP, AUTOSCAN_SAID, "Otro addon", "Leyendo el escaneo de %s: %s",
-    "Este escaneo lo ha pedido %s, no Crafter's Journal: el addon solo lee sus datos." }
+    "Este escaneo lo ha pedido %s, no Crafter's Journal: el addon solo lee sus datos.",
+    "Abrir opciones de Auctionator", NOTICE }
   for lang, t in pairs(ES.Locales) do
     for _, k in ipairs(keys) do
       local s = expect(t[k], "%s: falta «%s»", lang, k):lower()

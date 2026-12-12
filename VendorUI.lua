@@ -9,7 +9,8 @@ local L = ES.L
 -- pulsas (fila o botón).
 --
 -- Comprar en Forever: cada compra pide un número de objetos (como mucho una pila; lo
--- que se vende por lotes, un lote por compra);
+-- que se vende por lotes, un lote por compra y el resto suelto si el juego lo deja: ver
+-- QueueBatches);
 -- el servidor ignora las compras que llegan muy seguidas, así que van de una en
 -- una con BUY_GAP de separación y al final se comprueba lo que ha llegado. Lo que
 -- falte no se vuelve a comprar solo: se avisa y la fila sigue pidiéndolo.
@@ -21,9 +22,34 @@ local BUY_GAP = 0.35
 local MAX_WAITS = 8 -- comprobaciones (de 1 s) esperando a que llegue lo comprado (no se vuelve a comprar)
 local ROW_H, MAX_ROWS = 38, 12
 local WIDTH = 324
-local COST_W = 84 -- columna del precio a la derecha de cada fila (hasta "99g 99s 99c")
+local COST_W = 84 -- columna del precio a la derecha de cada fila (como mínimo: con uno más ancho, el nombre acaba antes)
 
 local function Ledger() return ES.Ledger end
+
+-- ¿Se pueden comprar unidades sueltas de lo que se vende por lotes? Un usuario (2026-12-11)
+-- compró 4 Leaded Vial (de 5 en 5) con BuyMerchantItem(i, 4); antes, BuyMerchantItem(i, 20)
+-- de uno de 5 en 5 compró 100 (contó lotes). No se da por hecho ninguna de las dos: la
+-- primera vez en la sesión que sobra un resto se compra 1 de prueba (con la lectura en
+-- lotes, un lote: lo de siempre) y se mira cuánto llega. nil: aún no se sabe en esta sesión
+Vendor.loose = nil
+
+-- Para pintar las filas: lo de esta sesión o, si aún no se probó, lo que se vio la última
+-- vez (ES.db.vendorLoose). Para comprar solo vale lo de esta sesión
+function Vendor.LooseHint()
+  if Vendor.loose ~= nil then return Vendor.loose end
+  return ES.db and ES.db.vendorLoose == true or false
+end
+
+-- Lo que se compra para que lleguen `left` unidades de uno que va de `batch` en `batch`
+local function Rounded(left, batch)
+  if batch <= 1 or Vendor.LooseHint() then return left end
+  return math.ceil(left / batch) * batch
+end
+
+-- Lo que cuestan `qty` unidades a `price` el lote de `batch`
+local function Cost(qty, price, batch)
+  return math.ceil(qty * price / batch)
+end
 
 -- Rutas de las que sale la lista de la compra: solo las que empezaste. Antes, sin
 -- ninguna empezada, salía la de la última profesión que miraste: al abrir un vendedor
@@ -101,7 +127,8 @@ local function Needs()
 end
 
 -- Lo de la lista de la compra que vende este vendedor:
--- { { index, itemID, need, have, qty (lo que falta, en lotes; 0 si tienes bastante), price, batch, cost } }
+-- { { index, itemID, need, have, want (lo que falta), qty (lo que se compra para eso: en lotes
+-- si el juego no vende sueltas; 0 si tienes bastante), price, batch, cost } }
 function Vendor:List()
   local list = {}
   if not (GetMerchantNumItems and Ledger()) then return list end
@@ -114,9 +141,9 @@ function Vendor:List()
       if price and price > 0 and gold and avail ~= 0 then
         batch = math.max(batch or 1, 1)
         local left = math.max(0, n.need - n.have)
-        local qty = math.ceil(left / batch) * batch -- el vendedor vende en sus lotes
-        list[#list + 1] = { index = i, itemID = itemID, need = n.need, have = n.have, qty = qty, price = price,
-          batch = batch, cost = qty / batch * price }
+        local qty = Rounded(left, batch) -- (en sus lotes si no se puede suelto)
+        list[#list + 1] = { index = i, itemID = itemID, need = n.need, have = n.have, want = left, qty = qty,
+          price = price, batch = batch, cost = Cost(qty, price, batch) }
         needs[itemID] = nil -- un objeto que el vendedor tiene dos veces, una sola fila
       end
     end
@@ -170,7 +197,7 @@ end
 ---------------------------------------------------------------------------
 function Vendor:Pending(itemID)
   local n = 0
-  for _, q in ipairs(self.queue) do if q.itemID == itemID and q.n then n = n + q.n end end
+  for _, q in ipairs(self.queue) do if q.itemID == itemID then n = n + (q.n or q.pending or 0) end end
   return n
 end
 
@@ -187,24 +214,37 @@ local function FindIndex(itemID)
   end
 end
 
--- Lo más que se puede pedir en una compra: lo que deja el vendedor (o una pila), en lotes enteros.
--- Lo que se vende por lotes, de lote en lote: BuyMerchantItem(i, n) cuenta n en lotes en
--- el clásico (pedir 20 de uno que va de 5 en 5 compraba 100); sin cantidad, compra un lote
-local function PerCall(itemID, batch)
-  if batch > 1 then return batch end
+-- Lo más que se puede pedir en una compra de lo que se vende de uno en uno: lo que deja el
+-- vendedor (o una pila)
+local function PerCall(itemID)
   local i = FindIndex(itemID)
-  local most = math.max((i and GetMerchantItemMaxStack and GetMerchantItemMaxStack(i)) or 1, StackSize(itemID))
-  return math.max(math.floor(most / batch) * batch, batch)
+  return math.max((i and GetMerchantItemMaxStack and GetMerchantItemMaxStack(i)) or 1, StackSize(itemID))
 end
 
--- Pone en la cola `qty` unidades en compras de como mucho `perCall` (lotes de `batch`)
-local function Enqueue(queue, itemID, qty, batch)
-  local perCall = PerCall(itemID, batch)
+-- Pone en la cola `qty` unidades de lo que se vende de uno en uno, en compras de como
+-- mucho PerCall
+local function Enqueue(queue, itemID, qty)
+  local perCall = PerCall(itemID)
   while qty > 0 do
     local n = math.min(qty, perCall)
-    queue[#queue + 1] = { itemID = itemID, n = n, batch = batch }
+    queue[#queue + 1] = { itemID = itemID, n = n, batch = 1 }
     qty = qty - n
   end
+end
+
+-- Pone en la cola lo que falta para tener `want` unidades más que `have` de lo que se vende
+-- de `batch` en `batch`, cuando ya llegaron `got` (la compra de prueba). Los lotes enteros,
+-- de uno en uno: BuyMerchantItem(i) sin cantidad (vale con las dos lecturas). El resto (menos
+-- de un lote), suelto con BuyMerchantItem(i, resto) solo si en esta sesión se vio que el
+-- juego da sueltas (Vendor.loose); si no, un lote más, como siempre. Nunca se pide con
+-- cantidad un lote o más: con la lectura en lotes eso compraba de más (20 -> 100)
+local function QueueBatches(queue, itemID, want, batch, have, got)
+  local left = math.max(0, want - got)
+  local full, rest = math.floor(left / batch), left % batch
+  if rest > 0 and Vendor.loose ~= true then full, rest = full + 1, 0 end
+  for _ = 1, full do queue[#queue + 1] = { itemID = itemID, n = batch, batch = batch } end
+  if rest > 0 then queue[#queue + 1] = { itemID = itemID, n = rest, batch = batch, loose = true } end
+  queue[#queue + 1] = { itemID = itemID, check = have + got + full * batch + rest, batch = batch }
 end
 
 function Vendor:Pump()
@@ -216,7 +256,23 @@ function Vendor:Pump()
     return
   end
   self.pumping = true
-  if q.check then
+  if q.probe then
+    -- La compra de prueba (ver Vendor.loose): ¿llegó 1 o un lote? Mientras no llega, al
+    -- final de la cola (lo demás de "Comprar todo" sigue)
+    local got = ES:ItemCount(q.itemID) - q.probe
+    if got <= 0 and (q.waits or 0) < MAX_WAITS then
+      q.waits = (q.waits or 0) + 1
+      self.queue[#self.queue + 1] = q
+    elseif got <= 0 then
+      ES:Print(string.format(L["Faltan %d de %s: el vendedor no los vendió o aún no han llegado. Si no llegan, pulsa su fila para comprar el resto."],
+        q.want, ES:DataItemName(q.itemID) or q.itemID))
+    else
+      -- (llegó otra cosa, ni 1 ni un lote: no se sabe; el resto, en lotes)
+      if got == 1 then Vendor.loose = true elseif got >= q.batch then Vendor.loose = false end
+      if Vendor.loose ~= nil and ES.db then ES.db.vendorLoose = Vendor.loose end
+      QueueBatches(self.queue, q.itemID, q.want, q.batch, q.probe, got)
+    end
+  elseif q.check then
     -- Comprobación final: NUNCA vuelve a comprar sola. Si algo no ha llegado, se
     -- espera (1 s cada vez, hasta MAX_WAITS) y, si sigue faltando, se avisa: la fila
     -- sigue diciendo lo que falta y un clic lo pide. Volver a comprar a ciegas compraba
@@ -234,35 +290,45 @@ function Vendor:Pump()
     end
   else
     local i = FindIndex(q.itemID)
-    -- (por lotes: sin cantidad, un lote; ver PerCall)
+    -- (por lotes: sin cantidad, un lote; con cantidad, solo lo suelto: ver QueueBatches)
     if i then
-      if q.batch > 1 then BuyMerchantItem(i) else BuyMerchantItem(i, q.n) end
+      if q.batch > 1 and not q.loose then BuyMerchantItem(i) else BuyMerchantItem(i, q.n) end
     end
   end
-  C_Timer.After(q.check and 1.0 or BUY_GAP, function() Vendor:Pump() end)
+  C_Timer.After((q.check or q.waits) and 1.0 or BUY_GAP, function() Vendor:Pump() end)
 end
 
 -- Lo que falta de verdad AHORA (`need` unidades en total): con lo que llevas en este
 -- momento, no con lo de cuando se pintó la fila. Un clic sobre una fila aún sin
--- repintar (justo tras otra compra) compraba otra vez lo mismo
+-- repintar (justo tras otra compra) compraba otra vez lo mismo. Con `batch`, lo que se
+-- compra para eso (ver Rounded); sin él, las unidades que faltan
 function Vendor.Missing(itemID, need, batch)
   local have = (ES.HaveForShopping and ES:HaveForShopping(itemID) or ES:ItemCount(itemID)) + Vendor:Pending(itemID)
   local left = math.max(0, (need or 0) - have)
-  batch = math.max(batch or 1, 1)
-  return math.ceil(left / batch) * batch
+  return Rounded(left, math.max(batch or 1, 1))
 end
 
--- Compra `entry` (de Vendor:List): en tandas de como mucho una pila
+-- Compra `entry` (de Vendor:List o BuyExact): lo que falta (entry.want; si no, entry.qty),
+-- en tandas de como mucho una pila o, si va por lotes, ver QueueBatches
 function Vendor:Buy(entry)
   -- Ya se está comprando (p. ej. "Comprar todo" y luego un clic en su fila): no dos veces
   for _, q in ipairs(self.queue) do if q.itemID == entry.itemID then return end end
-  if entry.need then
-    entry.qty = math.min(entry.qty, Vendor.Missing(entry.itemID, entry.need, entry.batch))
-    if entry.qty <= 0 then self:Refresh() return end
+  local batch = math.max(entry.batch or 1, 1)
+  local want = entry.want or entry.qty
+  if entry.need then want = math.min(want, Vendor.Missing(entry.itemID, entry.need)) end
+  if want <= 0 then self:Refresh() return end
+  local have = ES:ItemCount(entry.itemID)
+  if batch == 1 then
+    Enqueue(self.queue, entry.itemID, want)
+    self.queue[#self.queue + 1] = { itemID = entry.itemID, check = have + want, batch = 1 }
+  elseif want % batch > 0 and Vendor.loose == nil then
+    -- Sobra un resto y aún no se sabe si se vende suelto: 1 de prueba (ver Vendor.loose)
+    -- y, cuando llegue, lo demás (Pump, q.probe)
+    self.queue[#self.queue + 1] = { itemID = entry.itemID, n = 1, batch = batch, loose = true }
+    self.queue[#self.queue + 1] = { itemID = entry.itemID, probe = have, want = want, batch = batch, pending = want - 1 }
+  else
+    QueueBatches(self.queue, entry.itemID, want, batch, have, 0)
   end
-  local target = ES:ItemCount(entry.itemID) + entry.qty
-  Enqueue(self.queue, entry.itemID, entry.qty, entry.batch)
-  self.queue[#self.queue + 1] = { itemID = entry.itemID, check = target, batch = entry.batch }
   if not self.pumping then self:Pump() end
 end
 
@@ -276,11 +342,13 @@ function Vendor:BuyExact(items)
     if i then price, batch, avail, gold = Ledger().MerchantInfo(i) end
     if i and price and price > 0 and gold and avail ~= 0 and (it.quantity or 0) > 0 then
       batch = math.max(batch or 1, 1)
-      local qty = math.ceil(it.quantity / batch) * batch
+      local want = it.quantity
       -- (con lo que llevas ahora: la fila del asistente puede ser de antes de otra compra)
-      if it.need then qty = math.min(qty, Vendor.Missing(it.itemID, it.need, batch)) end
-      bought[#bought + 1] = qty > 0 and { itemID = it.itemID, qty = qty, batch = batch, cost = qty / batch * price, need = it.need } or nil
-      total = total + qty / batch * price
+      if it.need then want = math.min(want, Vendor.Missing(it.itemID, it.need)) end
+      local qty = Rounded(want, batch)
+      local cost = Cost(qty, price, batch)
+      bought[#bought + 1] = want > 0 and { itemID = it.itemID, want = want, qty = qty, batch = batch, cost = cost, need = it.need } or nil
+      if want > 0 then total = total + cost end
     elseif (it.quantity or 0) > 0 then
       missing[#missing + 1] = it
     end
@@ -502,6 +570,7 @@ function Vendor:Refresh()
       row.qty:SetText("|cff40ff40" .. string.format(L["Tienes %d/%d"], e.have, e.need) .. "|r")
       row.cost:SetText("")
     end
+    ES.UI.NameBeforeValue(row.name, row, row.cost, 4, COST_W) -- (el nombre, antes del valor: no se montan)
     row:Show()
   end
   panel.buyAll:ClearAllPoints()
@@ -535,6 +604,7 @@ function Vendor:Refresh()
     row.name:SetText(Label(e.itemID))
     row.qty:SetText(string.format(L["Vendes %d × %s"], e.n, ES.Money(e.unit)))
     row.cost:SetText("|cff40ff40+" .. ES.Money(e.value) .. "|r")
+    ES.UI.NameBeforeValue(row.name, row, row.cost, 4, COST_W) -- (el nombre, antes del valor: no se montan)
     row:Show()
   end
   for k = r + 1, MAX_ROWS do

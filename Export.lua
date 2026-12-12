@@ -7,11 +7,23 @@ local L = ES.L
 -- enlace. La web rehace esa ruta con el mismo motor (tools/engine) y la enseña a cualquiera
 -- unos días (Export.DAYS desde que se exportó). El botón solo sale con una ruta calculada.
 --
--- Código v1: "CJR1." .. base64url("prof|desde|hasta|A/H|CLASE|región|clave AH|recetas|materiales|hora")
+-- Código v1: "CJR1." .. base64url("prof|desde|hasta|A/H|CLASE|región|clave AH|recetas|materiales|hora|sabidas|bolsas|escaneo|precios|llevas")
 --   recetas:    "receta:nivelDesde-nivelHasta" por tramos (plan.choice: la receta de cada nivel)
 --   materiales: "objeto:c" (fabricar) o "objeto:b" (comprar) (plan.ctx.via)
 --   hora:       cuándo se exportó (time(), segundos); la web cuenta desde ahí los días del
 --               enlace. Opcional: los códigos sin ella se pegan en /route como antes
+--   sabidas:    "receta,receta" las recetas de la ruta (y de lo que fabrica por el camino) que
+--               ya sabes: la web no te cobra su patrón ni su instructor (opcional)
+--   bolsas:     "objeto:unidades" lo que la ruta saca de tus bolsas (plan.owned, con «usar lo
+--               de las bolsas») y las herramientas que llevas: la web lo cuenta igual, y no se
+--               para por un material que la AH no tiene si tú lo llevas (opcional)
+--   escaneo:    hora del escaneo de la AH con que el addon calculó la ruta (plan.scanTime)
+--   precios:    "objeto:mínimo:mediana:unidades:p_q_p_q;…" los precios de ese escaneo de los
+--               objetos de la ruta (Export.Prices; la escalera, hasta lo que compra la ruta):
+--               la web calcula con ellos, no con su último escaneo, y la ruta sale idéntica
+--   llevas:     "objeto:unidades" lo que llevas ahora de los objetos de la ruta (Export.Have)
+--   (sin sabidas, bolsas ni escaneo, el código acaba en la hora, como antes; si hay alguno y
+--   no hay hora, la hora va vacía)
 -- Lo lee CraftersJournal-Services (server/src/engine/share.ts, decodeRoute)
 
 local Export = {}
@@ -74,8 +86,120 @@ function Export.Encode(profKey, plan, who)
   who = who or Export.Who()
   local fields = { profKey, from, to, who.faction == "Horde" and "H" or "A", who.class or "", who.region or "",
     who.ah or "", table.concat(runs, ","), table.concat(via, ",") }
-  if who.at then fields[#fields + 1] = math.floor(who.at) end
+  local known, bags = Export.Known(profKey, plan), Export.Bags(plan)
+  local scanAt = tonumber(plan.scanTime) and tostring(math.floor(plan.scanTime)) or ""
+  local prices, have = Export.Prices(plan), Export.Have(plan)
+  local extra = known ~= "" or bags ~= "" or scanAt ~= "" or prices ~= "" or have ~= ""
+  if who.at or extra then fields[#fields + 1] = who.at and math.floor(who.at) or "" end
+  if extra then
+    fields[#fields + 1] = known
+    fields[#fields + 1] = bags
+    fields[#fields + 1] = scanAt
+    fields[#fields + 1] = prices
+    fields[#fields + 1] = have
+  end
   return Export.PREFIX .. Export.Base64(table.concat(fields, "|"))
+end
+
+-- Las recetas de la ruta que ya sabes, y las de lo que fabrica por el camino (Bolt of
+-- Runecloth): "id,id" ordenadas. Sin ellas la web te hacía comprar el patrón de una
+-- receta que ya tenías (Brightcloth Robe) y la ruta salía más cara
+function Export.Known(profKey, plan)
+  local ids, seen = {}, {}
+  local function add(id)
+    if id and not seen[id] and ES:IsRecipeKnown(id) then
+      seen[id] = true
+      ids[#ids + 1] = id
+    end
+  end
+  for _, id in pairs(plan.choice or {}) do add(id) end
+  for _, c in ipairs(plan.crafted or {}) do add(c.recipe and c.recipe.id) end
+  table.sort(ids)
+  return table.concat(ids, ",")
+end
+
+-- Los precios con que se calculó la ruta (plan.ctx.prices: el escaneo de la AH, o los de la
+-- ruta empezada) de los objetos de la ruta: materiales, lo que fabrica, lo que vende y los
+-- patrones. "objeto:mínimo:mediana:unidades:p_q_p_q;…". La escalera { precio, unidades, … }
+-- solo hasta lo que la ruta compra de ese objeto (y un tramo más): la web compra lo mismo al
+-- mismo precio. Sin esto la web usaba su último escaneo y, si el tuyo era otro, salía otro
+-- total (Bruno, 2026-12-11: -125g en la web, -134g en el addon con un escaneo más nuevo)
+local function N(x) return tostring(math.floor((tonumber(x) or 0) + 0.5)) end
+-- Los objetos de la ruta, ordenados: materiales, lo que fabrica y vende, patrones y
+-- herramientas (como RouteItems de ProfessionUI.lua)
+local function RouteIds(plan)
+  local ids = {}
+  local function Recipe(r)
+    if not r then return end
+    for _, rq in ipairs(r.r or {}) do ids[rq[1]] = true end
+    if r.out then ids[r.out[1]] = true end
+    if r.scroll then ids[r.scroll] = true end
+  end
+  for _, st in ipairs(plan.steps or {}) do Recipe(st.recipe) end
+  for _, c in ipairs(plan.crafted or {}) do ids[c.itemID] = true Recipe(c.recipe) end
+  for _, it in ipairs(plan.shopping or {}) do ids[it.itemID] = true end
+  for _, tl in ipairs(plan.tools or {}) do if tl.item then ids[tl.item] = true end end
+  local list = {}
+  for id in pairs(ids) do list[#list + 1] = id end
+  table.sort(list)
+  return list
+end
+
+-- Lo que llevas ahora de los objetos de la ruta (ES:ItemCount), aunque la ruta no lo gaste:
+-- "objeto:unidades,…". La ruta lo mira aunque no uses las bolsas (el patrón que llevas no se
+-- paga) y la fila «Fabrica 477× Bolt of Runecloth · 502 en total · tienes 25» lo dice
+function Export.Have(plan)
+  local out = {}
+  for _, id in ipairs(RouteIds(plan)) do
+    local n = ES:ItemCount(id) or 0
+    if n > 0 then out[#out + 1] = id .. ":" .. math.floor(n) end
+  end
+  return table.concat(out, ",")
+end
+
+function Export.Prices(plan)
+  local prices = plan.ctx and plan.ctx.prices
+  if not prices then return "" end
+  local buy = {}
+  for _, it in ipairs(plan.shopping or {}) do
+    if it.source == "ah" then buy[it.itemID] = (buy[it.itemID] or 0) + (it.quantity or 0) end
+  end
+  local out = {}
+  for _, id in ipairs(RouteIds(plan)) do
+    local e = prices[id]
+    if type(e) == "table" and e.minUnit then
+      local ladder = {}
+      local need, got = buy[id] or 0, 0
+      local l = e.ladder
+      if l and #l >= 2 then
+        for i = 1, #l - 1, 2 do
+          ladder[#ladder + 1] = N(l[i]) .. "_" .. N(l[i + 1])
+          got = got + (l[i + 1] or 0)
+          if got > need then break end
+        end
+      end
+      out[#out + 1] = id .. ":" .. N(e.minUnit) .. ":" .. (e.median and N(e.median) or "") .. ":"
+        .. (e.quantity and N(e.quantity) or "") .. ":" .. table.concat(ladder, "_")
+    end
+  end
+  return table.concat(out, ";")
+end
+
+-- Lo que la ruta saca de tus bolsas (plan.owned: solo con «usar lo de las bolsas») y las
+-- herramientas que llevas (opts.tools): "objeto:unidades,…" por objeto. Sin ello la web lo
+-- compraba todo en la AH, y si la AH no tenía un material (Demonic Rune para Felcloth
+-- Shoulders) la ruta se quedaba a medias
+function Export.Bags(plan)
+  local n = {}
+  for _, o in ipairs(plan.owned or {}) do n[o.itemID] = math.max(n[o.itemID] or 0, o.quantity) end
+  local opts = plan.ctx and plan.ctx.opts
+  for itemID, q in pairs(opts and opts.tools or {}) do n[itemID] = math.max(n[itemID] or 0, q) end
+  local out = {}
+  for itemID, q in pairs(n) do
+    if q > 0 then out[#out + 1] = itemID .. ":" .. math.floor(q) end
+  end
+  table.sort(out)
+  return table.concat(out, ",")
 end
 
 -- Tu personaje para el código: bando, clase (recetas solo de una clase), región y la clave de
@@ -111,6 +235,9 @@ local function CopyBox(parent, width, getText)
   local box = CreateFrame("EditBox", nil, parent, "InputBoxTemplate")
   box:SetSize(width, 22)
   box:SetAutoFocus(false)
+  -- (el enlace lleva los precios de la ruta: más de 255 letras)
+  if box.SetMaxLetters then box:SetMaxLetters(0) end
+  if box.SetMaxBytes then box:SetMaxBytes(0) end
   -- Solo para copiar: si se escribe algo, vuelve el texto
   box:SetScript("OnTextChanged", function(self, user)
     if user then self:SetText(getText()) self:HighlightText() end

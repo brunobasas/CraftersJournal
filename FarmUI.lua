@@ -86,39 +86,78 @@ end
 -- Todos los textos de esta parte, en español (las claves de L): la prueba de farm los
 -- recorre en todos los idiomas
 FarmUI.COMMUNITY_TEXTS = {
-  "Farmeos de la comunidad",
-  "Farmeos de la comunidad: disponibles con la app de Crafter's Journal compartiendo tus farmeos.",
-  "Actualiza Crafter's Journal para ver los farmeos de la comunidad.",
-  "Activa compartir en la app para recibir los farmeos de la semana.",
+  "Spots de farmeo",
+  "Spots de farmeo: disponibles con la app de Crafter's Journal.",
+  "Actualiza Crafter's Journal para ver los spots de farmeo.",
   "%d farmeos más con la membresía.",
   "Datos de hace %d días.",
-  "Aún no hay farmeos de la comunidad.",
+  "Aún no hay spots de farmeo publicados.",
   "de la semana",
-  "%d jugadores · %s · niveles %d-%d",
-  "%d jugadores · %s",
   "%.1f/h",
-  "Lo que saca la comunidad por hora:",
+  "Lo que cae por hora:",
+  "raro",
   "Dinero suelto",
   "Zona de farmeo: %s.",
   "Lo que cae aquí está en la pestaña Farmeo. /cj farm abre el panel para grabar tu sesión.",
   "Esta zona: %s",
-  "comunidad",
-  "tus farmeos",
   "Avisar al entrar en una zona de farmeo",
-  "Al entrar en una zona con farmeos conocidos (los de la comunidad o los tuyos), lo dice en el chat con lo que rinde por hora. Una vez por zona en cada sesión de juego.",
+  "Al entrar en una zona con farmeos conocidos (los publicados o los tuyos), lo dice en el chat con lo que rinde por hora. Una vez por zona en cada sesión de juego.",
 }
 
-local function Hours(h)
-  return string.format(L["%d h"], math.floor((h or 0) + 0.5))
+-- Los niveles de un farmeo de la comunidad («Niveles 44-60»), o "" sin ellos. Ni
+-- jugadores, ni sesiones, ni horas, ni nombres: no se enseña cuánta gente forma el dato
+-- (hide-farm-community-stats)
+local function LevelsText(f)
+  if not (f.minLevel and f.maxLevel) then return "" end
+  if f.minLevel == f.maxLevel then return string.format(L["Nivel %d"], f.minLevel) end
+  return L["Niveles"] .. " " .. string.format("%d-%d", f.minLevel, f.maxLevel)
 end
+
+-- El medidor de 3 segmentos (farm-popularity-meter): texturas blancas teñidas en línea, ámbar
+-- mientras es orientativo y verde cuando es popular; los vacíos, en gris
+local METER_TEX = "|TInterface\\Buttons\\WHITE8X8:9:6:0:0:8:8:0:8:0:8:%d:%d:%d|t"
+local METER_ON_ROUGH = string.format(METER_TEX, 232, 201, 138)
+local METER_ON_POPULAR = string.format(METER_TEX, 140, 217, 140)
+local METER_OFF = string.format(METER_TEX, 70, 70, 70)
+FarmUI.METER_ON_ROUGH, FarmUI.METER_ON_POPULAR, FarmUI.METER_OFF = METER_ON_ROUGH, METER_ON_POPULAR, METER_OFF
+
+local function Meter(p)
+  local on = p.popular and METER_ON_POPULAR or METER_ON_ROUGH
+  local out = {}
+  for i = 1, FarmData.POPULAR_SESSIONS do out[i] = i <= p.filled and on or METER_OFF end
+  return table.concat(out, " ")
+end
+
+-- «Orientativo» o «Popular» con su color y su medidor (farm-popularity-meter)
+local function PopularityText(f)
+  local p = FarmData.Popularity(f)
+  local label = p.popular and ("|cff8cd98c" .. L["Popular"] .. "|r") or ("|cffe8c98a" .. L["Orientativo"] .. "|r")
+  return Meter(p) .. " " .. label
+end
+FarmUI.PopularityText = PopularityText
+
+-- Lo que falta para «Popular», o qué quiere decir si ya lo es
+local function PopularityHelp(f)
+  local p = FarmData.Popularity(f)
+  if p.popular then return string.format(L["Popular: %d muestras de este sitio."], f.sessions or 0) end
+  local s, m = p.missingSessions, p.missingMinutes
+  if s > 0 and m > 0 then
+    return s == 1 and string.format(L["Falta 1 muestra y %d min para Popular"], m)
+      or string.format(L["Faltan %d muestras y %d min para Popular"], s, m)
+  end
+  if s > 0 then return s == 1 and L["Falta 1 muestra para Popular"] or string.format(L["Faltan %d muestras para Popular"], s) end
+  return string.format(L["Faltan %d min para Popular"], m)
+end
+FarmUI.PopularityHelp = PopularityHelp
 
 local function CommunityTooltip(f)
   return function(row)
     GameTooltip:SetOwner(row, "ANCHOR_RIGHT")
     GameTooltip:AddLine(Farm.ZoneName(f.mapID) .. ES.SEP .. FarmUI.ActivityName(f.activity))
-    GameTooltip:AddLine(L["Lo que saca la comunidad por hora:"], 1, 0.82, 0)
+    GameTooltip:AddLine(L["Lo que cae por hora:"], 1, 0.82, 0)
     for _, it in ipairs(f.items) do
-      GameTooltip:AddDoubleLine((ItemLabel(it.itemID)), string.format(L["%.1f/h"], it.perHour), 1, 1, 1, 1, 1, 1)
+      local rare = FarmData.IsRare(f, it.perHour) and (GREY .. ES.SEP .. L["raro"] .. "|r") or ""
+      GameTooltip:AddDoubleLine((ItemLabel(it.itemID)) .. rare, string.format(L["%.1f/h"], it.perHour), 1, 1, 1, 1, 1, 1)
     end
     if (f.moneyPerHour or 0) > 0 then
       GameTooltip:AddDoubleLine(L["Dinero suelto"], PerHourText(f.moneyPerHour), 1, 1, 1, 1, 1, 1)
@@ -130,22 +169,19 @@ end
 -- Las líneas de la parte de la comunidad (para ES.UI.RenderLines)
 function FarmUI.CommunityLines()
   local data = FarmData.Read()
-  local lines = { { section = L["Farmeos de la comunidad"] } }
+  local lines = { { section = L["Spots de farmeo"] } }
   local function Note(text, color)
     lines[#lines + 1] = { icon = ICON, title = (color or GREY) .. text .. "|r", sub = "", value = "", note = true }
   end
   if data.state == "none" then
-    Note(L["Farmeos de la comunidad: disponibles con la app de Crafter's Journal compartiendo tus farmeos."])
+    Note(L["Spots de farmeo: disponibles con la app de Crafter's Journal."])
     return lines, data
   elseif data.state == "update" then
-    Note(L["Actualiza Crafter's Journal para ver los farmeos de la comunidad."], ORANGE)
-    return lines, data
-  elseif data.state == "sharing" then
-    Note(L["Activa compartir en la app para recibir los farmeos de la semana."], ORANGE)
+    Note(L["Actualiza Crafter's Journal para ver los spots de farmeo."], ORANGE)
     return lines, data
   end
   if data.stale then Note(string.format(L["Datos de hace %d días."], data.ageDays), ORANGE) end
-  if #data.farms == 0 then Note(L["Aún no hay farmeos de la comunidad."]) end
+  if #data.farms == 0 then Note(L["Aún no hay spots de farmeo publicados."]) end
   local farms = {}
   for i, f in ipairs(data.farms) do farms[i] = { f = f, perHour = FarmData.PerHour(f) } end
   table.sort(farms, function(a, b)
@@ -155,12 +191,7 @@ function FarmUI.CommunityLines()
   end)
   for _, e in ipairs(farms) do
     local f = e.f
-    local sub
-    if f.minLevel and f.maxLevel then
-      sub = string.format(L["%d jugadores · %s · niveles %d-%d"], f.players, Hours(f.hours), f.minLevel, f.maxLevel)
-    else
-      sub = string.format(L["%d jugadores · %s"], f.players, Hours(f.hours))
-    end
+    local sub = LevelsText(f)
     lines[#lines + 1] = {
       icon = ACTIVITY_ICON[f.activity] or ICON,
       title = Farm.ZoneName(f.mapID) .. ES.SEP .. FarmUI.ActivityName(f.activity)
@@ -200,41 +231,57 @@ local function SessionTooltip(s)
 end
 
 -- La pestaña es de información: arriba, tres cifras de la vista; luego una tarjeta por
--- spot de farmeo (zona y actividad) con el mapa de la zona, el oro por hora, la
--- saturación (en «Mis farmeos», tus sesiones, tu tiempo y lo que sacaste) y una hilera
--- con lo que cae. Clic en una tarjeta: su vista de detalle (ver «Vista de detalle»).
---   [Spots de farmeo (n)][Mis farmeos (n)]  [Todas][iconos de actividad] [Orden]
---   ┌──────────┐ ┌──────────┐ ┌──────────┐ ┌──────────┐
---   │ mapa     │ │          │ │          │ │          │  CARD_W × CARD_H, 4 por fila
---   │ zona     │ │          │ │          │ │          │
---   │ 12g /h   │ ...
---   │ saturac. │
---   │ ▢▢▢▢▢▢   │
---   └──────────┘
-local CARD_W, CARD_H, CARD_GAP, ART_H = 180, 206, 14, 92
+-- spot de farmeo (zona y actividad) con el mapa de la zona, el oro por hora (en «Mis
+-- farmeos», tus sesiones, tu tiempo y lo que sacaste) y una hilera con lo que cae. Por
+-- oro por hora. Clic en una tarjeta: su vista de detalle (ver «Vista de detalle»).
+-- (Sin saturación: con pocos jugadores de la app no es fiable; hide-farm-crowding.)
+--   [Spots de farmeo (n)][Mis farmeos (n)]          [Todas][iconos de actividad]
+--   ┌────────────────┐ ┌────────────────┐ ┌────────────────┐   como las de la web
+--   │[⚔][🔪]  semana │ │                │ │                │   (farm-cards-like-web):
+--   │ mapa           │ │                │ │                │   CARD_W × CARD_H, 3 por fila
+--   │ Zona           │ │                │ │                │
+--   │ Bichos + Desuello                  │ │                │
+--   │ 12g /h         │
+--   │ + 3g en raros  │   (en su línea: al lado se cortaba)
+--   │ Nivel 60       │
+--   │ ▢▢▢▢▢▢ +3      │   (la cantidad por hora sobre cada icono)
+--   └────────────────┘
+local CARD_W, CARD_H, CARD_GAP, ART_H = 244, 236, 14, 108
 local BAR_H = 26        -- la barra de filtros
-local CARD_ITEMS = 6    -- objetos de la hilera de cada tarjeta
-local ITEM_SIZE = 24
+local CARD_ITEMS = 6    -- objetos de la hilera de cada tarjeta (y luego «+N» si hay más)
+local ITEM_SIZE = 30    -- con su borde de calidad
+local CARD_PAD = 8      -- margen de la hilera de objetos a los bordes de la tarjeta
+local CARD_ACTS = 4     -- iconos de actividad como mucho, arriba a la izquierda del mapa
+local ACT_SIZE = 24
+-- La hilera de objetos (y el hueco del «+N») cabe entera dentro de la tarjeta, repartida a lo ancho
+local ITEM_GAP = (CARD_W - 2 * CARD_PAD - (CARD_ITEMS + 1) * ITEM_SIZE) / CARD_ITEMS
+FarmUI.CARD_W, FarmUI.CARD_H = CARD_W, CARD_H
+
+-- Dónde empieza (x desde la izquierda de la tarjeta) el objeto i de la hilera (CARD_ITEMS + 1: el «+N»)
+function FarmUI.CardItemX(i) return CARD_PAD + (i - 1) * (ITEM_SIZE + ITEM_GAP) end
+FarmUI.CARD_ITEMS, FarmUI.CARD_ITEM_SIZE, FarmUI.CARD_ACTS = CARD_ITEMS, ITEM_SIZE, CARD_ACTS
+
+-- La cantidad por hora sobre el icono, como la web: sin decimales desde 10, si no con uno
+-- (sin «.0»): 41.2 → "41", 3.1 → "3.1", 2 → "2"
+function FarmUI.CountText(n)
+  n = tonumber(n) or 0
+  if n >= 10 then return tostring(math.floor(n + 0.5)) end
+  local s = string.format("%.1f", n)
+  return (s:gsub("%.0$", ""))
+end
+
+-- La actividad del spot y las que se hacen a la vez: «Matar bichos + Desuello»
+function FarmUI.ActivitiesName(spot)
+  local names = { FarmUI.ActivityName(spot.activity) }
+  for _, a in ipairs(spot.also or {}) do names[#names + 1] = FarmUI.ActivityName(a) end
+  return table.concat(names, " + ")
+end
 local TOOLTIP_ITEMS = 8 -- objetos en el tooltip de la tarjeta
 
--- Saturación: nombre y color de cada nivel (FarmData.SaturationLevel)
-local SATURATION = ES.Localize({ [0] = "Sin datos", [1] = "Libre", [2] = "Tranquila", [3] = "Concurrida", [4] = "Saturada" })
-local SATURATION_COLOR = {
-  [1] = { 0.25, 0.85, 0.35 }, [2] = { 0.95, 0.85, 0.25 }, [3] = { 1, 0.55, 0.15 }, [4] = { 0.95, 0.25, 0.2 },
-}
-FarmUI.SATURATION = SATURATION
-
 -- Lo elegido en la pestaña (hasta /reload): la vista ("spots" | "mine"), el filtro por
--- actividad, el orden y el spot cuyo detalle se ve (su clave, o nil: las tarjetas)
-local view = { mode = "spots", activity = nil, sort = "gold", detail = nil }
+-- actividad y el spot cuyo detalle se ve (su clave, o nil: las tarjetas)
+local view = { mode = "spots", activity = nil, detail = nil }
 FarmUI.view = view
-
-local function Hex(c) return string.format("|cff%02x%02x%02x", c[1] * 255, c[2] * 255, c[3] * 255) end
-
-function FarmUI.SaturationText(level)
-  local c = SATURATION_COLOR[level]
-  return (c and Hex(c) or GREY) .. (SATURATION[level] or SATURATION[0]) .. "|r"
-end
 
 -- Los trozos del mapa de una zona para pintarlo en w × h (a lo ancho, recortando
 -- arriba y abajo por igual): { { file, x, y, w, h, left, right, top, bottom } } o nil si
@@ -253,17 +300,65 @@ function FarmUI.MapTiles(mapID, w, h)
   local visH = math.min(LH, h / scale)       -- alto del mapa que se ve (en píxeles del mapa)
   local y0 = (LH - visH) / 2                  -- lo que se recorta arriba
   local tiles = {}
-  for i, file in ipairs(files) do
-    local c, r = (i - 1) % cols, math.floor((i - 1) / cols)
-    local tx0, ty0 = c * TW, r * TH
-    local x0, x1 = tx0, math.min(tx0 + TW, LW)
-    local y1, y2 = math.max(ty0, y0), math.min(ty0 + TH, LH, y0 + visH)
+  -- Un trozo de (px0, py0) a (px1, py1) en píxeles del mapa, de un archivo cuyo rincón está
+  -- en (fx, fy) y mide fw × fh, recortado a lo que se ve
+  local function Add(file, fx, fy, fw, fh, px1, py1, overlay)
+    local x0, x1 = math.max(fx, 0), math.min(px1, LW)
+    local y1, y2 = math.max(fy, y0), math.min(py1, LH, y0 + visH)
     if x1 > x0 and y2 > y1 then
       tiles[#tiles + 1] = { file = file, x = x0 * scale, y = (y1 - y0) * scale, w = (x1 - x0) * scale, h = (y2 - y1) * scale,
-        left = (x0 - tx0) / TW, right = (x1 - tx0) / TW, top = (y1 - ty0) / TH, bottom = (y2 - ty0) / TH }
+        left = (x0 - fx) / fw, right = (x1 - fx) / fw, top = (y1 - fy) / fh, bottom = (y2 - fy) / fh, overlay = overlay }
     end
   end
-  return #tiles > 0 and tiles or nil
+  for i, file in ipairs(files) do
+    local c, r = (i - 1) % cols, math.floor((i - 1) / cols)
+    Add(file, c * TW, r * TH, TW, TH, c * TW + TW, r * TH + TH)
+  end
+  local nBase = #tiles
+  -- Sin niebla de guerra: todas las capas de exploración encima (Data/MapOverlays.lua)
+  for _, o in ipairs(FarmUI.MapOverlays(mapID, TW / 256)) do Add(o.file, o.x, o.y, o.fw, o.fh, o.x + o.w, o.y + o.h, true) end
+  return nBase > 0 and tiles or nil
+end
+
+-- Las piezas de las capas de exploración de una zona (Data/MapOverlays.lua, todas: la zona
+-- como explorada), en píxeles de la capa del mapa (`k` = tileWidth / 256):
+-- { { file, x, y, w, h (lo que se ve), fw, fh (lo que mide su archivo) } }. Como
+-- MapExplorationPin de Blizzard: piezas de 256 por filas; la última de cada fila o columna
+-- solo hasta el borde de la capa, en un archivo de lado potencia de 2 (desde 32)
+local OVERLAY_TILE = 256
+local function FileSide(px)
+  if px >= OVERLAY_TILE then return OVERLAY_TILE end
+  local side = 32
+  while side < px do side = side * 2 end
+  return side
+end
+
+function FarmUI.MapOverlays(mapID, k)
+  local out = {}
+  local data = ES.Data and ES.Data.MapOverlays
+  local layers = type(data) == "table" and data[mapID]
+  if type(layers) ~= "table" then return out end
+  k = k or 1
+  for _, o in ipairs(layers) do
+    local W, H, X, Y = o[1], o[2], o[3], o[4]
+    if type(W) == "number" and type(H) == "number" and W > 0 and H > 0 then
+      local cols, rows = math.ceil(W / OVERLAY_TILE), math.ceil(H / OVERLAY_TILE)
+      if #o - 4 == cols * rows then
+        for r = 0, rows - 1 do
+          local ph = math.min(OVERLAY_TILE, H - r * OVERLAY_TILE)
+          local fh = FileSide(ph)
+          for c = 0, cols - 1 do
+            local pw = math.min(OVERLAY_TILE, W - c * OVERLAY_TILE)
+            local fw = FileSide(pw)
+            out[#out + 1] = { file = o[5 + r * cols + c],
+              x = (X + c * OVERLAY_TILE) * k, y = (Y + r * OVERLAY_TILE) * k,
+              w = pw * k, h = ph * k, fw = fw * k, fh = fh * k }
+          end
+        end
+      end
+    end
+  end
+  return out
 end
 
 -- Los spots de las tarjetas de una vista ("spots": los de la comunidad; "mine": los
@@ -271,30 +366,21 @@ end
 function FarmUI.Spots(mode)
   mode = mode or view.mode
   if mode == "mine" then return FarmData.Spots({ source = "own", activity = view.activity }) end
-  return FarmData.Spots({ source = "community", activity = view.activity, sort = view.sort })
+  return FarmData.Spots({ source = "community", activity = view.activity })
 end
 
 local function SpotTooltip(spot)
   return function(frame)
     GameTooltip:SetOwner(frame, "ANCHOR_RIGHT")
-    GameTooltip:AddLine(Farm.ZoneName(spot.mapID, spot.own and spot.own.zone) .. ES.SEP .. FarmUI.ActivityName(spot.activity))
+    GameTooltip:AddLine(Farm.ZoneName(spot.mapID, spot.own and spot.own.zone) .. ES.SEP .. FarmUI.ActivitiesName(spot))
     local f, row = spot.community, spot.own
     if f then
-      GameTooltip:AddDoubleLine(L["comunidad"], PerHourText(spot.perHour), 1, 0.82, 0, 1, 1, 1)
-      GameTooltip:AddLine(string.format(L["%d jugadores · %s"], f.players, Hours(f.hours)), 0.8, 0.8, 0.8)
+      GameTooltip:AddDoubleLine(L["Oro por hora"], PerHourText(spot.perHour), 1, 0.82, 0, 1, 1, 1)
+      GameTooltip:AddLine(PopularityHelp(f), 0.8, 0.8, 0.8, true)
     end
     if row then
-      GameTooltip:AddDoubleLine(L["tus farmeos"], PerHourText(row.perHour), 1, 0.82, 0, 1, 1, 1)
+      GameTooltip:AddDoubleLine(L["Tu oro por hora"], PerHourText(row.perHour), 1, 0.82, 0, 1, 1, 1)
       GameTooltip:AddLine(Span(row.time) .. ES.SEP .. ES.Money(math.floor(row.value + 0.5)), 0.8, 0.8, 0.8)
-    end
-    if f then
-      GameTooltip:AddLine(" ")
-      GameTooltip:AddDoubleLine(L["Saturación"], FarmUI.SaturationText(spot.saturation), 1, 0.82, 0, 1, 1, 1)
-      if spot.crowd then
-        GameTooltip:AddLine(string.format(L["De media, coincides aquí con %.1f jugadores de la app a la vez."], spot.crowd), 0.6, 0.6, 0.6, true)
-      else
-        GameTooltip:AddLine(L["Sin datos de la comunidad: no se sabe cuánta gente farmea aquí."], 0.6, 0.6, 0.6, true)
-      end
     end
     if #spot.items > 0 then
       GameTooltip:AddLine(" ")
@@ -350,63 +436,114 @@ local function CreateCard(parent)
   card.artBg = card.art:CreateTexture(nil, "BACKGROUND")
   card.artBg:SetAllPoints()
   card.tiles = {}
-  -- Banda oscura abajo del mapa con el icono de la actividad y la zona
+  -- Banda oscura abajo del mapa con la zona y, debajo, la actividad (o las actividades)
   card.band = card.art:CreateTexture(nil, "ARTWORK")
   card.band:SetPoint("BOTTOMLEFT")
   card.band:SetPoint("BOTTOMRIGHT")
-  card.band:SetHeight(24)
-  card.band:SetColorTexture(0, 0, 0, 0.62)
-  card.actIcon = card.art:CreateTexture(nil, "OVERLAY")
-  card.actIcon:SetSize(18, 18)
-  card.actIcon:SetPoint("BOTTOMLEFT", 4, 3)
-  card.actIcon:SetTexCoord(0.07, 0.93, 0.07, 0.93)
-  card.zone = Label(card.art, "", "GameFontHighlight")
-  card.zone:SetPoint("LEFT", card.actIcon, "RIGHT", 5, 0)
-  card.zone:SetPoint("RIGHT", card.art, "RIGHT", -4, 0)
+  card.band:SetHeight(40)
+  card.band:SetColorTexture(0, 0, 0, 0.66)
+  card.zone = Label(card.art, "", "GameFontNormalLarge")
+  card.zone:SetPoint("BOTTOMLEFT", 7, 19)
+  card.zone:SetPoint("RIGHT", card.art, "RIGHT", -6, 0)
   card.zone:SetJustifyH("LEFT")
   card.zone:SetWordWrap(false)
-  -- Etiquetas sobre el mapa: «Estás aquí» a la izquierda y «de la semana» a la derecha
-  card.hereTag = Label(card.art, "", "GameFontNormalSmall")
-  card.hereTag:SetPoint("TOPLEFT", 5, -5)
+  card.act = Label(card.art, "", "GameFontHighlightSmall")
+  card.act:SetPoint("BOTTOMLEFT", 7, 6)
+  card.act:SetPoint("RIGHT", card.art, "RIGHT", -6, 0)
+  card.act:SetJustifyH("LEFT")
+  card.act:SetWordWrap(false)
+  -- Arriba a la izquierda, un icono por actividad (la del spot primero), en un cuadro oscuro
+  card.actIcons = {}
+  for i = 1, CARD_ACTS do
+    local bg = card.art:CreateTexture(nil, "ARTWORK")
+    bg:SetSize(ACT_SIZE, ACT_SIZE)
+    bg:SetPoint("TOPLEFT", 5 + (i - 1) * (ACT_SIZE + 4), -5)
+    bg:SetColorTexture(0.06, 0.04, 0.02, 0.85)
+    local icon = card.art:CreateTexture(nil, "OVERLAY")
+    icon:SetPoint("TOPLEFT", bg, "TOPLEFT", 2, -2)
+    icon:SetPoint("BOTTOMRIGHT", bg, "BOTTOMRIGHT", -2, 2)
+    icon:SetTexCoord(0.07, 0.93, 0.07, 0.93)
+    card.actIcons[i] = { bg = bg, icon = icon }
+  end
+  card.actIcon = card.actIcons[1].icon
+  -- Arriba a la derecha: «de la semana» (fondo dorado, como la web) y «Estás aquí»
+  -- «de la semana»: pastilla dorada con degradado, borde oscuro y estrella (Bruno: «más bonito»)
   card.weekTag = Label(card.art, "", "GameFontNormalSmall")
-  card.weekTag:SetPoint("TOPRIGHT", -5, -5)
-  -- Oro por hora, grande, y de dónde sale
+  card.weekTag:SetPoint("TOPRIGHT", -11, -10)
+  if card.weekTag.SetShadowOffset then card.weekTag:SetShadowOffset(0, 0) end
+  card.weekEdge = card.art:CreateTexture(nil, "ARTWORK", nil, 1)
+  card.weekEdge:SetColorTexture(0.22, 0.14, 0.04, 0.95)
+  card.weekEdge:SetPoint("TOPLEFT", card.weekTag, "TOPLEFT", -21, 5)
+  card.weekEdge:SetPoint("BOTTOMRIGHT", card.weekTag, "BOTTOMRIGHT", 7, -5)
+  card.weekBg = card.art:CreateTexture(nil, "ARTWORK", nil, 2)
+  card.weekBg:SetPoint("TOPLEFT", card.weekEdge, "TOPLEFT", 1, -1)
+  card.weekBg:SetPoint("BOTTOMRIGHT", card.weekEdge, "BOTTOMRIGHT", -1, 1)
+  if CreateColor and card.weekBg.SetGradient then
+    card.weekBg:SetColorTexture(1, 1, 1, 1)
+    card.weekBg:SetGradient("VERTICAL", CreateColor(0.80, 0.56, 0.16, 1), CreateColor(1, 0.86, 0.42, 1))
+  else
+    card.weekBg:SetColorTexture(0.92, 0.72, 0.28, 1)
+  end
+  -- (un brillo fino arriba, como el borde de una moneda)
+  card.weekShine = card.art:CreateTexture(nil, "ARTWORK", nil, 3)
+  card.weekShine:SetColorTexture(1, 0.96, 0.75, 0.8)
+  card.weekShine:SetPoint("TOPLEFT", card.weekBg, "TOPLEFT", 0, 0)
+  card.weekShine:SetPoint("TOPRIGHT", card.weekBg, "TOPRIGHT", 0, 0)
+  card.weekShine:SetHeight(1)
+  -- La estrella, sobre un círculo oscuro: amarilla sobre el dorado no se veía (Bruno)
+  card.weekStarBg = card.art:CreateTexture(nil, "OVERLAY", nil, 0)
+  card.weekStarBg:SetTexture("Interface\\CharacterFrame\\TempPortraitAlphaMask")
+  card.weekStarBg:SetVertexColor(0.16, 0.09, 0.02, 1)
+  card.weekStarBg:SetSize(15, 15)
+  card.weekStarBg:SetPoint("RIGHT", card.weekTag, "LEFT", -3, 0)
+  card.weekStar = card.art:CreateTexture(nil, "OVERLAY", nil, 1)
+  card.weekStar:SetTexture("Interface\\TargetingFrame\\UI-RaidTargetingIcon_1")
+  card.weekStar:SetSize(11, 11)
+  card.weekStar:SetPoint("CENTER", card.weekStarBg, "CENTER", 0, 0)
+  card.hereTag = Label(card.art, "", "GameFontNormalSmall")
+  card.hereTag:SetPoint("TOPRIGHT", -6, -8)
+  -- Oro por hora, grande, y debajo lo de los raros aparte (al lado no cabía: se cortaba)
   card.gold = Label(card, "", "GameFontNormalLarge")
-  card.gold:SetPoint("TOPLEFT", card.art, "BOTTOMLEFT", 4, -8)
+  card.gold:SetPoint("TOPLEFT", card.art, "BOTTOMLEFT", 4, -9)
   card.gold:SetPoint("RIGHT", -8, 0)
   card.gold:SetJustifyH("LEFT")
+  card.rare = Label(card, "", "GameFontDisableSmall")
+  card.rare:SetPoint("TOPLEFT", card.gold, "BOTTOMLEFT", 0, -4)
+  card.rare:SetPoint("RIGHT", -8, 0)
+  card.rare:SetJustifyH("LEFT")
+  card.rare:SetWordWrap(false)
+  -- Los niveles (en Mis farmeos, tus sesiones y tu tiempo)
   card.source = Label(card, "", "GameFontDisableSmall")
-  card.source:SetPoint("TOPLEFT", card.gold, "BOTTOMLEFT", 0, -4)
+  card.source:SetPoint("TOPLEFT", card.gold, "BOTTOMLEFT", 0, -20)
   card.source:SetPoint("RIGHT", -8, 0)
   card.source:SetJustifyH("LEFT")
   card.source:SetWordWrap(false)
-  -- Saturación: medidor de 4 segmentos y su nombre
-  card.satLabel = Label(card, "", "GameFontDisableSmall")
-  card.satLabel:SetPoint("TOPLEFT", card.source, "BOTTOMLEFT", 0, -8)
-  card.meter = {}
-  for i = 1, 4 do
-    local seg = card:CreateTexture(nil, "ARTWORK")
-    seg:SetSize(14, 6)
-    if i == 1 then seg:SetPoint("LEFT", card.satLabel, "RIGHT", 6, 0) else seg:SetPoint("LEFT", card.meter[i - 1], "RIGHT", 2, 0) end
-    card.meter[i] = seg
-  end
-  card.satText = Label(card, "", "GameFontHighlightSmall") -- (su sitio, en StyleCard)
-  -- La hilera de objetos
+  -- En Mis farmeos, lo que sacaste: «Valor del botín» y la cifra
+  card.valueLabel = Label(card, "", "GameFontDisableSmall")
+  card.valueLabel:SetPoint("TOPLEFT", card.source, "BOTTOMLEFT", 0, -6)
+  card.valueText = Label(card, "", "GameFontHighlightSmall")
+  card.valueText:SetPoint("LEFT", card.valueLabel, "RIGHT", 6, 0)
+  -- La hilera de objetos, con la cantidad por hora sobre cada icono, y «+N» si hay más
   card.items = {}
   for i = 1, CARD_ITEMS do
     local b = CreateFrame("Button", nil, card)
-    b:SetSize(ITEM_SIZE + 2, ITEM_SIZE + 2)
-    b:SetPoint("BOTTOMLEFT", card, "BOTTOMLEFT", 8 + (i - 1) * (ITEM_SIZE + 2 + 3), 9)
+    b:SetSize(ITEM_SIZE, ITEM_SIZE)
+    b:SetPoint("BOTTOMLEFT", card, "BOTTOMLEFT", FarmUI.CardItemX(i), CARD_PAD + 2)
     b.border = b:CreateTexture(nil, "BACKGROUND")
     b.border:SetAllPoints()
     b.icon = b:CreateTexture(nil, "ARTWORK")
     b.icon:SetPoint("TOPLEFT", 1, -1)
     b.icon:SetPoint("BOTTOMRIGHT", -1, 1)
     b.icon:SetTexCoord(0.07, 0.93, 0.07, 0.93)
+    b.count = Label(b, "", "NumberFontNormal")
+    b.count:SetPoint("BOTTOMRIGHT", -2, 2)
+    b.count:SetJustifyH("RIGHT")
     b:SetScript("OnEnter", function(self) ItemTip(self) CardBorder(card, true) end)
     b:SetScript("OnLeave", function() GameTooltip:Hide() CardBorder(card, false) end)
     card.items[i] = b
   end
+  card.more = Label(card, "", "GameFontHighlight")
+  card.more:SetPoint("BOTTOMLEFT", FarmUI.CardItemX(CARD_ITEMS + 1) + 2, CARD_PAD + 2 + ITEM_SIZE / 2 - 6)
   card.noItems = Label(card, "", "GameFontDisableSmall")
   card.noItems:SetPoint("BOTTOMLEFT", 10, 14)
   card:SetScript("OnEnter", function(self)
@@ -435,6 +572,7 @@ local function PaintArt(card, spot)
         tex = card.art:CreateTexture(nil, "BORDER")
         card.tiles[i] = tex
       end
+      tex:SetDrawLayer("BORDER", t.overlay and 1 or 0)
       tex:ClearAllPoints()
       tex:SetPoint("TOPLEFT", t.x, -t.y)
       tex:SetSize(t.w, t.h)
@@ -454,31 +592,51 @@ local function StyleCard(card, spot)
   card.spot = spot
   card.tooltip = SpotTooltip(spot)
   PaintArt(card, spot)
-  card.actIcon:SetTexture(ACTIVITY_ICON[spot.activity] or ICON)
-  card.zone:SetText(Farm.ZoneName(spot.mapID, spot.own and spot.own.zone) .. GREY .. ES.SEP .. FarmUI.ActivityName(spot.activity) .. "|r")
-  card.hereTag:SetText(spot.here and (GREEN .. L["Estás aquí"] .. "|r") or "")
-  card.weekTag:SetText(spot.weekly and (GOLD .. L["de la semana"] .. "|r") or "")
-  card.gold:SetText(PerHourText(spot.perHour))
-  local f, row = spot.community, spot.own
-  card.satText:ClearAllPoints()
-  if f then
-    card.source:SetText(string.format(L["%d jugadores · %s"], f.players, Hours(f.hours)))
-    -- Saturación: el medidor y su nombre
-    card.satLabel:SetText(L["Saturación"])
-    local c = SATURATION_COLOR[spot.saturation]
-    for i, seg in ipairs(card.meter) do
-      if c and i <= spot.saturation then seg:SetColorTexture(c[1], c[2], c[3], 1) else seg:SetColorTexture(1, 1, 1, 0.12) end
-      seg:Show()
+  -- Los iconos: la actividad del spot y las que se hacen a la vez (farm-cards-like-web)
+  local acts = { spot.activity }
+  for _, x in ipairs(spot.also or {}) do acts[#acts + 1] = x end
+  for i, slot in ipairs(card.actIcons) do
+    local x = acts[i]
+    if x then
+      slot.icon:SetTexture(ACTIVITY_ICON[x] or ICON)
+      slot.bg:Show()
+      slot.icon:Show()
+    else
+      slot.bg:Hide()
+      slot.icon:Hide()
     end
-    card.satText:SetPoint("LEFT", card.meter[4], "RIGHT", 6, 0)
-    card.satText:SetText(FarmUI.SaturationText(spot.saturation))
+  end
+  card.acts = acts
+  -- La zona, grande (si no cabe, más pequeña) y debajo el nombre de las actividades
+  card.zone:SetFontObject(GameFontNormalLarge)
+  card.zone:SetText(Farm.ZoneName(spot.mapID, spot.own and spot.own.zone))
+  if (tonumber(card.zone:GetStringWidth()) or 0) > CARD_W - 8 - 13 then
+    card.zone:SetFontObject(GameFontNormal)
+    if (tonumber(card.zone:GetStringWidth()) or 0) > CARD_W - 8 - 13 then card.zone:SetFontObject(GameFontNormalSmall) end
+  end
+  card.act:SetText(FarmUI.ActivitiesName(spot))
+  card.weekTag:SetText(spot.weekly and ("|cff2a1805" .. L["de la semana"] .. "|r") or "")
+  for _, part in ipairs({ card.weekEdge, card.weekBg, card.weekShine, card.weekStarBg, card.weekStar }) do
+    if spot.weekly then part:Show() else part:Hide() end
+  end
+  card.hereTag:ClearAllPoints()
+  card.hereTag:SetPoint("TOPRIGHT", -6, spot.weekly and -32 or -8)
+  card.hereTag:SetText(spot.here and (GREEN .. L["Estás aquí"] .. "|r") or "")
+  card.gold:SetText(PerHourText(spot.perHour))
+  -- Lo que cayó pocas veces va aparte, no en el oro por hora (polish-farm-tab)
+  card.rare:SetText(spot.rarePerHour and string.format(L["+ %s en raros"], ES.Money(math.floor(spot.rarePerHour + 0.5))) or "")
+  local f, row = spot.community, spot.own
+  if f then
+    -- Los niveles y si el dato es orientativo o popular, con su medidor (farm-popularity-meter)
+    local levels = LevelsText(f)
+    card.source:SetText((levels ~= "" and (levels .. GREY .. ES.SEP .. "|r") or "") .. PopularityText(f))
+    card.valueLabel:SetText("")
+    card.valueText:SetText("")
   else
-    -- Lo tuyo: sesiones y tiempo, y en lugar de la saturación lo que sacaste
+    -- Lo tuyo: sesiones y tiempo, y lo que sacaste
     card.source:SetText(string.format(L["%d sesiones · %s"], row and row.sessions or 0, Span(row and row.time or 0)))
-    card.satLabel:SetText(L["Valor del botín"])
-    for _, seg in ipairs(card.meter) do seg:Hide() end
-    card.satText:SetPoint("LEFT", card.satLabel, "RIGHT", 6, 0)
-    card.satText:SetText(ES.Money(math.floor((row and row.value or 0) + 0.5)))
+    card.valueLabel:SetText(L["Valor del botín"])
+    card.valueText:SetText(ES.Money(math.floor((row and row.value or 0) + 0.5)))
   end
   local pending = {}
   for i, b in ipairs(card.items) do
@@ -486,6 +644,7 @@ local function StyleCard(card, spot)
     if it then
       b.itemID, b.perHour, b.value = it.itemID, it.perHour, it.value
       b.icon:SetTexture(ItemIcon(it.itemID))
+      b.count:SetText(FarmUI.CountText(it.perHour))
       local _, quality = ES:GetItemData(it.itemID)
       if quality == nil then pending[#pending + 1] = it.itemID end
       local qc = quality and ITEM_QUALITY_COLORS and ITEM_QUALITY_COLORS[quality]
@@ -497,6 +656,7 @@ local function StyleCard(card, spot)
     end
   end
   card.noItems:SetText(#spot.items == 0 and L["Solo dinero suelto"] or "")
+  card.more:SetText(#spot.items > CARD_ITEMS and ("+" .. (#spot.items - CARD_ITEMS)) or "")
   CardBorder(card, false)
   return pending
 end
@@ -539,7 +699,7 @@ local function ModeButton(bar, mode)
   return b
 end
 
--- La barra de arriba de las tarjetas: las dos vistas, filtro por actividad y orden
+-- La barra de arriba de las tarjetas: las dos vistas y el filtro por actividad
 local function CreateDash(page)
   local Label = ES.UI.Label
   local dash = CreateFrame("Frame", nil, page.content)
@@ -549,13 +709,6 @@ local function CreateDash(page)
   dash.spots:SetPoint("TOPLEFT", 0, 0)
   dash.mine = ModeButton(dash, "mine")
   dash.mine:SetPoint("LEFT", dash.spots, "RIGHT", 4, 0)
-  dash.sort = CreateFrame("Button", nil, dash, "UIPanelButtonTemplate")
-  dash.sort:SetSize(130, 22)
-  dash.sort:SetPoint("TOPRIGHT", 0, 0)
-  dash.sort:SetScript("OnClick", function()
-    view.sort = view.sort == "quiet" and "gold" or "quiet"
-    ES:RenderFarm()
-  end)
   dash.filters = {}
   local acts = { false }
   for _, a in ipairs(Farm.ACTIVITIES) do acts[#acts + 1] = a end
@@ -565,7 +718,7 @@ local function CreateDash(page)
       ES:RenderFarm()
     end)
     local right = dash.filters[#dash.filters]
-    if right then b:SetPoint("RIGHT", right, "LEFT", -3, 0) else b:SetPoint("RIGHT", dash.sort, "LEFT", -10, 0) end
+    if right then b:SetPoint("RIGHT", right, "LEFT", -3, 0) else b:SetPoint("TOPRIGHT", dash, "TOPRIGHT", 0, 0) end
     dash.filters[#dash.filters + 1] = b
   end
   dash.cards = {}
@@ -599,9 +752,6 @@ local function RenderDash(page, spots, counts)
     b:SetBackdropBorderColor(on and 1 or 0.52, on and 0.82 or 0.38, on and 0.25 or 0.17, 1)
     if on then b.text:SetTextColor(1, 1, 1) else b.text:SetTextColor(0.6, 0.6, 0.6) end
   end
-  -- (los tuyos van siempre por oro por hora: no tienen saturación)
-  dash.sort:SetText(view.sort == "quiet" and L["Menos saturados"] or L["Más oro por hora"])
-  dash.sort:SetShown(not mine)
   for _, b in ipairs(dash.filters) do
     local on = b.activity == view.activity
     b:SetBackdropBorderColor(on and 1 or 0.52, on and 0.82 or 0.38, on and 0.25 or 0.17, 1)
@@ -633,7 +783,7 @@ local function RenderDash(page, spots, counts)
     elseif mine then
       text = L["Aún no has guardado ningún farmeo. Abre el Panel y graba una sesión: cada zona que farmees sale aquí como una tarjeta, con lo que rinde y lo que cae."]
     else
-      text = L["Aún no hay spots de farmeo: llegan con los farmeos de la comunidad. Los tuyos están en Mis farmeos."]
+      text = L["Aún no hay spots de farmeo publicados. Los tuyos están en Mis farmeos."]
     end
     dash.empty.text:SetText(text)
     dash.empty:Show()
@@ -697,11 +847,12 @@ end
 ---------------------------------------------------------------------------
 -- Vista de detalle de un spot (clic en una tarjeta de cualquiera de las dos vistas).
 -- Ocupa el sitio de las tarjetas; se vuelve con Volver, con Esc o pulsando la pestaña:
---   [Volver]  Tanaris · Minería   Estás aquí · de la semana · comunidad y tus farmeos
---   ┌────────────────────────────┐   Oro por hora (comunidad) ........ 12g/h
---   │ el mapa de la zona, con un │   Tu oro por hora ................. 10g/h
---   │ anillo por cada sitio donde│   Botín por hora / Dinero suelto...
---   │ salen sus bichos o nodos   │   Saturación, jugadores, sesiones, horas
+--   [Volver]  Tanaris · Minería   Estás aquí · de la semana
+--   ┌────────────────────────────┐   Oro por hora ........ 12g/h
+--   │ el mapa de la zona (sin    │   Tu oro por hora ................. 10g/h
+--   │ niebla), un pin en cada    │   Botín por hora / Dinero suelto...
+--   │ sitio exacto donde         │
+--   │ salen sus bichos o nodos   │
 --   │ (un color por bicho) y tu  │   Tus sesiones, tu tiempo, niveles,
 --   │ punto si estás en la zona  │   despojos por hora
 --   └────────────────────────────┘
@@ -711,13 +862,16 @@ end
 ---------------------------------------------------------------------------
 local MAP_W, MAP_H = 470, 313
 local DETAIL_ROW = 22
-local MAX_RINGS = 160     -- anillos en el mapa, como mucho
+local MAX_PINS = 2000     -- pines en el mapa, como mucho (un sitio exacto cada uno)
+local PIN, PIN_EDGE = 7, 9 -- lado del pin y de su borde oscuro, en píxeles
+local PIN_HOVER = 6       -- a cuántos píxeles del ratón un pin enseña su tooltip
+local PIN_DIM = 0.2       -- alfa de los pines de los demás al resaltar un bicho de la lista
 local MOB_ITEMS = 8       -- iconos de lo que suelta cada bicho en su fila
 local MAX_PATHS = 5       -- recorridos de tus sesiones en el mapa, como mucho
 local MAX_LINES = 1500    -- trozos de línea de los recorridos, como mucho
 local MEDIA = "Interface\\AddOns\\CraftersJournal\\Media\\"
-local RING, DOT = MEDIA .. "Farm\\Ring", MEDIA .. "Assistant\\Dot"
--- Un color por bicho o nodo (anillos y su marca en la lista)
+local DOT = MEDIA .. "Assistant\\Dot"
+-- Un color por bicho o nodo (sus pines y su marca en la lista)
 local MOB_COLORS = {
   { 1, 0.35, 0.3 }, { 0.35, 0.75, 1 }, { 1, 0.85, 0.25 }, { 0.55, 1, 0.45 },
   { 0.95, 0.5, 1 }, { 1, 0.6, 0.2 }, { 0.4, 1, 0.9 }, { 0.85, 0.85, 0.85 },
@@ -739,9 +893,10 @@ end
 -- Lo que enseña la vista de detalle de un spot (su clave "mapID:actividad" o el spot de
 -- FarmData.Spots), o nil si ya no está:
 --   { key, mapID, activity, zone, here, weekly, source ("community" | "own" | "both"),
---     figures = { perHour, ownPerHour, lootPerHour, moneyPerHour, saturation, crowd,
---       players, sessions, hours, ownSessions, ownTime, minLevel, maxLevel, lootsPerHour },
---     items = { { itemID, perHour, value, share (0-1), dropPct (0-100 o nil) } } (por valor),
+--     figures = { perHour, ownPerHour, lootPerHour, moneyPerHour, rarePerHour,
+--       ownSessions, ownTime, minLevel, maxLevel, lootsPerHour },
+--     items = { { itemID, perHour, value, share (0-1), dropPct (0-100 o nil), rare } }
+--       (por valor; los raros, fuera de lootPerHour y al final),
 --     mobs = FarmData.SpotMobs (con color; las criaturas, solo las que despojaste aquí),
 --     spawnKind ("npc" | "obj" | nil), mapNote / listNote (por qué no hay anillos o filas),
 --     sessions = { { session, time, value } },
@@ -756,19 +911,23 @@ function FarmUI.Detail(spotOrKey)
   local d = { spot = spot, key = spot.key, mapID = spot.mapID, activity = spot.activity,
     zone = Farm.ZoneName(spot.mapID, row and row.zone), here = spot.here, weekly = spot.weekly,
     source = (f and row) and "both" or (f and "community" or "own") }
+  -- Lo de la comunidad: orientativo (false) o popular (true) (farm-popularity-meter); lo tuyo solo, nil
+  if f then d.popular = FarmData.Popular(f) end
   local moneyPerHour = (f and f.moneyPerHour) or (row and row.money * 3600 / math.max(row.time, 1)) or 0
   local communityRate = {}
   for _, it in ipairs(f and f.items or {}) do communityRate[it.itemID] = it.perHour end
-  local lootValue = 0
-  for _, it in ipairs(spot.items) do lootValue = lootValue + it.value end
-  local total = lootValue + moneyPerHour
+  local lootValue, rareValue = 0, 0
+  for _, it in ipairs(spot.items) do
+    if it.rare then rareValue = rareValue + it.value else lootValue = lootValue + it.value end
+  end
+  local total = lootValue + rareValue + moneyPerHour
   d.items = {}
   for _, it in ipairs(spot.items) do
     local pct
     if f and f.lootsPerHour and communityRate[it.itemID] then pct = FarmData.DropPct(communityRate[it.itemID], f.lootsPerHour) end
     if not pct and own.loots > 0 then pct = FarmData.DropPct(own.items[it.itemID], own.loots) end
     d.items[#d.items + 1] = { itemID = it.itemID, perHour = it.perHour, value = it.value,
-      share = total > 0 and it.value / total or 0, dropPct = pct }
+      share = total > 0 and it.value / total or 0, dropPct = pct, rare = it.rare }
   end
   local ids = {}
   for i, it in ipairs(d.items) do ids[i] = it.itemID end
@@ -780,13 +939,13 @@ function FarmUI.Detail(spotOrKey)
   if communityMobs then
     for _, m in ipairs(d.mobs) do m.perHour, m.kills = m.kills, nil end
   end
-  local rings = 0
-  for _, m in ipairs(d.mobs) do rings = rings + #m.circles end
+  local pins = 0
+  for _, m in ipairs(d.mobs) do pins = pins + #m.points / 2 end
   if not d.spawnKind then
     d.listNote = L["La pesca y los cofres no tienen sitios fijos en el mapa."]
     d.mapNote = d.listNote
   elseif d.spawnKind == "npc" and not killed and not communityMobs and not row then
-    d.listNote = L["La comunidad aún no dice qué bichos se matan aquí."]
+    d.listNote = L["Este farmeo aún no dice qué bichos se matan aquí."]
     d.mapNote = d.listNote
   elseif d.spawnKind == "npc" and not killed and not communityMobs then
     d.listNote = L["Graba una sesión nueva para ver aquí los bichos que matas."]
@@ -794,7 +953,7 @@ function FarmUI.Detail(spotOrKey)
   elseif #d.mobs == 0 then
     d.listNote = L["Sin datos de dónde sale lo que cae aquí."]
     d.mapNote = d.listNote
-  elseif rings == 0 then
+  elseif pins == 0 then
     d.mapNote = L["Sin datos de dónde salen los bichos que matas aquí."]
   end
   local lo, hi
@@ -806,9 +965,7 @@ function FarmUI.Detail(spotOrKey)
   local ownLootsPerHour = own.time >= Farm.MIN_RATE_TIME and own.loots * 3600 / own.time or nil
   d.figures = {
     perHour = f and spot.perHour or nil, ownPerHour = row and row.perHour or nil,
-    lootPerHour = lootValue, moneyPerHour = moneyPerHour,
-    saturation = f and spot.saturation or nil, crowd = spot.crowd,
-    players = f and f.players or nil, sessions = f and f.sessions or nil, hours = f and f.hours or nil,
+    lootPerHour = lootValue, moneyPerHour = moneyPerHour, rarePerHour = rareValue > 0 and rareValue or nil,
     ownSessions = row and row.sessions or nil, ownTime = row and row.time or nil,
     minLevel = (f and f.minLevel) or lo, maxLevel = (f and f.maxLevel) or hi,
     lootsPerHour = (f and f.lootsPerHour) or ownLootsPerHour,
@@ -840,8 +997,32 @@ function FarmUI.MapPoint(mapID, w, h, x, y)
 end
 
 function FarmUI.OpenDetail(key)
+  -- (otro spot: sus muestras empiezan por oro por hora y en la página 1)
+  if key ~= view.detail then view.sampleOrder, view.samplePage = "gold", 1 end
   view.detail = key
   ES:RenderFarm()
+end
+
+-- Las muestras del detalle (farm-samples-in-addon): ordenar ("gold" | "date", vuelve a la
+-- página 1) y cambiar de página
+function FarmUI.SampleOrder(order)
+  view.sampleOrder, view.samplePage = order == "date" and "date" or "gold", 1
+  ES:RenderFarm()
+end
+
+function FarmUI.SamplePage(page)
+  view.samplePage = math.max(1, math.floor(tonumber(page) or 1))
+  ES:RenderFarm()
+end
+
+-- Las muestras de un farmeo de la comunidad para el detalle, con el orden y la página que
+-- tocan (FarmData.SampleRows), o nil si no trae
+function FarmUI.Samples(spot)
+  local f = spot and spot.community
+  if not (f and f.samples and #f.samples > 0) then return nil end
+  local s = FarmData.SampleRows(f, view.sampleOrder, view.samplePage)
+  view.samplePage = s.page
+  return s
 end
 
 function FarmUI.CloseDetail()
@@ -851,18 +1032,25 @@ function FarmUI.CloseDetail()
   return true
 end
 
-local function MobTooltip(mob)
+-- El tooltip de un bicho o nodo; con x, y (de 0 a 1), el de uno de sus pines, con sus
+-- coordenadas
+local function MobTooltip(mob, x, y)
   return function(frame)
     GameTooltip:SetOwner(frame, "ANCHOR_RIGHT")
     GameTooltip:AddLine(mob.name, mob.color[1], mob.color[2], mob.color[3])
+    if x and y then
+      GameTooltip:AddLine(string.format(L["Coordenadas: %.1f, %.1f"], x * 100, y * 100), 0.8, 0.8, 0.8)
+    end
     if mob.minLevel > 0 then
-      GameTooltip:AddLine(string.format(L["Nivel %d-%d"], mob.minLevel, math.max(mob.minLevel, mob.maxLevel)), 0.8, 0.8, 0.8)
+      local text = mob.maxLevel > mob.minLevel and string.format(L["Nivel %d-%d"], mob.minLevel, mob.maxLevel)
+        or string.format(L["Nivel %d"], mob.minLevel)
+      GameTooltip:AddLine(text, 0.8, 0.8, 0.8)
     end
     if mob.kills then GameTooltip:AddLine(string.format(L["%d despojos"], mob.kills), 1, 1, 1) end
     if mob.perHour then
       GameTooltip:AddLine(L["Despojos por hora"] .. ": " .. string.format(L["%.1f/h"], mob.perHour), 1, 1, 1)
     end
-    if #mob.circles == 0 then GameTooltip:AddLine(L["Sin datos de dónde sale en esta zona."], 0.6, 0.6, 0.6, true) end
+    if #mob.points == 0 then GameTooltip:AddLine(L["Sin datos de dónde sale en esta zona."], 0.6, 0.6, 0.6, true) end
     if #mob.items > 0 then
       GameTooltip:AddLine(L["Suelta de lo que cae aquí:"], 1, 0.82, 0)
       for _, itemID in ipairs(mob.items) do GameTooltip:AddLine((ItemLabel(itemID)), 1, 1, 1) end
@@ -873,8 +1061,49 @@ end
 
 local function TipScripts(f)
   f:SetScript("OnEnter", function(self) if self.tooltip then self.tooltip(self) end end)
-  f:SetScript("OnLeave", function() GameTooltip:Hide() end)
+  f:SetScript("OnLeave", function(self)
+    GameTooltip:Hide()
+    if self.onLeave then self.onLeave(self) end
+  end)
 end
+
+-- El pin más cercano a (px, py) (píxeles desde arriba a la izquierda del mapa), a
+-- PIN_HOVER o menos, o nil
+function FarmUI.PinAt(d, px, py)
+  local best, bestD
+  for i = 1, d.pinsShown or 0 do
+    local p = d.pins[i]
+    local dx, dy = p.px - px, p.py - py
+    local dist = dx * dx + dy * dy
+    if dist <= PIN_HOVER * PIN_HOVER and (not bestD or dist < bestD) then best, bestD = p, dist end
+  end
+  return best
+end
+
+-- Resalta los pines de un bicho de la lista (nil: todos normales)
+function FarmUI.FocusMob(d, mob)
+  d.focus = mob
+  for i = 1, d.pinsShown or 0 do
+    local p = d.pins[i]
+    local a = (not mob or p.mob == mob) and 1 or PIN_DIM
+    p.alpha = a
+    p.dot:SetAlpha(a)
+    p.edge:SetAlpha(a)
+  end
+end
+
+-- El tooltip del pin bajo el ratón (lo llama el marco que cubre el mapa)
+local function HoverPin(d, px, py)
+  local pin = FarmUI.PinAt(d, px, py)
+  if pin == d.hoverPin then return end
+  d.hoverPin = pin
+  if pin then
+    MobTooltip(pin.mob, pin.x, pin.y)(d.hover)
+  else
+    GameTooltip:Hide()
+  end
+end
+FarmUI.HoverPin = HoverPin
 
 local function CreateDetail(page)
   local Label = ES.UI.Label
@@ -918,7 +1147,29 @@ local function CreateDetail(page)
   d.art:SetSize(MAP_W, MAP_H)
   d.artBg = d.art:CreateTexture(nil, "BACKGROUND")
   d.artBg:SetAllPoints()
-  d.tiles, d.rings, d.lines = {}, {}, {}
+  d.tiles, d.pins, d.lines = {}, {}, {}
+  -- Un solo marco encima del mapa para los tooltips de los pines (no un botón por pin):
+  -- con el ratón encima, mira cada poco qué pin tiene debajo
+  d.hover = CreateFrame("Frame", nil, d.art)
+  d.hover:SetAllPoints()
+  d.hover:EnableMouse(true)
+  d.hover:SetScript("OnEnter", function(self)
+    self:SetScript("OnUpdate", function(f, elapsed)
+      f.wait = (f.wait or 0) - (elapsed or 0)
+      if f.wait > 0 then return end
+      f.wait = 0.05
+      local scale = d.art:GetEffectiveScale()
+      local cx, cy = GetCursorPosition()
+      local left, top = d.art:GetLeft(), d.art:GetTop()
+      if not (scale and scale > 0 and cx and left and top) then return end
+      HoverPin(d, cx / scale - left, top - cy / scale)
+    end)
+  end)
+  d.hover:SetScript("OnLeave", function(self)
+    self:SetScript("OnUpdate", nil)
+    d.hoverPin = nil
+    GameTooltip:Hide()
+  end)
   d.player = d.art:CreateTexture(nil, "OVERLAY")
   d.player:SetSize(12, 12)
   d.player:SetTexture(DOT)
@@ -937,6 +1188,26 @@ local function CreateDetail(page)
   d.mobTitle = Label(d, "", "GameFontNormal")
   d.mobNote = Label(d, "", "GameFontDisableSmall")
   d.mobNote:SetJustifyH("LEFT")
+  -- Las muestras (farm-samples-in-addon): título, orden, rango, tabla y páginas
+  d.sampleRows, d.sampleHead = {}, {}
+  d.sampleTitle = Label(d, "", "GameFontNormal")
+  d.sampleRange = Label(d, "", "GameFontHighlightSmall")
+  d.sampleRange:SetJustifyH("LEFT")
+  local function SmallButton(text, w, onClick)
+    local b = CreateFrame("Button", nil, d, "UIPanelButtonTemplate")
+    b:SetSize(w, 20)
+    b:SetText(text)
+    b:SetScript("OnClick", onClick)
+    return b
+  end
+  d.sortGold = SmallButton(L["Por oro por hora"], 130, function() FarmUI.SampleOrder("gold") end)
+  d.sortDate = SmallButton(L["Por fecha"], 90, function() FarmUI.SampleOrder("date") end)
+  d.sortDate:SetPoint("LEFT", d.sortGold, "RIGHT", 6, 0)
+  d.prevPage = SmallButton("<", 28, function() FarmUI.SamplePage((view.samplePage or 1) - 1) end)
+  d.nextPage = SmallButton(">", 28, function() FarmUI.SamplePage((view.samplePage or 1) + 1) end)
+  d.pageText = Label(d, "", "GameFontHighlightSmall")
+  d.pageText:SetPoint("LEFT", d.prevPage, "RIGHT", 8, 0)
+  d.nextPage:SetPoint("LEFT", d.pageText, "RIGHT", 8, 0)
   d.listHost = CreateFrame("Frame", nil, d)
   d.listHost:SetSize(W, 1)
   d.listView = { content = d.listHost, rows = {} }
@@ -974,6 +1245,9 @@ local function PaintDetailMap(d, model)
         tex = d.art:CreateTexture(nil, "BORDER")
         d.tiles[i] = tex
       end
+      -- (las capas de exploración, encima de las piezas)
+      tex:SetDrawLayer("BORDER", t.overlay and 1 or 0)
+      tex.overlay = t.overlay
       tex:ClearAllPoints()
       tex:SetPoint("TOPLEFT", t.x, -t.y)
       tex:SetSize(t.w, t.h)
@@ -1011,37 +1285,45 @@ local function PaintDetailMap(d, model)
   end
   for i = nl + 1, #d.lines do d.lines[i]:Hide() end
   d.linesShown = nl
-  -- Un anillo por cada sitio de cada bicho o nodo (los más poblados primero)
+  -- Un pin en cada sitio exacto de cada bicho o nodo, del color de su fila (como Wowhead).
+  -- Texturas reutilizadas (no marcos): el tooltip lo da d.hover. Con más de MAX_PINS, se
+  -- quedan fuera los de los últimos de la lista
   local n = 0
   for _, mob in ipairs(model.mobs) do
-    for _, c in ipairs(mob.circles) do
-      if n >= MAX_RINGS then break end
+    local p = mob.points
+    for i = 1, #p - 1, 2 do
+      if n >= MAX_PINS then break end
       n = n + 1
-      local ring = d.rings[n]
-      if not ring then
-        ring = CreateFrame("Button", nil, d.art)
-        ring.tex = ring:CreateTexture(nil, "ARTWORK")
-        ring.tex:SetAllPoints()
-        ring.tex:SetTexture(RING)
-        TipScripts(ring)
-        d.rings[n] = ring
+      local pin = d.pins[n]
+      if not pin then
+        pin = { edge = d.art:CreateTexture(nil, "ARTWORK", nil, 0), dot = d.art:CreateTexture(nil, "ARTWORK", nil, 1) }
+        pin.edge:SetSize(PIN_EDGE, PIN_EDGE)
+        pin.edge:SetTexture(DOT)
+        pin.edge:SetVertexColor(0, 0, 0, 0.85)
+        pin.dot:SetSize(PIN, PIN)
+        pin.dot:SetTexture(DOT)
+        d.pins[n] = pin
       end
-      local px, py, scale = FarmUI.MapPoint(model.mapID, MAP_W, MAP_H, c.x, c.y)
-      local size = math.max(10, 2 * c.r * scale)
-      ring:ClearAllPoints()
-      ring:SetSize(size, size)
-      ring.size, ring.px, ring.py = size, px, py
-      ring:SetPoint("CENTER", d.art, "TOPLEFT", px, -py)
-      ring.tex:SetVertexColor(mob.color[1], mob.color[2], mob.color[3], 0.95)
-      ring.mob, ring.tooltip = mob, MobTooltip(mob)
-      ring:Show()
+      local px, py = FarmUI.MapPoint(model.mapID, MAP_W, MAP_H, p[i], p[i + 1])
+      pin.px, pin.py, pin.x, pin.y, pin.mob = px, py, p[i], p[i + 1], mob
+      pin.edge:ClearAllPoints()
+      pin.edge:SetPoint("CENTER", d.art, "TOPLEFT", px, -py)
+      pin.dot:ClearAllPoints()
+      pin.dot:SetPoint("CENTER", d.art, "TOPLEFT", px, -py)
+      pin.dot:SetVertexColor(mob.color[1], mob.color[2], mob.color[3], 1)
+      pin.alpha = 1
+      pin.edge:SetAlpha(1)
+      pin.dot:SetAlpha(1)
+      pin.edge:Show()
+      pin.dot:Show()
     end
   end
-  for i = n + 1, #d.rings do
-    d.rings[i].mob, d.rings[i].tooltip = nil, nil
-    d.rings[i]:Hide()
+  for i = n + 1, #d.pins do
+    d.pins[i].mob = nil
+    d.pins[i].edge:Hide()
+    d.pins[i].dot:Hide()
   end
-  d.ringsShown = n
+  d.pinsShown, d.focus, d.hoverPin = n, nil, nil
   -- Tú, si estás en la zona
   local pos = model.here and C_Map and C_Map.GetPlayerMapPosition and C_Map.GetPlayerMapPosition(model.mapID, "player")
   local x, y
@@ -1057,7 +1339,7 @@ local function PaintDetailMap(d, model)
   else
     d.player:Hide()
   end
-  -- Sin anillos: por qué
+  -- Sin pines: por qué
   d.mapNote:SetText(model.mapNote and (GREY .. model.mapNote .. "|r") or "")
 end
 
@@ -1065,19 +1347,18 @@ local function PaintFigures(d, model)
   local fg = model.figures
   local i = 0
   local function Add(label, value) i = i + 1 Figure(d, i, label, value) end
-  if fg.perHour then Add(L["Oro por hora (comunidad)"], PerHourText(fg.perHour)) end
+  if fg.perHour then Add(L["Oro por hora"], PerHourText(fg.perHour)) end
   if fg.ownPerHour or model.source ~= "community" then Add(L["Tu oro por hora"], PerHourText(fg.ownPerHour)) end
   Add(L["Botín por hora"], PerHourText(fg.lootPerHour))
   Add(L["Dinero suelto"], PerHourText(fg.moneyPerHour))
-  if fg.saturation then Add(L["Saturación"], FarmUI.SaturationText(fg.saturation)) end
-  if fg.crowd then Add(L["Jugadores a la vez"], string.format("%.1f", fg.crowd)) end
-  if fg.players then Add(L["Jugadores"], tostring(fg.players)) end
-  if fg.sessions then Add(L["Sesiones"], tostring(fg.sessions)) end
-  if fg.hours then Add(L["Horas"], Hours(fg.hours)) end
+  if fg.rarePerHour then Add(L["Raros (aparte)"], "~" .. PerHourText(fg.rarePerHour)) end
   if fg.ownSessions then Add(L["Tus sesiones"], tostring(fg.ownSessions)) end
   if fg.ownTime then Add(L["Tu tiempo"], Span(fg.ownTime)) end
-  if fg.minLevel and fg.maxLevel then Add(L["Niveles"], string.format("%d-%d", fg.minLevel, fg.maxLevel)) end
-  Add(L["Despojos por hora"], fg.lootsPerHour and string.format("%.0f", fg.lootsPerHour) or (GREY .. "—|r"))
+  if fg.minLevel and fg.maxLevel then
+    if fg.minLevel == fg.maxLevel then Add(L["Nivel"], tostring(fg.minLevel))
+    else Add(L["Niveles"], string.format("%d-%d", fg.minLevel, fg.maxLevel)) end
+  end
+  Add(L["Despojos por hora"], (fg.lootsPerHour or 0) > 0 and string.format("%.0f", fg.lootsPerHour) or (GREY .. "—|r"))
   for k = i + 1, #d.figLabels do
     d.figLabels[k]:Hide()
     d.figValues[k]:Hide()
@@ -1113,6 +1394,8 @@ end
 
 -- Columnas de la tabla de lo que cae: { derecha, ancho } (la 1, el nombre, desde el icono)
 local LOOT_COLS = { { 330, 300 }, { 430, 90 }, { 540, 100 }, { 660, 110 }, { 758, 90 } }
+-- Sin datos de despojo, sin la columna «Por despojo» (farm-loot-table-honest)
+local LOOT_COLS_NODROP = { [1] = { 330, 300 }, [2] = { 430, 90 }, [4] = { 560, 110 }, [5] = { 670, 90 } }
 
 local function PlaceCols(row, cols)
   for c, fs in ipairs(row.cols) do
@@ -1143,14 +1426,23 @@ local function PaintLoot(d, model, y)
   local head = DetailRow(d, d.lootHead, 1)
   head:ClearAllPoints()
   head:SetPoint("TOPLEFT", d, "TOPLEFT", 0, -y)
-  PlaceCols(head, LOOT_COLS)
+  -- «Por despojo» solo si algún objeto lo sabe (farm-loot-table-honest)
+  local hasDrop = false
+  for _, it in ipairs(model.items) do if it.dropPct then hasDrop = true end end
+  local cols = hasDrop and LOOT_COLS or LOOT_COLS_NODROP
+  d.lootHasDrop = hasDrop
+  PlaceCols(head, cols)
   head.icon:Hide()
   local names = { L["Objeto"], L["Por hora"], L["Por despojo"], L["Valor por hora"], L["Parte del valor"] }
   for c, fs in ipairs(head.cols) do fs:SetText(GOLD .. names[c] .. "|r") end
   head.tooltip = function(frame)
     GameTooltip:SetOwner(frame, "ANCHOR_TOP")
-    GameTooltip:AddLine(L["Por despojo"])
-    GameTooltip:AddLine(L["Aproximado: unidades que salen por cada despojo, de sesiones de verdad (las de la comunidad o las tuyas). Una pila de varias cuenta varias veces, hasta 100 %."], 1, 1, 1, true)
+    if hasDrop then
+      GameTooltip:AddLine(L["Por despojo"])
+      GameTooltip:AddLine(L["Aproximado: unidades que salen por cada despojo, de los farmeos publicados o de tus sesiones. Una pila de varias cuenta varias veces, hasta 100 %."], 1, 1, 1, true)
+      GameTooltip:AddLine(" ")
+    end
+    GameTooltip:AddLine(L["Raros: objetos que salieron menos de 5 veces en todo el farmeo. Van aparte y no cuentan en el oro por hora, porque pueden haber caído por suerte."] .. " " .. L["Sus cifras son orientativas."], 0.8, 0.8, 0.8, true)
     GameTooltip:Show()
   end
   head:Show()
@@ -1160,15 +1452,18 @@ local function PaintLoot(d, model, y)
     local row = DetailRow(d, d.lootRows, i)
     row:ClearAllPoints()
     row:SetPoint("TOPLEFT", d, "TOPLEFT", 0, -y)
-    PlaceCols(row, LOOT_COLS)
+    PlaceCols(row, cols)
     row.icon:SetTexture(ItemIcon(it.itemID))
     row.icon:Show()
     local name, _, missing = ES.UI.ItemLabel(it.itemID, "#" .. it.itemID)
     if missing then pending[#pending + 1] = it.itemID end
-    row.cols[1]:SetText(name)
-    row.cols[2]:SetText(string.format(L["%.1f/h"], it.perHour))
+    -- Los raros, orientativos: con pocas sesiones son casi suerte (farm-loot-table-honest). «~» y no
+    -- «≈»: la fuente del juego quizá no lo tenga
+    local approx = it.rare and "~" or ""
+    row.cols[1]:SetText(it.rare and (name .. GREY .. ES.SEP .. L["raro · orientativo"] .. "|r") or name)
+    row.cols[2]:SetText(approx .. string.format(L["%.1f/h"], it.perHour))
     row.cols[3]:SetText(it.dropPct and string.format("%.0f %%", it.dropPct) or (GREY .. "—|r"))
-    row.cols[4]:SetText(PerHourText(it.value))
+    row.cols[4]:SetText(approx .. PerHourText(it.value))
     row.cols[5]:SetText(string.format("%.0f %%", it.share * 100))
     row.itemID, row.perHour, row.value = it.itemID, it.perHour, it.value
     row.tooltip = ItemTip
@@ -1209,10 +1504,10 @@ local function PaintMobs(d, model, y)
     row:ClearAllPoints()
     row:SetPoint("TOPLEFT", d, "TOPLEFT", 0, -y)
     PlaceCols(row, MOB_COLS)
-    row.icon:SetTexture(RING)
+    row.icon:SetTexture(DOT)
     row.icon:SetTexCoord(0, 1, 0, 1)
     -- (sin sitios en el mapa, la marca apagada)
-    row.icon:SetVertexColor(mob.color[1], mob.color[2], mob.color[3], #mob.circles > 0 and 1 or 0.3)
+    row.icon:SetVertexColor(mob.color[1], mob.color[2], mob.color[3], #mob.points > 0 and 1 or 0.3)
     row.icon:Show()
     row.cols[1]:SetText(mob.name)
     row.cols[2]:SetText(mob.minLevel > 0 and string.format("%d-%d", mob.minLevel, math.max(mob.minLevel, mob.maxLevel)) or "")
@@ -1230,13 +1525,139 @@ local function PaintMobs(d, model, y)
       local itemID = mob.items[k]
       if itemID then ic:SetTexture(ItemIcon(itemID)) ic:Show() else ic:Hide() end
     end
-    row.mob, row.tooltip = mob, MobTooltip(mob)
+    -- (con el ratón en la fila, sus pines resaltan y los de los demás se apagan)
+    local tip = MobTooltip(mob)
+    row.mob = mob
+    row.tooltip = function(self)
+      FarmUI.FocusMob(d, mob)
+      tip(self)
+    end
+    row.onLeave = function() FarmUI.FocusMob(d, nil) end
     row:Show()
     y = y + DETAIL_ROW
   end
   for i = #model.mobs + 1, #d.mobRows do
     d.mobRows[i].mob = nil
     d.mobRows[i]:Hide()
+  end
+  return y
+end
+
+-- Columnas de la tabla de muestras: día, nivel, duración y oro por hora; luego los iconos
+-- de lo que más cayó
+local SAMPLE_COLS = { { 230, 200 }, { 300, 60 }, { 400, 90 }, { 530, 120 } }
+local SAMPLE_ITEMS = 8
+FarmUI.SAMPLE_ITEMS_X = 550
+
+-- Una muestra en texto: el día (UTC, sin hora)
+function FarmUI.SampleDay(day)
+  return date and date("!%d/%m/%Y", day) or tostring(day)
+end
+
+local function SampleTooltip(r)
+  return function(frame)
+    GameTooltip:SetOwner(frame, "ANCHOR_RIGHT")
+    GameTooltip:AddLine(FarmUI.SampleDay(r.day))
+    GameTooltip:AddLine(string.format(L["Nivel %d"], r.level) .. ES.SEP .. Span(r.seconds), 0.8, 0.8, 0.8)
+    GameTooltip:AddLine(L["Oro por hora"] .. ": " .. PerHourText(r.perHour), 1, 1, 1)
+    if r.outlier then GameTooltip:AddLine(L["Fuera de lo normal: no cuenta en el rango."], 0.6, 0.6, 0.6, true) end
+    for _, it in ipairs(r.items) do
+      GameTooltip:AddDoubleLine((ItemLabel(it.itemID)), string.format(L["%.1f/h"], it.perHour), 1, 1, 1, 0.8, 0.8, 0.8)
+    end
+    GameTooltip:Show()
+  end
+end
+
+-- La sección «Muestras (N)» del detalle de un spot de la comunidad; sin muestras, nada
+local function PaintSamples(d, model, y)
+  local s = model.samples
+  local parts = { d.sampleTitle, d.sampleRange, d.sortGold, d.sortDate, d.prevPage, d.nextPage, d.pageText }
+  if not s then
+    for _, p in ipairs(parts) do p:Hide() end
+    if d.sampleHead[1] then d.sampleHead[1]:Hide() end
+    for _, row in ipairs(d.sampleRows) do row:Hide() end
+    return y
+  end
+  y = y + 12
+  d.sampleTitle:ClearAllPoints()
+  d.sampleTitle:SetPoint("TOPLEFT", d, "TOPLEFT", 0, -y)
+  d.sampleTitle:SetText(string.format(L["Muestras (%d)"], s.total))
+  d.sampleTitle:Show()
+  -- Orden: el que está puesto, apagado
+  d.sortGold:ClearAllPoints()
+  d.sortGold:SetPoint("TOPRIGHT", d, "TOPRIGHT", -(90 + 6), -(y - 2))
+  d.sortGold:SetEnabled(s.order ~= "gold")
+  d.sortDate:SetEnabled(s.order ~= "date")
+  d.sortGold:Show()
+  d.sortDate:Show()
+  y = y + 22
+  d.sampleRange:ClearAllPoints()
+  d.sampleRange:SetPoint("TOPLEFT", d, "TOPLEFT", 4, -y)
+  d.sampleRange:SetPoint("RIGHT", d, "RIGHT", -4, 0)
+  d.sampleRange:SetText(s.range and string.format(L["Lo normal: de %s a %s por hora"],
+    PerHourText(s.range.min), PerHourText(s.range.max)) or (GREY .. L["Con más muestras saldrá lo normal de este spot."] .. "|r"))
+  d.sampleRange:Show()
+  y = y + 18
+  local head = DetailRow(d, d.sampleHead, 1)
+  head:ClearAllPoints()
+  head:SetPoint("TOPLEFT", d, "TOPLEFT", 0, -y)
+  PlaceCols(head, SAMPLE_COLS)
+  head.icon:Hide()
+  local names = { L["Día"], L["Nivel"], L["Duración"], L["Oro por hora"], "" }
+  for c, fs in ipairs(head.cols) do fs:SetText(GOLD .. names[c] .. "|r") end
+  head.lootText = head.lootText or ES.UI.Label(head, "", "GameFontHighlightSmall")
+  head.lootText:ClearAllPoints()
+  head.lootText:SetPoint("LEFT", head, "LEFT", FarmUI.SAMPLE_ITEMS_X, 0)
+  head.lootText:SetText(GOLD .. L["Lo que más cayó"] .. "|r")
+  head:Show()
+  y = y + DETAIL_ROW
+  for i, r in ipairs(s.rows) do
+    local row = DetailRow(d, d.sampleRows, i)
+    row:ClearAllPoints()
+    row:SetPoint("TOPLEFT", d, "TOPLEFT", 0, -y)
+    PlaceCols(row, SAMPLE_COLS)
+    row.icon:Hide()
+    row.cols[1]:SetText(FarmUI.SampleDay(r.day) .. (r.outlier and (GREY .. ES.SEP .. L["fuera de lo normal"] .. "|r") or ""))
+    row.cols[2]:SetText(tostring(r.level))
+    row.cols[3]:SetText(Span(r.seconds))
+    row.cols[4]:SetText((r.outlier and GREY or "") .. PerHourText(r.perHour) .. (r.outlier and "|r" or ""))
+    for k = 1, SAMPLE_ITEMS do
+      local ic = row.icons[k]
+      if not ic then
+        ic = row:CreateTexture(nil, "ARTWORK")
+        ic:SetSize(16, 16)
+        ic:SetPoint("LEFT", row, "LEFT", FarmUI.SAMPLE_ITEMS_X + (k - 1) * 19, 0)
+        ic:SetTexCoord(0.07, 0.93, 0.07, 0.93)
+        row.icons[k] = ic
+      end
+      local it = r.items[k]
+      if it then ic:SetTexture(ItemIcon(it.itemID)) ic:Show() else ic:Hide() end
+    end
+    row.sample = r
+    row.tooltip = SampleTooltip(r)
+    row:Show()
+    y = y + DETAIL_ROW
+  end
+  for i = #s.rows + 1, #d.sampleRows do
+    d.sampleRows[i].sample = nil
+    d.sampleRows[i]:Hide()
+  end
+  -- Páginas, de 10 en 10: solo si hay más de una
+  if s.pages > 1 then
+    y = y + 6
+    d.prevPage:ClearAllPoints()
+    d.prevPage:SetPoint("TOPLEFT", d, "TOPLEFT", 0, -y)
+    d.pageText:SetText(string.format(L["Página %d de %d"], s.page, s.pages))
+    d.prevPage:SetEnabled(s.page > 1)
+    d.nextPage:SetEnabled(s.page < s.pages)
+    d.prevPage:Show()
+    d.nextPage:Show()
+    d.pageText:Show()
+    y = y + 22
+  else
+    d.prevPage:Hide()
+    d.nextPage:Hide()
+    d.pageText:Hide()
   end
   return y
 end
@@ -1250,8 +1671,7 @@ local function RenderDetail(page, model)
   local tags = {}
   if model.here then tags[#tags + 1] = GREEN .. L["Estás aquí"] .. "|r" end
   if model.weekly then tags[#tags + 1] = GOLD .. L["de la semana"] .. "|r" end
-  tags[#tags + 1] = GREY .. (model.source == "both" and L["comunidad y tus farmeos"]
-    or model.source == "community" and L["comunidad"] or L["tus farmeos"]) .. "|r"
+  if model.popular ~= nil then tags[#tags + 1] = PopularityText(model.spot.community) end
   d.tags:SetText(table.concat(tags, GREY .. ES.SEP .. "|r"))
   PaintDetailMap(d, model)
   local figH = PaintFigures(d, model)
@@ -1259,6 +1679,8 @@ local function RenderDetail(page, model)
   local pending
   y, pending = PaintLoot(d, model, y)
   y = PaintMobs(d, model, y + 12)
+  model.samples = FarmUI.Samples(model.spot)
+  y = PaintSamples(d, model, y)
   -- Tus sesiones allí
   local lines = {}
   if model.spot.own then lines = FarmUI.SessionLines(model.spot) end
@@ -1273,46 +1695,9 @@ local function RenderDetail(page, model)
   return y, pending
 end
 
--- Las cifras de arriba de la pestaña, según la vista:
---   Spots de farmeo: cuántos spots se ven, el mejor oro por hora y el de la zona en la
---     que estás (el mejor de sus spots)
---   Mis farmeos: en cuántas zonas, tu tiempo farmeado y tu mejor oro por hora
-local STAT_KEYS = { "first", "second", "third" }
-local STAT_LABELS = {
-  spots = { "Spots", "Mejor spot", "Esta zona" },
-  mine = { "Zonas", "Tiempo farmeado", "Mejor oro por hora" },
-}
-
-function FarmUI.Stats(spots, mode)
-  local best, here
-  for _, s in ipairs(spots) do
-    if s.perHour and (not best or s.perHour > best) then best = s.perHour end
-    if s.here and s.perHour and (not here or s.perHour > here) then here = s.perHour end
-  end
-  if mode == "mine" then
-    local zones, n, time = {}, 0, 0
-    for _, s in ipairs(spots) do
-      if not zones[s.mapID] then zones[s.mapID], n = true, n + 1 end
-      -- (cada actividad de un tramo cuenta el tramo entero, como en Farm.Zones)
-      time = time + (s.own and s.own.time or 0)
-    end
-    return { tostring(n), Span(time), PerHourText(best) }
-  end
-  return { tostring(#spots), PerHourText(best), PerHourText(here) }
-end
-
-local function UpdateStats(page, spots)
-  local labels, values = STAT_LABELS[view.mode] or STAT_LABELS.spots, FarmUI.Stats(spots, view.mode)
-  for i, key in ipairs(STAT_KEYS) do
-    if page.statLabels and page.statLabels[key] then page.statLabels[key]:SetText(L[labels[i]]) end
-    page.stats[key]:SetText(values[i])
-  end
-end
-
 function ES:CreateFarmPage(page)
-  ES.UI.ListPage(page, L["Farmeo"], ICON, {
-    { key = "first", label = "" }, { key = "second", label = "" }, { key = "third", label = "" },
-  })
+  -- Sin la franja de cifras de arriba (remove-farm-stats-strip): solo la línea de aviso y las tarjetas
+  ES.UI.ListPage(page, L["Farmeo"], ICON, {})
   page.subtitle:SetText(L["Los spots de farmeo: dónde farmear, cuánto rinde y lo que cae. Para grabar tu sesión, abre el Panel."])
   -- El único botón: abre (o cierra) el panel de sesión, el que graba
   page.panel = page.action
@@ -1333,7 +1718,6 @@ function ES:RenderFarm()
   local mine = view.mode == "mine"
   local spots = FarmUI.Spots()
   local counts = { spots = #FarmUI.Spots("spots"), mine = #FarmUI.Spots("mine") }
-  UpdateStats(page, spots)
   -- La línea de estado: los avisos de la comunidad (en Spots de farmeo) o los precios
   local notice = not mine and FarmUI.CommunityNotice()
   local scan = ES:CurrentScan()
@@ -1643,6 +2027,14 @@ local function Window(title)
   return f
 end
 
+-- Dinero en corto para una línea estrecha: desde 1 oro, solo el oro; si no, hasta la plata
+function FarmUI.ShortMoney(copper)
+  copper = math.max(0, math.floor((tonumber(copper) or 0) + 0.5))
+  if copper >= 10000 then return ES.Money(math.floor(copper / 10000 + 0.5) * 10000) end
+  if copper >= 100 then return ES.Money(math.floor(copper / 100 + 0.5) * 100) end
+  return ES.Money(copper)
+end
+
 local function CreatePanel()
   local p = Window(L["Sesión de farmeo"])
   p:SetSize(WIDTH, 300)
@@ -1909,8 +2301,9 @@ function FarmUI.RenderPanel()
   else
     p.zone:SetText(L["Pulsa Empezar para farmear."])
     local last = FarmUI.LastSession()
-    p.status:SetText(last and string.format(L["Última: %s, %s/h"], ES.Money(math.floor(last.value + 0.5)),
-      last.perHour and ES.Money(math.floor(last.perHour + 0.5)) or "-") or L["Sin sesión"])
+    -- (en corto: con plata y cobre no cabía junto al reloj; captura de Bruno)
+    p.status:SetText(last and string.format(L["Última: %s, %s/h"], FarmUI.ShortMoney(last.value),
+      last.perHour and FarmUI.ShortMoney(last.perHour) or "-") or L["Sin sesión"])
     p.clock:SetText(Clock(last and last.seconds or 0))
   end
   TrySetFont(p.status, STATE_FONT[sum.state or "none"])

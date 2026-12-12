@@ -222,3 +222,60 @@ test("la Calculadora no busca por materiales", function()
   expect_eq(#ids, 0, "resultados con «tinte negro»")
   expect_eq(page.results.rows[1].text:GetText(), ES.L["Sin resultados"], "primera fila")
 end)
+
+-- (captura de Bruno, 11 dic 2026: «you buy it ready-made · not the ch…»)
+test("la fila de un intermedio no se corta: si no cabe, la nota va en una segunda línea", function()
+  -- Sabes Bolt of Silk Cloth (4 Silk Cloth) y fabricarla sale más barato que comprarla:
+  -- con un clic la compras hecha y la fila dice «lo compras hecho · no es lo más barato»
+  KNOWN_SPELLS[3839] = true
+  SetPrice(4306, 100)   -- Silk Cloth: 1s
+  SetPrice(4305, 1000)  -- Bolt of Silk Cloth: 10s (fabricarla, 4s)
+  local c = ES.Calc:Add("Tailoring", 8760) -- Azure Silk Hood
+  local res = ES.Calc:Compute(c)
+  local m
+  for _, x in ipairs(res.made) do if x.itemID == 4305 then m = x end end
+  expect(m, "Bolt of Silk Cloth no sale como intermedio")
+  expect_eq(m.mode, "craft", "lo de por defecto: lo más barato")
+  ES.Calc:ToggleVia(c, m)
+  ES.Calc:Select(c.id)
+  OpenPage("calc")
+  local page = ES:GetMainFrame().pages.calc
+  local function Plain(t) return (t:gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", "")) end
+  local function Source()
+    for _, row in ipairs(page.madeRows or {}) do
+      if row:IsShown() and row.m and row.m.itemID == 4305 then return row.source end
+    end
+  end
+  -- Medida a ojo: 5 px por letra. La hoja, ancha: todo en una línea
+  local W = 5
+  local L = ES.L
+  for _, lang in ipairs({ "es", "en", "de", "fr", "ru" }) do
+    ES:SetLanguage(lang)
+    RunTimers()
+    page = ES:GetMainFrame().pages.calc
+    page.sheet.GetWidth = function() return 900 end
+    ES:RenderCalculator()
+    local fs = Source()
+    expect(fs, "%s: no sale la fila del intermedio", lang)
+    fs.GetUnboundedStringWidth = function(self) return W * #Plain(self._text) end
+    ES:RenderCalculator()
+    local full = L["lo compras hecho"] .. L[" · no es lo más barato"]
+    expect_eq(Plain(fs:GetText()), full, lang .. ": ancha, en una línea")
+    expect(not fs.twoLines, "%s: ancha, partida en dos", lang)
+    -- Estrecha (como la captura): el estado arriba y la nota debajo, entera y sin « · »
+    local room = W * #full - 40
+    page.sheet.GetWidth = function() return room + 12 + (196 + 14 + 4) + 104 end
+    ES:RenderCalculator()
+    local lines = {}
+    for line in (Plain(fs:GetText()) .. "\n"):gmatch("(.-)\n") do lines[#lines + 1] = line end
+    expect(fs.twoLines, "%s: estrecha y sigue en una línea", lang)
+    expect_eq(#lines, 2, lang .. ": líneas")
+    expect_eq(lines[1], L["lo compras hecho"], lang .. ": primera línea")
+    expect(not lines[2]:find("·", 1, true) and not lines[2]:find("^%s*%-"), "%s: la nota lleva su separador: %s", lang, lines[2])
+    expect(L[" · no es lo más barato"]:find(lines[2], 1, true), "%s: la nota no está entera: %s", lang, lines[2])
+    expect(W * #lines[1] <= room and W * #lines[2] <= room, "%s: ni en dos líneas cabe", lang)
+    fs.GetUnboundedStringWidth = nil
+  end
+  page.sheet.GetWidth = nil
+  ES:SetLanguage("es")
+end, { state = "full" })

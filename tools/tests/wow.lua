@@ -71,7 +71,7 @@ local function Mock(name)
     end end
     if k == "UnregisterAllEvents" then return function(self) self._events, self._units = {}, nil end end
     if k == "IsEventRegistered" then return function(self, e) return self._events[e] or false end end
-    if k == "GetWidth" or k == "GetHeight" or k == "GetEffectiveScale" or k == "GetStringWidth"
+    if k == "GetWidth" or k == "GetHeight" or k == "GetEffectiveScale" or k == "GetStringWidth" or k == "GetUnboundedStringWidth"
       or k == "GetFrameLevel" or k == "GetLeft" or k == "GetTop" or k == "GetRight" or k == "GetBottom" then
       return function() return 100 end
     end
@@ -146,11 +146,18 @@ local function Mock(name)
       return protected(self)
     end end
     -- Anclajes: cuántos puntos tiene y a qué marco el último (ClearAllPoints los quita)
-    if k == "SetPoint" then return function(self, _, rel)
+    -- (y la lista de puntos en `_points`: { punto, marco o nil, su punto, x, y })
+    if k == "SetPoint" then return function(self, point, rel, relPoint, x, y)
       self._anchors = (self._anchors or 0) + 1
       if type(rel) == "table" then self._anchorTo = rel end
+      self._points = self._points or {}
+      if type(rel) == "table" then
+        self._points[#self._points + 1] = { point, rel, relPoint, x, y }
+      else
+        self._points[#self._points + 1] = { point, nil, point, rel, relPoint }
+      end
     end end
-    if k == "ClearAllPoints" then return function(self) self._anchors, self._anchorTo = 0, nil end end
+    if k == "ClearAllPoints" then return function(self) self._anchors, self._anchorTo, self._points = 0, nil, nil end end
     if k == "GetNumPoints" then return function(self) return self._anchors or 0 end end
     if k == "GetName" then return function(self) return self._globalName end end
     -- Como en WoW: solo los métodos (con mayúscula) existen; los campos propios no
@@ -386,12 +393,15 @@ GetMerchantItemInfo = function(i)
   return "item" .. m.item, 134400, m.price, m.batch or 1, m.avail or -1, true, true, false
 end
 GetMerchantItemMaxStack = function() return 20 end
+-- MERCHANT_BUY_IN_BATCHES = true: BuyMerchantItem(i, n) da n LOTES (lo que pasó una vez:
+-- pedir 20 de uno de 5 en 5 compró 100); si no, n unidades (Empty/Leaded Vial, 2026-12-11)
 BuyMerchantItem = function(i, n)
   local m = MERCHANT[i]
   if not m then return end
   local units = n or (m.batch or 1)
+  if n and MERCHANT_BUY_IN_BATCHES then units = n * (m.batch or 1) end
   BAGS[m.item] = (BAGS[m.item] or 0) + units
-  BOUGHT[#BOUGHT + 1] = { itemID = m.item, units = units }
+  BOUGHT[#BOUGHT + 1] = { itemID = m.item, units = units, n = n }
   MONEY = MONEY - m.price * units / (m.batch or 1)
 end
 function OpenMerchant(list)
@@ -543,9 +553,9 @@ for name in ([[
   GetVerticalScrollRange HasFocus HighlightText HookScript IsMouseOver LockHighlight Play
   RegisterForClicks RegisterForDrag SetAllPoints SetAlpha SetAtlas SetAutoFocus SetBackdrop
   SetBackdropBorderColor SetBackdropColor SetBlendMode SetClampedToScreen SetColorTexture
-  SetDesaturated SetDisabledTexture SetDuration SetEnabled SetFocus SetFont SetFontObject
+  SetDesaturated SetDisabledTexture SetDrawLayer SetDuration SetEnabled SetFocus SetFont SetFontObject
   SetFrameLevel SetFrameStrata SetFromAlpha SetGradient SetHeight SetHighlightTexture
-  SetHyperlink SetItemByID SetSpellByID SetJustifyH SetJustifyV SetLooping SetMaxLetters SetMinMaxValues
+  SetHyperlink SetItemByID SetSpellByID SetJustifyH SetJustifyV SetLooping SetMaxBytes SetMaxLetters SetMinMaxValues
   SetMotionScriptsWhileDisabled SetMouseClickEnabled SetMovable SetNormalTexture SetNumeric
   SetObeyStepOnDrag SetOrder SetOrientation SetOwner SetPoint SetPropagateMouseClicks
   SetPushedTexture SetScrollChild SetShadowOffset SetSize SetSpacing SetStatusBarColor
@@ -558,7 +568,7 @@ for name in ([[
   CreateLine SetStartPoint SetEndPoint SetThickness SetCursorPosition
   RegisterUnitEvent GetChildren IsProtected
   GetPoint IsOwned
-  EnableKeyboard SetPropagateKeyboardInput
+  EnableKeyboard SetPropagateKeyboardInput GetUnboundedStringWidth
 ]]):gmatch("%a+") do WIDGET_API[name] = true end
 
 -- Botín y farmeo (Farm.lua) --------------------------------------------------

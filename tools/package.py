@@ -25,8 +25,8 @@ IGNORE_DIRS = {"tools", "docs", "dist", ".github", ".git", "__pycache__", "opens
 IGNORE_EXT = {".py", ".md", ".pyc"}
 # Herramientas del desarrollador y los bancos del asistente (apagados), que aún no se
 # publican (como en .pkgmeta). El asistente de ruta sí (beta). Y los datos de Farmeo
-# (Data/FarmSpawns.lua): Farmeo aún solo existe con DevTools.lua
-IGNORE_FILES = {"DevTools.lua", "Data/Bankers.lua", "Data/FarmSpawns.lua"}
+# (Data/FarmSpawns.lua, Data/MapOverlays.lua): Farmeo aún solo existe con DevTools.lua
+IGNORE_FILES = {"DevTools.lua", "Data/Bankers.lua", "Data/FarmSpawns.lua", "Data/MapOverlays.lua"}
 IGNORE_PREFIXES = ()
 # Como BigWigsMods/packager: en el .toc se quita lo que va entre estas dos líneas
 DO_NOT_PACKAGE = re.compile(r"^#@do-not-package@\s*$.*?^#@end-do-not-package@\s*$\n?", re.M | re.S)

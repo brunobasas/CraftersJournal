@@ -78,6 +78,72 @@ test("vendedor que vende por lotes: compra lotes enteros", function()
   expect(e.qty >= e.need, "compra %d y faltan %d", e.qty, e.need)
 end, { state = "scan" })
 
+-- Un material de vendedor de la ruta de Sastrería, vendido de 5 en 5, con lo que llevas
+-- puesto para que falte un número que no es de 5 en 5 (openspec buy-exact-vendor-batches)
+local function BatchMaterial()
+  TailoringRoute()
+  local itemID = expect(VendorMaterial(), "sin material de vendedor")
+  OpenMerchant({ { item = itemID, price = 50, batch = 5 } })
+  local e = expect(ES.VendorShop:List()[1], "no lo ofrece")
+  BAGS[itemID] = (e.need % 5 == 0) and 2 or 0
+  e = ES.VendorShop:List()[1]
+  local left = e.need - BAGS[itemID]
+  expect(left % 5 ~= 0, "faltan %d: múltiplo de 5, la prueba no prueba nada", left)
+  return itemID, e, left
+end
+
+-- Ninguna compra pidió con cantidad un lote o más (con la lectura en lotes, de más)
+local function NoBigCalls(itemID)
+  for _, b in ipairs(BOUGHT) do
+    if b.itemID == itemID then expect(not b.n or b.n < 5, "BuyMerchantItem(i, %d) de uno de 5 en 5", b.n or 0) end
+  end
+end
+
+test("por lotes, el juego da sueltas: compra justo lo que falta", function()
+  local itemID, e, left = BatchMaterial()
+  local have = BAGS[itemID]
+  ES.VendorShop:Buy(e)
+  RunTimers(300)
+  expect_eq(BAGS[itemID], have + left, "unidades tras comprar (faltaban " .. left .. ")")
+  NoBigCalls(itemID)
+  expect_eq(ES.VendorShop.loose, true, "aprendió que se vende suelto")
+  expect_eq(ES.db.vendorLoose, true, "y lo guarda")
+  local again = ES.VendorShop:List()[1]
+  expect_eq(again and again.qty, 0, "tras comprar ya no falta nada")
+end, { state = "scan" })
+
+test("por lotes, el juego cuenta lotes: compra lotes enteros, nunca de más", function()
+  MERCHANT_BUY_IN_BATCHES = true
+  local itemID, e, left = BatchMaterial()
+  local have = BAGS[itemID]
+  ES.VendorShop:Buy(e)
+  RunTimers(300)
+  expect_eq(BAGS[itemID], have + math.ceil(left / 5) * 5, "unidades tras comprar (faltaban " .. left .. ")")
+  NoBigCalls(itemID)
+  expect_eq(ES.VendorShop.loose, false, "aprendió que no se vende suelto")
+  -- Otra compra en la sesión: ya no prueba, va en lotes
+  BAGS[itemID] = have + 2
+  local n = #BOUGHT
+  ES.VendorShop:Buy(ES.VendorShop:List()[1])
+  RunTimers(300)
+  expect_eq((BAGS[itemID] - have - 2) % 5, 0, "en lotes")
+  for i = n + 1, #BOUGHT do expect(BOUGHT[i].n == nil, "volvió a probar con BuyMerchantItem(i, %d)", BOUGHT[i].n or 0) end
+end, { state = "scan" })
+
+test("por lotes, ya se sabe que da sueltas: la fila dice lo justo y lo compra el asistente", function()
+  ES.db.vendorLoose = true
+  local itemID, e, left = BatchMaterial()
+  expect_eq(e.qty, left, "la fila compra lo que falta")
+  expect_eq(e.cost, math.ceil(left * 50 / 5), "y cuesta eso")
+  -- (el asistente: BuyExact, lo que falta de la fila)
+  local have = BAGS[itemID]
+  local bought = ES.VendorShop:BuyExact({ { itemID = itemID, quantity = left, need = e.need } })
+  expect_eq(bought[1] and bought[1].qty, left, "BuyExact compra lo que falta")
+  RunTimers(300)
+  expect_eq(BAGS[itemID], have + left, "unidades tras comprar")
+  NoBigCalls(itemID)
+end, { state = "scan" })
+
 test("instructor abierto: apunta los precios que enseña", function()
   -- Un instructor de Sastrería con dos recetas de los datos
   local recipes = {}

@@ -106,6 +106,18 @@ end
 
 -- Exportar a la web (Export.lua) ------------------------------------------------
 
+-- Los precios del código: "objeto:mínimo:mediana:unidades:p_q_p_q;…" -> { [objeto] = entrada del escaneo }
+local function DecodePrices(text)
+  local items = {}
+  for id, min, med, qty, lad in text:gmatch("(%d+):(%d+):(%d*):(%d*):([%d_]*)") do
+    local ladder = {}
+    for n in lad:gmatch("%d+") do ladder[#ladder + 1] = tonumber(n) end
+    items[tonumber(id)] = { minUnit = tonumber(min), median = tonumber(med), quantity = tonumber(qty),
+      ladder = #ladder > 0 and ladder or nil }
+  end
+  return items
+end
+
 -- Lee el código como la web (server/src/engine/share.ts): la receta de cada nivel
 local function DecodeExport(code)
   local B64 = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_"
@@ -128,8 +140,16 @@ local function DecodeExport(code)
     for l = tonumber(a), tonumber(b) do choice[l] = tonumber(id) end
   end
   for id, w in f[9]:gmatch("(%d+):([cb])") do via[tonumber(id)] = w == "c" and "craft" or "buy" end
+  -- (export-route-fidelity) recetas que ya sabes y lo que la ruta saca de tus bolsas
+  local known, bags = {}, {}
+  for id in (f[11] or ""):gmatch("%d+") do known[tonumber(id)] = true end
+  for id, n in (f[12] or ""):gmatch("(%d+):(%d+)") do bags[tonumber(id)] = tonumber(n) end
+  local have = {} -- (lo que llevas de los objetos de la ruta; la web lo junta con bags, el mayor)
+  for id, n in (f[15] or ""):gmatch("(%d+):(%d+)") do have[tonumber(id)] = tonumber(n) end
   return { prof = f[1], from = tonumber(f[2]), to = tonumber(f[3]), side = f[4], class = f[5], region = f[6], ah = f[7],
-    choice = choice, via = via, at = tonumber(f[10]), nfields = #f, text = text }
+    choice = choice, via = via, at = tonumber(f[10]), known = known, bags = bags, knownText = f[11], bagsText = f[12],
+    scanAt = tonumber(f[13]), prices = DecodePrices(f[14] or ""), pricesText = f[14], have = have,
+    nfields = #f, text = text }
 end
 
 test("Exportar: el código rehace la misma ruta con el motor de la web", function()
@@ -142,7 +162,9 @@ test("Exportar: el código rehace la misma ruta con el motor de la web", functio
   expect_eq(r.from, 1, "desde")
   expect_eq(r.to, 300, "hasta")
   expect_eq(r.side .. r.class .. r.region .. r.ah, "HMAGEeugm15-Horde", "personaje")
-  expect_eq(r.nfields, 9, "sin hora, el código no la lleva (como los de antes)")
+  expect_eq(r.nfields, 15, "campos (sin hora: va vacía; con el escaneo y sus precios)")
+  expect_eq(r.at, nil, "sin hora, el código no la lleva")
+  expect_eq(r.scanAt, plan.scanTime and math.floor(plan.scanTime), "hora del escaneo de la ruta")
   for s = 1, 299 do expect_eq(r.choice[s], plan.choice[s], "receta del nivel " .. s) end
   -- La web la rehace con la receta de cada nivel fija: los mismos pasos
   local engine = Engine.New(Read)
@@ -156,6 +178,81 @@ test("Exportar: el código rehace la misma ruta con el motor de la web", functio
   end
   note("%d caracteres: %s", #code, r.text:sub(1, 120))
 end)
+
+-- export-route-fidelity (Bruno, 2026-12-11: «la misma ruta da distinto en el addon y en la
+-- web»): la web rehacía la ruta sin saber qué recetas sabes ni qué llevas. Cobraba el patrón
+-- de una receta que ya tenías (Brightcloth Robe) y lo compraba todo en la AH, y si la AH no
+-- tenía un material que tú llevabas (Demonic Rune para Felcloth Shoulders) la ruta se cortaba.
+-- Ahora el código lleva las dos cosas y los precios con que calculó el addon (su escaneo
+-- puede ser más nuevo que el último que tiene la web), y la web da la misma ruta al cobre
+test("Exportar: con tus recetas sabidas y lo de tus bolsas, la web da la misma ruta al cobre", function()
+  local first = PlanRoute("Tailoring", 150, 225)
+  expect(first.steps[1] and first.steps[2], "la ruta de prueba no tiene dos pasos")
+  -- Sabes la receta del primer paso; llevas materiales del último
+  KNOWN_SPELLS[first.steps[1].id] = true
+  local last = first.steps[#first.steps].recipe
+  for _, rg in ipairs(last.r) do BAGS[rg[1]] = 40 end
+  ES.db.prof = ES.db.prof or {}
+  ES.db.prof.Tailoring = ES.db.prof.Tailoring or {}
+  ES.db.prof.Tailoring.useBags = true
+  local plan = PlanRoute("Tailoring", 150, 225)
+  expect(plan.owned and plan.owned[1], "la ruta no usa nada de las bolsas: la prueba no prueba nada")
+  local code = ES.RouteExport.Encode("Tailoring", plan, { faction = "Alliance", class = "", region = "eu", ah = "" })
+  local r = DecodeExport(code)
+  expect_eq(r.nfields, 15, "campos (sin hora: la hora va vacía)")
+  expect_eq(r.at, nil, "sin hora")
+  expect(r.known[first.steps[1].id], "el código no lleva la receta que sabes: %s", tostring(r.knownText))
+  for _, o in ipairs(plan.owned) do expect_eq(r.bags[o.itemID], o.quantity, "bolsas: " .. o.itemID) end
+
+  -- La web (server/src/routes/routes.tsx, sharedPlan): el escaneo de la AH, bando y lo del código
+  -- Con el arreglo, el escaneo es el del código (los precios con que calculó el addon), no el
+  -- último de la web: aquí, uno con todo el doble de caro
+  local webScan = { time = NOW, items = {} }
+  for id, e in pairs(ES:CurrentScan().items) do
+    webScan.items[id] = { minUnit = e.minUnit * 2, quantity = e.quantity, listings = e.listings, median = e.median and e.median * 2 }
+  end
+  expect(next(r.prices), "el código no lleva precios")
+  expect_eq(r.scanAt, math.floor(plan.scanTime), "hora del escaneo")
+  -- (como sharedPlan de la web: lo que llevas, y lo que la ruta saca de las bolsas si es más)
+  local function WebBags(c)
+    local t = {}
+    for id, n in pairs(c.have) do t[id] = n end
+    for id, n in pairs(c.bags) do t[id] = math.max(t[id] or 0, n) end
+    return t
+  end
+  for id, n in pairs(BAGS) do
+    if n > 0 and r.prices[id] then expect_eq(r.have[id], n, "llevas de " .. id) end
+  end
+  local function Web(withFix)
+    local engine = Engine.New(Read)
+    engine.SetContext({ faction = "Alliance", level = 60, now = NOW,
+      scan = withFix and { time = r.scanAt, items = r.prices } or webScan,
+      known = withFix and r.known or nil, bags = withFix and WebBags(r) or nil })
+    return engine.Summary(engine.Plan("Tailoring", 150, 225,
+      { forced = r.choice, via = r.via, owned = withFix and r.bags or nil }))
+  end
+  local a, b = ES.Planner and Engine.New(Read).Summary(plan), Web(true)
+  for _, k in ipairs({ "reached", "net", "reagentCost", "resale", "fees", "toolsCost" }) do
+    expect_eq(b[k], a[k], k)
+  end
+  expect_eq(#b.steps, #a.steps, "pasos")
+  for i, st in ipairs(a.steps) do
+    expect_eq(b.steps[i].id, st.id, "receta del paso " .. i)
+    expect_eq(b.steps[i].to, st.to, "fin del paso " .. i)
+    expect_eq(b.steps[i].total, st.total, "coste del paso " .. i)
+    expect_eq(b.steps[i].learn, st.learn, "de dónde sale la receta del paso " .. i)
+  end
+  expect_eq(a.steps[1].learn, "known", "la receta que sabes")
+  -- La fila «Fabrica N×» de la web: lo que piden los pasos y lo que llevas, como el addon
+  for i, c in ipairs(a.crafted) do
+    expect_eq(b.crafted[i].total, c.total, "total de lo fabricado " .. c.itemID)
+    expect_eq(b.crafted[i].have, c.have, "lo que llevas de " .. c.itemID)
+  end
+  -- Sin ellas (lo de antes: el último escaneo de la web, sin recetas ni bolsas), no daba lo mismo
+  local old = Web(false)
+  expect(old.net ~= a.net, "sin recetas sabidas ni bolsas la web ya daba lo mismo: la prueba no prueba nada")
+  note("addon %d · web %d · web sin recetas, bolsas ni precios %d · código de %d caracteres", a.net, b.net, old.net, #code)
+end, { state = "scan" })
 
 -- El código de la ruta de ejemplo: la prueba del servidor (test/engine.test.ts) lo lee y
 -- comprueba que rehace la instantánea «Tailoring 1-300»
@@ -172,7 +269,7 @@ test("Exportar: el código lleva la hora de exportación", function()
   local code = ES.RouteExport.Encode("Tailoring", plan,
     { faction = "Alliance", class = "", region = "eu", ah = "", at = 1796745600.7 })
   local r = DecodeExport(code)
-  expect_eq(r.nfields, 10, "campos")
+  expect_eq(r.nfields, 15, "campos")
   expect_eq(r.at, 1796745600, "hora (en segundos enteros)")
   expect_eq(ES.RouteExport.Who().at, time(), "la hora de tu personaje es la de ahora")
 end)

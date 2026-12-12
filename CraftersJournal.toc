@@ -31,6 +31,7 @@ Data\Sources.lua
 #@do-not-package@
 # Solo para Farmeo (en desarrollo): vuelve al paquete cuando se publique (y en .pkgmeta)
 Data\FarmSpawns.lua
+Data\MapOverlays.lua
 #@end-do-not-package@
 Data\MatVendors.lua
 Data\Crates.lua

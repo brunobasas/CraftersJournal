@@ -35,3 +35,6 @@ ignore:
   # DevTools.lua): 431 KB que se cargarían sin usarse. Su línea del .toc también va dentro
   # de #@do-not-package@. Se quitan las dos cosas cuando se publique Farmeo
   - Data/FarmSpawns.lua
+  # Las capas de exploración de los mapas de zona (el mapa de Farmeo sin niebla de guerra):
+  # igual que Data/FarmSpawns.lua
+  - Data/MapOverlays.lua

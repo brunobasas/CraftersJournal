@@ -1,8 +1,8 @@
 """Genera Data/FarmSpawns.lua para Crafter's Journal desde QuestieDB (Forever).
 
 Dónde salen los bichos y las vetas o hierbas que sueltan lo que se farmea: el mapa
-grande de la vista de detalle de un spot de farmeo (FarmUI.lua) pinta un círculo por
-cada grupo de sitios donde aparecen.
+grande de la vista de detalle de un spot de farmeo (FarmUI.lua) pinta un pin en cada
+sitio donde aparecen.
 
   * Lo que se farmea: los objetos de comercio (clase 7, tools/wago/Item_forever.csv)
     que sueltan criaturas o nodos de recolección.
@@ -16,8 +16,8 @@ cada grupo de sitios donde aparecen.
   * Nodos: los objetos del mundo de objectDrops que son vetas o hierbas (su nombre
     acaba en Vein / Deposit o es el de una hierba). Los cofres y cajas no.
   * Solo mapas de zona (UiMap tipo 3, tools/wago/UiMap_forever.csv): nada de mazmorras.
-  * Los sitios de cada criatura o nodo en una zona se juntan en círculos (como mucho
-    MAX_CIRCLES): x, y, radio, de 0 a 1 en el mapa de la zona.
+  * Los sitios exactos de cada criatura o nodo en una zona (un pin por sitio, como
+    Wowhead): x, y en milésimas del mapa de la zona, 4 caracteres por sitio (encode_points).
 
 Uso:  python tools/gen_farm_spawns.py
 """
@@ -38,10 +38,6 @@ TRADE_GOODS = 7
 HERB_SUBCLASS = 9
 FARM_MAX_NPCS = 40     # más criaturas que esto: botín del mundo, no se guarda
 OBJECT = {"name": 1, "spawns": 4}
-JOIN = 0.07            # dos sitios a menos de esto (en el mapa, de 0 a 1) van al mismo círculo
-MAX_CIRCLES = 8        # círculos por criatura o nodo en una zona
-MAX_CIRCLES_OTHER = 8  # los de los bichos que no sueltan objetos de comercio
-MIN_R, MAX_R, PAD = 0.015, 0.2, 0.008
 # Criaturas que no se pueden atacar: las que dan un servicio (vendedor, instructor,
 # posadero, banquero, subastador, maestro de vuelo...) aunque no digan su bando
 SERVICE_FLAGS = 2 | 4 | 8 | 16 | 32 | 64 | 128 | 256 | 512 | 1024 | 2048 | 4096 | 8192
@@ -52,44 +48,20 @@ def text(v):
     return v.decode("utf-8", "replace") if isinstance(v, bytes) else (v or "")
 
 
-def circles(points, most=MAX_CIRCLES):
-    """Sitios (x, y de 0 a 1) juntados en círculos (como mucho `most`): [(x, y, r)], los más
-    poblados primero."""
-    groups = []  # [sx, sy, n, puntos]
-    for x, y in sorted(points):
-        best = None
-        for g in groups:
-            cx, cy = g[0] / g[2], g[1] / g[2]
-            d = math.hypot(x - cx, y - cy)
-            if d <= JOIN and (best is None or d < best[0]):
-                best = (d, g)
-        if best:
-            g = best[1]
-            g[0] += x
-            g[1] += y
-            g[2] += 1
-            g[3].append((x, y))
-        else:
-            groups.append([x, y, 1, [(x, y)]])
-    # Con demasiados, se juntan los dos más cercanos hasta que quedan MAX_CIRCLES
-    while len(groups) > most:
-        best = None
-        for i in range(len(groups)):
-            for j in range(i + 1, len(groups)):
-                a, b = groups[i], groups[j]
-                d = math.hypot(a[0] / a[2] - b[0] / b[2], a[1] / a[2] - b[1] / b[2])
-                if best is None or d < best[0]:
-                    best = (d, i, j)
-        _, i, j = best
-        a, b = groups[i], groups[j]
-        groups[i] = [a[0] + b[0], a[1] + b[1], a[2] + b[2], a[3] + b[3]]
-        del groups[j]
+# Cada sitio en 4 caracteres: x e y en milésimas del mapa (0-1000), cada una en 2 dígitos
+# de base 64 (FarmData.lua los lee con el mismo alfabeto)
+B64 = "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz+-"
+
+
+def encode_points(points):
+    """Sitios (x, y de 0 a 1) en una cadena de 4 caracteres por sitio, sin repetidos al
+    redondear a milésimas, de izquierda a derecha. Y cuántos son."""
+    seen = sorted({(round(x * 1000), round(y * 1000)) for x, y in points})
     out = []
-    for sx, sy, n, pts in sorted(groups, key=lambda g: -g[2]):
-        cx, cy = sx / n, sy / n
-        r = max(math.hypot(x - cx, y - cy) for x, y in pts) + PAD
-        out.append((round(cx, 3), round(cy, 3), round(min(MAX_R, max(MIN_R, r)), 3)))
-    return out
+    for x, y in seen:
+        for v in (x, y):
+            out.append(B64[v // 64] + B64[v % 64])
+    return "".join(out), len(seen)
 
 
 def main():
@@ -209,9 +181,8 @@ def main():
                 hi = field("Npc", eid, NPC["maxLevel"], r)
                 lo = int(lo) if isinstance(lo, (int, float)) and lo > 0 else 0
                 hi = int(hi) if isinstance(hi, (int, float)) and hi > 0 else lo
-            most = MAX_CIRCLES if kind == "obj" or eid in dropper else MAX_CIRCLES_OTHER
             for m, pts in where.items():
-                spawns[kind].setdefault(m, {})[eid] = (name, lo, hi, circles(pts, most))
+                spawns[kind].setdefault(m, {})[eid] = (name, lo, hi, encode_points(pts))
             found[kind].add(eid)
 
     # Fuera de las listas lo que no sale en ninguna zona
@@ -247,12 +218,13 @@ def main():
             parts.append("obj = { " + ", ".join(map(str, objs)) + " }")
         out.append(f"  [{item_id}] = {{ {', '.join(parts)} }},")
     out += ["}", "",
-            "-- [mapa de zona] = { npc = { [criatura] = { nombre, nivel mínimo, nivel máximo, { x, y, r, x, y, r, ... } } },",
-            "--   obj = { [nodo] = { nombre, 0, 0, { x, y, r, ... } } } } (x, y, r de 0 a 1 en el mapa de la zona: los",
-            "--   círculos donde sale, el más poblado primero). Las criaturas son todas las que se pueden",
+            "-- [mapa de zona] = { npc = { [criatura] = { nombre, nivel mínimo, nivel máximo, sitios } },",
+            "--   obj = { [nodo] = { nombre, 0, 0, sitios } } }. sitios: los sitios exactos, 4 caracteres",
+            "--   por sitio: x e y en milésimas del mapa de la zona, cada una en 2 dígitos de base 64",
+            "--   (" + B64 + "). Las criaturas son todas las que se pueden",
             "--   atacar, suelten o no objetos de comercio",
             "ES.Data.FarmSpawns = {"]
-    n_circles = 0
+    n_points = 0
     maps = sorted(set(spawns["npc"]) | set(spawns["obj"]))
     for m in maps:
         out.append(f"  [{m}] = {{")
@@ -261,17 +233,16 @@ def main():
             if not entries:
                 continue
             out.append(f"    {kind} = {{")
-            for eid, (name, lo, hi, circ) in sorted(entries.items()):
-                n_circles += len(circ)
-                flat = ", ".join(num(v) for c in circ for v in c)
-                out.append(f"      [{eid}] = {{ {lua_str(name)}, {lo}, {hi}, {{ {flat} }} }},")
+            for eid, (name, lo, hi, (pts, n)) in sorted(entries.items()):
+                n_points += n
+                out.append(f"      [{eid}] = {{ {lua_str(name)}, {lo}, {hi}, \"{pts}\" }},")
             out.append("    },")
         out.append("  },")
     out += ["}", ""]
     DEST.write_text("\n".join(out), encoding="utf-8")
     print(f"{DEST}: {len(farm_drops)} objetos, {len(maps)} zonas, {len(found['npc'])} criaturas "
           f"({len(found['npc'] & dropper)} sueltan objetos de comercio), "
-          f"{len(found['obj'])} nodos, {n_circles} círculos, {DEST.stat().st_size // 1024} KB")
+          f"{len(found['obj'])} nodos, {n_points} sitios, {DEST.stat().st_size // 1024} KB")
 
 
 if __name__ == "__main__":

@@ -325,6 +325,8 @@ function ES:PlanOptions(profKey, from, to, cap)
     sourcedScrolls = ES.Waypoints.SOURCED_PROFESSIONS[profKey] or nil,
     noQuests = settings.useQuests == false or nil, -- icono de misión desactivado
     noLimited = settings.noLimited or nil, -- icono de vendedores de stock limitado desactivado
+    noVendors = settings.noVendors or nil, -- icono de recetas de vendedor desactivado
+    noAHRecipes = settings.noAHRecipes or nil, -- icono de recetas de la AH desactivado
     excluded = excluded,
     useFavor = settings.useFavor or nil, -- recetas de Merchant's Favor (icono; por defecto no)
     -- Icono "Menos fabricaciones": cada fabricación pesa más al elegir (por defecto no)
@@ -794,7 +796,7 @@ function ES:StableRouteKey(profKey, from, to, cap)
     -- (icono "Recetas en verde" desactivado: solo cambia la clave si lo está)
     tostring(settings.fewerCrafts) .. (settings.noGreen and "/sinVerdes" or ""),
     tostring(self.Planner.SKILL_BONUS or 0), -- (Working Overtime)
-    tostring(settings.noLimited or false), self:KnownStamp(profKey), trainer,
+    tostring(settings.noLimited or false) .. (settings.noVendors and "/sinVendedores" or "") .. (settings.noAHRecipes and "/sinAH" or ""), self:KnownStamp(profKey), trainer,
     self.RepStamp and self:RepStamp() or "", tostring(self.AddonVersion and self.AddonVersion()), RecipeCount(profKey),
     self.SpecStamp and self:SpecStamp() or "",
     -- (recetas que piden una misión ya desbloqueadas: al entregarla cambia la ruta)
@@ -1023,13 +1025,24 @@ local function StopReason(plan)
   -- botín; antes solo decía "no hay más recetas de instructor" y parecía un fallo)
   local data, s = plan.ctx and plan.ctx.data, plan.stoppedAt
   if data and s then
-    local why = { scroll = {}, rep = {}, spec = {}, favor = {} }
+    local why = { scroll = {}, rep = {}, spec = {}, favor = {}, vendor = {}, ah = {} }
     local opts = plan.ctx.opts or {}
     -- (un pergamino cuenta solo si de verdad no hay de dónde sacarlo: ni vendedor, ni
     -- misión, ni la AH)
     local function NoSource(r)
-      local src = ES.Waypoints.RecipeSource(r, plan.ctx.prices, opts.noQuests, opts.noLimited)
+      local src = ES.Waypoints.RecipeSource(r, plan.ctx.prices, opts.noQuests, opts.noLimited, opts.noVendors, opts.noAHRecipes)
       return not (src and src.best)
+    end
+    -- Con el icono «Recetas de vendedor» desactivado, las que sí vende un vendedor de tu
+    -- bando: se dice que es por el icono (si no, parecía que no hay de dónde sacarlas)
+    local WP = ES.Waypoints
+    local function VendorOnly(r)
+      return opts.noVendors and WP.Available() and WP.Usable(WP.Vendors(r.scroll))[1] ~= nil
+    end
+    -- Y con el icono «Recetas de la Casa de Subastas» desactivado, las que están en la AH
+    local function AHOnly(r)
+      local ah = opts.noAHRecipes and plan.ctx.prices and plan.ctx.prices[r.scroll]
+      return ah and ah.minUnit and true or false
     end
     for id, r in pairs(data.recipes) do
       local level = r.train or (r.t and r.t[1]) or 1
@@ -1037,7 +1050,7 @@ local function StopReason(plan)
         local kind = (r.rep and not ES:RepMet(r.rep) and "rep")
           or (r.spec and not ES:HasSpecialization(r.spec) and "spec")
           or (r.favor and not opts.useFavor and "favor")
-          or (r.scroll and not r.fee and not r.favor and NoSource(r) and "scroll")
+          or (r.scroll and not r.fee and not r.favor and NoSource(r) and ((AHOnly(r) and "ah") or (VendorOnly(r) and "vendor") or "scroll"))
         if kind then table.insert(why[kind], r.name) end
       end
     end
@@ -1047,7 +1060,11 @@ local function StopReason(plan)
       for i = 1, math.min(3, #list) do shown[i] = list[i] end
       return table.concat(shown, ", ") .. (#list > 3 and ", …" or "")
     end
-    if #why.scroll > 0 then
+    if #why.ah > 0 then
+      return string.format(L["lo que sigue se aprende de pergaminos que están en la AH (actívalos con su icono): %s"], Names(why.ah))
+    elseif #why.vendor > 0 then
+      return string.format(L["lo que sigue se aprende de pergaminos de vendedor (actívalos con su icono) que no están en la AH: %s"], Names(why.vendor))
+    elseif #why.scroll > 0 then
       return string.format(L["lo que sigue se aprende de pergaminos que no vende ningún vendedor ni están en la AH: %s"], Names(why.scroll))
     elseif #why.rep > 0 then
       return string.format(L["lo que sigue pide más reputación: %s"], Names(why.rep))
@@ -1781,6 +1798,18 @@ local function SetStepper(row, line)
   row.sub:SetPoint("RIGHT", s, "LEFT", -6, 0)
 end
 
+-- El nombre (o la línea de abajo) de una fila acaba antes del valor de su derecha
+-- (beneficio, precio), midiendo lo que ocupa: `right` es a cuánto del borde derecho de
+-- `row` acaba el valor, y `minRight`, la columna de siempre (con un valor corto no le
+-- quita sitio al nombre). Antes era una distancia fija y un valor largo («+11g 71s 40c»)
+-- se pintaba encima del final del nombre (captura del 11/12/2026: «…Armor Kit+11 71 40»).
+-- El nombre, sin saltar de línea, se corta con «…»; el valor sale siempre entero
+local VALUE_GAP = 6
+local function NameBeforeValue(fs, row, value, right, minRight)
+  local w = tonumber(value.GetStringWidth and value:GetStringWidth()) or 0
+  fs:SetPoint("RIGHT", row, "RIGHT", -math.max(minRight or 0, math.ceil(right + w + VALUE_GAP)), 0)
+end
+
 -- Pinta una línea en una fila y devuelve el alto que ocupa
 local function StyleRow(row, line)
   local isSection = line.section ~= nil
@@ -1842,8 +1871,6 @@ local function StyleRow(row, line)
     row.title:SetPoint("TOPLEFT", anchor, "TOPLEFT", x, -7)
     row.sub:SetPoint("BOTTOMLEFT", anchor, "BOTTOMLEFT", x, 7)
   end
-  row.title:SetPoint("RIGHT", -170, 0)
-  row.sub:SetPoint("RIGHT", -170, 0)
   row.tooltip = line.tooltip
   row.item = line.item
   row.iconHover:SetShown(line.item ~= nil and line.icon ~= nil and not isSection)
@@ -1854,7 +1881,11 @@ local function StyleRow(row, line)
   row.onSkip, row.skipTip, row.skipTitle = line.onSkip, line.skipTip, line.skipTitle
   row.skip:SetShown(line.onSkip ~= nil)
   row.value:ClearAllPoints()
-  row.value:SetPoint("RIGHT", line.onSkip and -30 or -12, 0)
+  local valueRight = line.onSkip and 30 or 12
+  row.value:SetPoint("RIGHT", -valueRight, 0)
+  -- (170 px como mínimo; más si el valor no cabe. Con − / +, SetStepper los acaba antes)
+  NameBeforeValue(row.title, row, row.value, valueRight, 170)
+  NameBeforeValue(row.sub, row, row.value, valueRight, 170)
   SetStepper(row, line)
   row.useItem = line.useItem
   -- Repintada con el botón seguro encima (el ratón sigue ahí): que haga lo de la fila
@@ -1868,6 +1899,7 @@ end
 
 -- Filas de dos líneas compartidas con otras páginas (Ganar dinero, Colección)
 ES.UI.CreateRow, ES.UI.StyleRow, ES.UI.Signed, ES.UI.RowClick = CreateRow, StyleRow, Signed, RowClick
+ES.UI.NameBeforeValue = NameBeforeValue
 ES.UI.ROW_HEIGHT, ES.UI.ROW_GAP, ES.UI.SECTION_HEIGHT, ES.UI.LIST_WIDTH = ROW_HEIGHT, ROW_GAP, SECTION_HEIGHT, LIST_WIDTH
 
 -- Ancho de las filas: el de la zona de la lista (llegan hasta el borde, también al
@@ -2222,17 +2254,51 @@ function ES:CreateProfessionPage(page, profKey)
       end)
   end
 
+  -- Recetas de vendedor (Discord: con todo desactivado, la ruta de Sastrería mandaba de
+  -- Stormwind a Feralas a por Pattern: Azure Silk Cloak, que no es de stock limitado). Por
+  -- defecto sí. Desactivado, ningún vendedor cuenta: la receta sale por misión, de la AH
+  -- (llega al buzón) o de otra receta (Waypoints.RecipeSource, noVendors)
+  if ES.Waypoints.SOURCED_PROFESSIONS[profKey] then
+    page.vendorButton = FilterIcon(page.questButton or page.bagsButton, "Interface\\Icons\\INV_Misc_Book_09",
+      L["Recetas de vendedor"],
+      function() return not settings.noVendors end,
+      function() settings.noVendors = not settings.noVendors or nil end,
+      function()
+        return { not settings.noVendors and L["La ruta puede mandarte a un vendedor de recetas, aunque esté en otra zona, si es lo más barato."]
+          or L["La ruta no te manda a ningún vendedor de recetas: solo instructor, Casa de Subastas y buzón (y misiones, si están activadas). Si una receta solo se vende en un vendedor, se usa otra."] }
+      end)
+  end
+
+  -- Recetas de la Casa de Subastas (Bruno: pasos de comprar Pattern: Wizardweave Robe y
+  -- Felcloth Shoulders en la AH sin forma de quitarlos). Por defecto sí. Desactivado, un
+  -- pergamino anunciado en la AH no cuenta: solo instructor, vendedor o misión (si sus
+  -- iconos están activados) o el que ya llevas (Waypoints.RecipeSource, noAH)
+  if ES.Waypoints.SOURCED_PROFESSIONS[profKey] then
+    page.ahRecipeButton = FilterIcon(page.vendorButton or page.questButton or page.bagsButton, "Interface\\Icons\\INV_Misc_Coin_04",
+      L["Recetas de la Casa de Subastas"],
+      function() return not settings.noAHRecipes end,
+      function() settings.noAHRecipes = not settings.noAHRecipes or nil end,
+      function()
+        return { not settings.noAHRecipes and L["La ruta puede comprar en la Casa de Subastas una receta que no enseña el instructor, si es lo más barato."]
+          or L["La ruta no compra recetas en la Casa de Subastas: solo las de instructor, vendedor o misión (si sus iconos están activados) y las que ya llevas. Si una receta solo está en la AH, se usa otra."] }
+      end)
+  end
+
   -- Vendedores de recetas de stock limitado (venden una y reponen con el tiempo; otros
   -- las acaparan para la AH): por defecto sí, es lo más barato. Desactivado, esas
   -- recetas solo cuentan por misión o en la AH (Waypoints.RecipeSource, noLimited)
   if ES.Waypoints.SOURCED_PROFESSIONS[profKey] then
-    page.limitedButton = FilterIcon(page.questButton or page.bagsButton, "Interface\\Icons\\INV_Scroll_03",
+    page.limitedButton = FilterIcon(page.ahRecipeButton or page.vendorButton or page.questButton or page.bagsButton, "Interface\\Icons\\INV_Scroll_03",
       L["Vendedores de recetas de stock limitado"],
       function() return not settings.noLimited end,
       function() settings.noLimited = not settings.noLimited or nil end,
       function()
-        return { not settings.noLimited and L["La ruta cuenta con ellos: suele ser lo más barato. Venden pocas y reponen con el tiempo, y a veces otros jugadores las acaparan para revenderlas."]
+        local lines = { not settings.noLimited and L["La ruta cuenta con ellos: suele ser lo más barato. Venden pocas y reponen con el tiempo, y a veces otros jugadores las acaparan para revenderlas."]
           or L["La ruta no cuenta con ellos: esas recetas solo se consiguen por misión o en la Casa de Subastas; si no, se usa otra receta."] }
+        if settings.noVendors then
+          lines[#lines + 1] = L["Ahora no cambia nada: las recetas de vendedor están desactivadas."]
+        end
+        return lines
       end)
   end
 
@@ -3072,7 +3138,8 @@ local function SourcedLearnLine(r, st, profName, plan)
       local opt
       for _, o in ipairs(src.options) do if o.kind == "vendor" then opt = o end end
       if src.vendorsOff then
-        GameTooltip:AddDoubleLine(ES.Market.ICON_BAD .. L["Vendedores"], L["stock limitado · no se cuentan"], 0.6, 0.6, 0.6, 0.6, 0.6, 0.6)
+        GameTooltip:AddDoubleLine(ES.Market.ICON_BAD .. L["Vendedores"],
+          src.vendorsOff == "all" and L["no se cuentan"] or L["stock limitado · no se cuentan"], 0.6, 0.6, 0.6, 0.6, 0.6, 0.6)
       else
         GameTooltip:AddDoubleLine(Mark("vendor") .. L["Vendedores"], string.format("%d" .. ES.SEP .. "%s", #src.vendors,
           opt and opt.unknownPrice and L["precio ?"] or ES.Money(opt and opt.cost or 0)), 1, 0.82, 0, 1, 1, 1)
@@ -3082,7 +3149,9 @@ local function SourcedLearnLine(r, st, profName, plan)
       if npc then GameTooltip:AddDoubleLine(" ", npc.name .. ES.SEP .. WP.LocationText(npc), 1, 1, 1, 0.6, 0.6, 0.6) end
       local _, note = WP.NPCNote(v)
       if note then GameTooltip:AddLine(note, 1, 0.6, 0.2, true) end
-      if src.vendorsOff then
+      if src.vendorsOff == "all" then
+        GameTooltip:AddLine(L["Desactivaste las recetas de vendedor con su icono, arriba de la ruta."], 0.6, 0.6, 0.6, true)
+      elseif src.vendorsOff then
         GameTooltip:AddLine(L["Su vendedor tiene stock limitado y desactivaste esos vendedores con su icono, arriba de la ruta."], 0.6, 0.6, 0.6, true)
       elseif limited then
         GameTooltip:AddLine(withX and L["Stock limitado: venden pocas y reponen con el tiempo, y a veces otros jugadores las compran para revenderlas. Si no está, quítala con la X de la fila y la ruta busca otra receta."]
@@ -3090,7 +3159,11 @@ local function SourcedLearnLine(r, st, profName, plan)
           1, 0.6, 0.2, true)
       end
     end
-    if src.ah then
+    if src.ah and src.ahOff then
+      GameTooltip:AddDoubleLine(ES.Market.ICON_BAD .. L["AH ahora"], string.format(L["%s · %d a la venta"], ES.Money(src.ah.price), src.ah.listings)
+        .. ES.SEP .. L["no se cuentan"], 0.6, 0.6, 0.6, 0.6, 0.6, 0.6)
+      GameTooltip:AddLine(L["Desactivaste las recetas de la Casa de Subastas con su icono, arriba de la ruta."], 0.6, 0.6, 0.6, true)
+    elseif src.ah then
       GameTooltip:AddDoubleLine(Mark("ah") .. L["AH ahora"], string.format(L["%s · %d a la venta"], ES.Money(src.ah.price), src.ah.listings),
         1, 0.82, 0, 1, 1, 1)
     else

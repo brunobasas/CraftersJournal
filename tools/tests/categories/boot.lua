@@ -191,9 +191,14 @@ test("lo publicado no lleva Data/FarmSpawns.lua (sigue en el repo) y arranca sin
   expect(not packaged:find("FarmSpawns", 1, true), "Data\\FarmSpawns.lua va en el .toc publicado")
   expect(ReadFile(".pkgmeta"):find("%- Data/FarmSpawns%.lua"), ".pkgmeta no ignora Data/FarmSpawns.lua")
   expect(ReadFile("tools/package.py"):find('"Data/FarmSpawns.lua"', 1, true), "tools/package.py no ignora Data/FarmSpawns.lua")
+  -- (las capas de exploración del mapa de Farmeo, igual)
+  expect(toc:find("Data\\MapOverlays.lua", 1, true), "Data\\MapOverlays.lua no está en el .toc")
+  expect(not packaged:find("MapOverlays", 1, true), "Data\\MapOverlays.lua va en el .toc publicado")
+  expect(ReadFile(".pkgmeta"):find("%- Data/MapOverlays%.lua"), ".pkgmeta no ignora Data/MapOverlays.lua")
+  expect(ReadFile("tools/package.py"):find('"Data/MapOverlays.lua"', 1, true), "tools/package.py no ignora Data/MapOverlays.lua")
   -- Como el zip: sin DevTools.lua ni los datos
   ES.devToolsLoaded, ES.DevCommand = nil, nil
-  ES.Data.FarmSpawns, ES.Data.FarmDrops = nil, nil
+  ES.Data.FarmSpawns, ES.Data.FarmDrops, ES.Data.MapOverlays = nil, nil, nil
   Boot("full")
   VisitAllTabs(true)
   no_error(function()
@@ -201,6 +206,29 @@ test("lo publicado no lleva Data/FarmSpawns.lua (sigue en el repo) y arranca sin
     ES.FarmData.SpotMobs(1446, "mobs", { 2589 }, { [5419] = 3 })
   end)
 end, { boot = false })
+
+-- (release-0-78-0) Lo que aún no se publica (Farmeo, la web, la membresía, los precios
+-- de la comunidad de la app) tampoco se anuncia: ni en la última sección del CHANGELOG
+-- (las notas de CurseForge) ni en las novedades de la última versión
+local function Mentions(text, words)
+  local low = text:lower()
+  for _, w in ipairs(words) do
+    if low:find("%f[%w]" .. w .. "%f[%W]") then return w end
+  end
+end
+
+test("el CHANGELOG y las novedades de la última versión no anuncian Farmeo, la web ni la comunidad", function()
+  local changelog = ReadFile("CHANGELOG.md")
+  local last = changelog:match("\n## [%d%.]+%s*\n(.-)\n## ") or ""
+  expect(#last > 0, "sin sección de la última versión en el CHANGELOG")
+  local word = Mentions(last, { "farm", "farming", "farms", "website", "web", "community", "membership", "app" })
+  expect(not word, "el CHANGELOG de la última versión habla de «" .. tostring(word) .. "»")
+  local newest = ES.WHATS_NEW[1]
+  for _, it in ipairs(newest.items) do
+    local w = Mentions(it.title .. " " .. it.text, { "farmeo", "farmeos", "web", "comunidad", "membresía", "app" })
+    expect(not w, "las novedades de la " .. newest.version .. " hablan de «" .. tostring(w) .. "»: " .. it.title)
+  end
+end)
 
 test("la copia del desarrollador (con DevTools.lua): con Farmeo y el botón Exportar a la web", function()
   Boot("full")

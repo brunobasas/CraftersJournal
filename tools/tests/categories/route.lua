@@ -340,6 +340,215 @@ test("icono recetas en verde: activado por defecto, el clic lo cambia y recalcul
   expect(ES.Planner.GreenRisk({ 1, 2, 3, 13 }, 8, 0.5, { noGreen = true }) > 10 * ES.Planner.GreenRisk({ 1, 2, 3, 13 }, 8, 0.5), "con la opción, el recargo no sube")
 end)
 
+-- Discord (0.77.0, «Guide route included a vendor recipe despite me having disabled
+-- them»): con todo desactivado salvo «Menos fabricaciones», la ruta de Sastrería mandaba de
+-- Stormwind a Feralas a por Pattern: Azure Silk Cloak (7089, Brienna Starglow): no es de
+-- stock limitado, y no había forma de quitar las recetas de vendedor. Icono «Recetas de
+-- vendedor» (settings.noVendors): desactivado, ningún vendedor cuenta
+local DISCORD_TAILORING = { useQuests = false, noLimited = true, useBags = false, fewerCrafts = true, noGreen = true }
+
+-- Pasos de la ruta cuya receta se consigue en un vendedor: "nombre (pergamino)"
+local function VendorSteps(prof, plan)
+  local out = {}
+  for _, st in ipairs(plan.steps) do
+    local r = st.id and ES.Data[prof].recipes[st.id]
+    if r and r.scroll and not ES:IsRecipeKnown(st.id) then
+      local src = ES.Planner.RecipeSource(plan.ctx, r)
+      if src and src.buy and src.buy.kind == "vendor" then out[#out + 1] = string.format("%s (%d)", r.name, r.scroll) end
+    end
+  end
+  return out
+end
+
+for _, faction in ipairs({ "Alliance", "Horde" }) do
+  test("sin recetas de vendedor: Sastrería 1-300 (" .. faction .. ", opciones del jugador de Discord) no manda a ningún vendedor", function()
+    FACTION, NPC_FACTION = faction, faction
+    ES.db.prof = ES.db.prof or {}
+    local settings = {}
+    for k, v in pairs(DISCORD_TAILORING) do settings[k] = v end
+    ES.db.prof.Tailoring = settings
+    -- Lo de antes: con los vendedores, la ruta usa Azure Silk Cloak (la prueba mira algo)
+    local before = VendorSteps("Tailoring", PlanRoute("Tailoring", 1, 300))
+    expect(#before > 0, "con vendedores, la ruta de Sastrería ya no usa ninguna receta de vendedor: la prueba no prueba nada")
+    note("con vendedores: %s", table.concat(before, ", "))
+    if faction == "Alliance" then
+      expect(table.concat(before, ","):find("(7089)", 1, true), "con vendedores, no sale Azure Silk Cloak (el caso de Discord)")
+    end
+    settings.noVendors = true
+    expect_eq(ES:PlanOptions("Tailoring", 1, 300).noVendors, true, "la opción no pasa al plan")
+    local plan = PlanRoute("Tailoring", 1, 300)
+    local after = VendorSteps("Tailoring", plan)
+    expect(#after == 0, "sin vendedores, la ruta aún aprende recetas de vendedor: %s", table.concat(after, ", "))
+    local bad = RouteProblems("Tailoring", plan, 1, 300)
+    expect(#bad == 0, "ruta sin vendedores no válida:\n    %s", table.concat(bad, "\n    "))
+  end)
+end
+
+test("sin recetas de vendedor: las 8 profesiones 1-300 dan una ruta válida sin vendedores", function()
+  for _, prof in ipairs(ProfessionKeys()) do
+    ES.db.prof[prof] = { noVendors = true }
+    local plan = PlanRoute(prof, 1, 300)
+    local bad = RouteProblems(prof, plan, 1, 300)
+    expect(#bad == 0, "%s: ruta sin vendedores no válida:\n    %s", prof, table.concat(bad, "\n    "))
+    local vend = VendorSteps(prof, plan)
+    expect(#vend == 0, "%s: aún aprende recetas de vendedor: %s", prof, table.concat(vend, ", "))
+    note("%s: %d pasos, llega a %s", prof, #plan.steps, tostring(plan.reached or plan.to))
+  end
+end)
+
+-- Sin vendedores, Sastrería se para en 255 con la AH de las pruebas (lo que sigue son
+-- pergaminos): el motivo dice que es por el icono, no que no los venda nadie
+test("sin recetas de vendedor: si la ruta se para, el motivo nombra el icono", function()
+  ES.db.prof.Tailoring = { noVendors = true }
+  local ok, why = SaysWhyItStops("Tailoring", 225, 300)
+  expect(ok, why)
+  note("motivo: %s", tostring(why))
+  expect(why ~= true and tostring(why):find("pergaminos de vendedor", 1, true), "el motivo no dice que son de vendedor: «%s»", tostring(why))
+end)
+
+test("sin recetas de vendedor: Azure Silk Cloak sale de la AH y el tooltip dice por qué", function()
+  local WP = ES.Waypoints
+  local recipe
+  for _, r in pairs(ES.Data.Tailoring.recipes) do if r.scroll == 7089 then recipe = r end end
+  expect(recipe, "falta Azure Silk Cloak (7089) en los datos")
+  local prices = { [7089] = { minUnit = 50000, listings = 1 } }
+  local on = WP.RecipeSource(recipe, prices, true, true, nil)
+  expect(on.vendors[1] and on.best.kind == "vendor", "con vendedores, Azure Silk Cloak se compra al vendedor (%s)", tostring(on.best and on.best.kind))
+  expect(not on.limited, "Azure Silk Cloak no es de stock limitado: por eso no la quitaba el otro icono")
+  local off = WP.RecipeSource(recipe, prices, true, true, true)
+  expect_eq(off.vendorsOff, "all", "vendorsOff")
+  expect_eq(off.best and off.best.kind, "ah", "sin vendedores, la mejor fuente")
+  local none = WP.RecipeSource(recipe, {}, true, nil, true)
+  expect(not none.best, "sin vendedores y sin AH, la receta no tiene de dónde salir")
+  -- El tooltip de los iconos
+  OpenPage("Tailoring")
+  local page = expect(ProfessionPage("Tailoring"), "falta la página de Tailoring")
+  local b = expect(page.vendorButton, "falta el icono de recetas de vendedor")
+  expect(not b.cross:IsShown(), "el icono sale tachado por defecto")
+  expect_eq(ES:PlanOptions("Tailoring", 1, 300).noVendors, nil, "por defecto la ruta cuenta con los vendedores")
+  local key = ES:StableRouteKey("Tailoring", 1, 300, 300)
+  b:GetScript("OnClick")(b)
+  RunTimers()
+  expect_eq(ES.db.prof.Tailoring.noVendors, true, "el clic no lo desactiva")
+  expect(b.cross:IsShown(), "desactivado no sale tachado")
+  expect(ES:StableRouteKey("Tailoring", 1, 300, 300) ~= key, "la caché no distingue el icono")
+  ResetTooltip()
+  b:GetScript("OnEnter")(b)
+  local tip = table.concat(TOOLTIP, "\n")
+  expect(tip:find(ES.L["Recetas de vendedor"], 1, true), "el tooltip no lleva el nombre:\n    %s", tip)
+  local lim = expect(page.limitedButton, "falta el icono de stock limitado")
+  ResetTooltip()
+  lim:GetScript("OnEnter")(lim)
+  tip = table.concat(TOOLTIP, "\n")
+  expect(tip:find(ES.L["Ahora no cambia nada: las recetas de vendedor están desactivadas."], 1, true),
+    "el icono de stock limitado no dice que ahora no cambia nada:\n    %s", tip)
+  b:GetScript("OnClick")(b)
+  RunTimers()
+  expect_eq(ES.db.prof.Tailoring.noVendors, nil, "el segundo clic no lo vuelve a activar")
+  expect_eq(ES:StableRouteKey("Tailoring", 1, 300, 300), key, "activado, la clave de siempre")
+end)
+
+-- Bruno: «¿cómo saco de la ruta tener que comprar recipes en la AH?». Pasos de comprar
+-- Pattern: Wizardweave Robe y Felcloth Shoulders en la AH y ningún icono para quitarlos.
+-- Icono «Recetas de la Casa de Subastas» (settings.noAHRecipes): desactivado, el pergamino
+-- anunciado en la AH no cuenta
+
+-- Pasos de la ruta cuya receta se compra en la AH: "nombre (pergamino)"
+local function AHSteps(prof, plan)
+  local out = {}
+  for _, st in ipairs(plan.steps) do
+    local r = st.id and ES.Data[prof].recipes[st.id]
+    if r and r.scroll and not ES:IsRecipeKnown(st.id) then
+      local src = ES.Planner.RecipeSource(plan.ctx, r)
+      if src and src.buy and src.buy.kind == "ah" then out[#out + 1] = string.format("%s (%d)", r.name, r.scroll) end
+    end
+  end
+  return out
+end
+
+-- Pone a la venta en la AH del escaneo los pergaminos de `prof` (a 1 g), para que la
+-- ruta tenga recetas de la AH que quitar
+local function ScrollsOnAH(prof)
+  local scan = ES.db.scans[ES:RealmKey()]
+  for _, r in pairs(ES.Data[prof].recipes) do
+    if r.scroll and not scan.items[r.scroll] then
+      scan.items[r.scroll] = { listings = 1, quantity = 1, minUnit = 10000, avgUnit = 10000, median = 10000, ladder = { 10000, 1 } }
+    end
+  end
+end
+
+test("sin recetas de la AH: Sastrería 1-300 no compra ningún pergamino en la AH", function()
+  ScrollsOnAH("Tailoring")
+  ES.db.prof.Tailoring = { noVendors = true }
+  local before = AHSteps("Tailoring", PlanRoute("Tailoring", 1, 300))
+  expect(#before > 0, "con la AH, la ruta no compra ningún pergamino en ella: la prueba no prueba nada")
+  note("con la AH: %s", table.concat(before, ", "))
+  ES.db.prof.Tailoring.noAHRecipes = true
+  expect_eq(ES:PlanOptions("Tailoring", 1, 300).noAHRecipes, true, "la opción no pasa al plan")
+  local plan = PlanRoute("Tailoring", 1, 300)
+  local after = AHSteps("Tailoring", plan)
+  expect(#after == 0, "sin recetas de la AH, la ruta aún compra pergaminos en ella: %s", table.concat(after, ", "))
+  local bad = RouteProblems("Tailoring", plan, 1, 300)
+  expect(#bad == 0, "ruta sin recetas de la AH no válida:\n    %s", table.concat(bad, "\n    "))
+  note("sin AH ni vendedores, llega a %s", tostring(plan.reached))
+end)
+
+-- Hasta dónde llega cada profesión solo con recetas de instructor (sin AH, vendedores,
+-- misiones ni Merchant's Favor; con los precios de las pruebas): para decírselo a Bruno
+test("sin recetas de la AH: las 8 profesiones 1-300 dan una ruta válida", function()
+  for _, prof in ipairs(ProfessionKeys()) do
+    ScrollsOnAH(prof) -- (todos sus pergaminos a la venta: la ruta los compraría)
+    ES.db.prof[prof] = { noAHRecipes = true }
+    local plan = PlanRoute(prof, 1, 300)
+    local bad = RouteProblems(prof, plan, 1, 300)
+    expect(#bad == 0, "%s: ruta sin recetas de la AH no válida:\n    %s", prof, table.concat(bad, "\n    "))
+    local ah = AHSteps(prof, plan)
+    expect(#ah == 0, "%s: aún compra pergaminos en la AH: %s", prof, table.concat(ah, ", "))
+    local only = { noAHRecipes = true, noVendors = true, useQuests = false }
+    ES.db.prof[prof] = only
+    local p2 = PlanRoute(prof, 1, 300)
+    note("%s: sin AH llega a %s; solo instructor, a %s", prof, tostring(plan.reached), tostring(p2.reached))
+  end
+end)
+
+test("sin recetas de la AH: Azure Silk Cloak sale del vendedor, el icono recalcula y el motivo lo nombra", function()
+  local WP = ES.Waypoints
+  local recipe
+  for _, r in pairs(ES.Data.Tailoring.recipes) do if r.scroll == 7089 then recipe = r end end
+  expect(recipe, "falta Azure Silk Cloak (7089) en los datos")
+  local cheap = { [7089] = { minUnit = 1, listings = 1 } }
+  expect_eq(WP.RecipeSource(recipe, cheap, true, nil, nil, nil).best.kind, "ah", "a 1 c en la AH, la mejor fuente")
+  local off = WP.RecipeSource(recipe, cheap, true, nil, nil, true)
+  expect(off.ahOff and off.ah, "sin recetas de la AH, src.ah sigue y ahOff lo marca")
+  expect_eq(off.best and off.best.kind, "vendor", "sin recetas de la AH, la mejor fuente")
+  expect(not WP.RecipeSource(recipe, cheap, true, nil, true, true).best, "sin AH ni vendedores no hay de dónde sacarla")
+  -- El icono
+  OpenPage("Tailoring")
+  local page = expect(ProfessionPage("Tailoring"), "falta la página de Tailoring")
+  local b = expect(page.ahRecipeButton, "falta el icono de recetas de la AH")
+  expect(not b.cross:IsShown(), "el icono sale tachado por defecto")
+  local key = ES:StableRouteKey("Tailoring", 1, 300, 300)
+  b:GetScript("OnClick")(b)
+  RunTimers()
+  expect_eq(ES.db.prof.Tailoring.noAHRecipes, true, "el clic no lo desactiva")
+  expect(b.cross:IsShown(), "desactivado no sale tachado")
+  expect(ES:StableRouteKey("Tailoring", 1, 300, 300) ~= key, "la caché no distingue el icono")
+  ResetTooltip()
+  b:GetScript("OnEnter")(b)
+  expect(table.concat(TOOLTIP, "\n"):find(ES.L["Recetas de la Casa de Subastas"], 1, true), "el tooltip no lleva el nombre")
+  b:GetScript("OnClick")(b)
+  RunTimers()
+  expect_eq(ES:StableRouteKey("Tailoring", 1, 300, 300), key, "activado, la clave de siempre")
+  -- Primeros auxilios con sus pergaminos en la AH llega a 300; sin recetas de la AH se
+  -- para, y el motivo nombra el icono (no «no están en la AH»)
+  ScrollsOnAH("FirstAid")
+  ES.db.prof.FirstAid = { noAHRecipes = true }
+  local ok, why = SaysWhyItStops("FirstAid", 225, 300)
+  expect(ok, why or "")
+  note("motivo: %s", tostring(why))
+  expect(why and tostring(why):find("están en la AH (actívalos", 1, true), "el motivo no nombra el icono de la AH: «%s»", tostring(why))
+end)
+
 -- Discord: «no veo que cambie nada la ruta de 1 a 150 de Peletería» sin verdes. Tenía un
 -- solo punto en verde: el tooltip del icono dice cuántos tiene la ruta que se ve
 test("icono recetas en verde: el tooltip dice cuántos puntos en verde tiene la ruta", function()

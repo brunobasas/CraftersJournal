@@ -580,7 +580,9 @@ function Farm.ParseLoot(msg)
   local P = Patterns()
   local qty
   if P.multiple and msg:match(P.multiple) then
-    local rest = msg:gsub("|c%x+|H.-|h.-|h|r", "")
+    -- (sin el enlace ni los colores, de los dos formatos: |cAARRGGBB y el de calidad
+    -- |cnIQ2: del cliente nuevo, cuyo 2 salía como cantidad)
+    local rest = msg:gsub("|H.-|h.-|h", ""):gsub("|cn[^:|]*:", ""):gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", "")
     qty = tonumber(rest:match("(%d+)")) or 1
   elseif P.single and msg:match(P.single) then
     qty = 1
@@ -794,6 +796,27 @@ end
 ---------------------------------------------------------------------------
 -- { { mapID, zone, activity, time, money, items, sessions, value, perHour }, ... } del
 -- que más rinde al que menos
+-- Parte del tiempo de una actividad que otra tiene que compartir en los mismos tramos para
+-- salir con ella en la tarjeta (farm-cards-like-web; el servidor usa lo mismo, ALSO_SHARE)
+Farm.ALSO_SHARE = 0.25
+
+-- De { [actividad] = segundos compartidos } y el tiempo total: las actividades que llegan a
+-- ALSO_SHARE, de la que más comparte a la que menos (en el orden de ACTIVITIES si empatan)
+function Farm.AlsoOf(co, time)
+  local out = {}
+  if type(co) ~= "table" or not time or time <= 0 then return out end
+  for _, a in ipairs(Farm.ACTIVITIES) do
+    if (co[a] or 0) / time >= Farm.ALSO_SHARE then out[#out + 1] = a end
+  end
+  local rank = {}
+  for i, a in ipairs(out) do rank[a] = i end
+  table.sort(out, function(a, b)
+    if co[a] ~= co[b] then return co[a] > co[b] end
+    return rank[a] < rank[b]
+  end)
+  return out
+end
+
 function Farm.Zones()
   local farm = Farm.DB()
   local byKey, list = {}, {}
@@ -824,6 +847,13 @@ function Farm.Zones()
     for _, seg in ipairs(s.segs or {}) do
       for act, a in pairs(seg.acts or {}) do
         local row = Row(seg.mapID, act, seg.zone)
+        -- El tiempo que comparte con las otras actividades del tramo (farm-cards-like-web)
+        for other in pairs(seg.acts) do
+          if other ~= act then
+            row.co = row.co or {}
+            row.co[other] = (row.co[other] or 0) + (seg.time or 0)
+          end
+        end
         row.time = row.time + (seg.time or 0)
         row.money = row.money + (a.money or 0)
         row.sessions = row.sessions + 1
@@ -834,6 +864,8 @@ function Farm.Zones()
   for _, row in ipairs(list) do
     row.value = Farm.Value(row.items, row.money)
     row.perHour = Farm.PerHour(row.value, row.time)
+    row.also = Farm.AlsoOf(row.co, row.time)
+    row.co = nil
   end
   table.sort(list, function(a, b)
     local pa, pb = a.perHour or -1, b.perHour or -1

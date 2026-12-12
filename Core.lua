@@ -1135,7 +1135,7 @@ SlashCmdList.CRAFTERSJOURNAL = function(msg)
   if ES.DevCommand and ES.DevCommand(msg) then return end
   if msg == "scan" then
     ES:ShowMainFrame()
-    ES.Scanner:Start()
+    ES.Scanner:Start("/cj scan")
   elseif msg == "cancel" then
     if ES.Scanner:IsBusy() then
       ES.Scanner:Abort(L["Escaneo cancelado."])

@@ -656,11 +656,17 @@ ES.MemPart("dónde conseguir cada receta", function() return sourceCache end)
 -- Con `noLimited` (opción: no contar con vendedores de stock limitado) el vendedor
 -- de una receta con stock limitado (Data/Sources.lua, lim) no cuenta: se lista como
 -- desactivado y la receta se consigue por misión o en la AH, si se puede
-function WP.RecipeSource(recipe, prices, noQuests, noLimited)
+-- Con `noVendors` (icono «Recetas de vendedor» desactivado) no cuenta ningún vendedor,
+-- de stock limitado o no (Discord: la ruta de Sastrería mandaba a Feralas a por Pattern:
+-- Azure Silk Cloak con todo desactivado). vendorsOff dice por qué: "all" o "limited"
+-- Con `noAH` (icono «Recetas de la Casa de Subastas» desactivado) el pergamino anunciado
+-- en la AH no cuenta (src.ahOff; src.ah sigue diciendo a cuánto está): Bruno no quería
+-- pasos de comprar Pattern: Wizardweave Robe en la AH
+function WP.RecipeSource(recipe, prices, noQuests, noLimited, noVendors, noAH)
   if not recipe.scroll then return nil end
   -- Se recalcula con otro escaneo, otro bando, el filtro de misiones o cuando Questie pasa a estar disponible
   local key = tostring(prices) .. (UnitFactionGroup("player") or "") .. tostring(WP.Available()) .. tostring(noQuests and true)
-    .. tostring(noLimited and true) .. (ES.repStamp or "")
+    .. tostring(noLimited and true) .. tostring(noVendors and true) .. tostring(noAH and true) .. (ES.repStamp or "")
   if sourceKey ~= key then sourceCache, sourceKey = {}, key end
   local cached = sourceCache[recipe.scroll]
   if cached then return WP.WithOwned(cached, recipe.scroll) end
@@ -677,15 +683,21 @@ function WP.RecipeSource(recipe, prices, noQuests, noLimited)
   end
   local item = ES.Data.ItemSources and ES.Data.ItemSources[recipe.scroll]
   src.limited = item and item.lim and src.vendors[1] ~= nil or nil
-  if src.vendors[1] and src.limited and noLimited then
-    src.vendorsOff = true
+  if src.vendors[1] and noVendors then
+    src.vendorsOff = "all"
+  elseif src.vendors[1] and src.limited and noLimited then
+    src.vendorsOff = "limited"
   elseif src.vendors[1] then
     src.options[#src.options + 1] = { kind = "vendor", cost = recipe.scrollPrice or 0,
       unknownPrice = not recipe.scrollPrice }
   end
   if ah and ah.minUnit then
     src.ah = { price = ah.minUnit, listings = ah.listings or 1 }
-    src.options[#src.options + 1] = { kind = "ah", cost = ah.minUnit }
+    if noAH then
+      src.ahOff = true
+    else
+      src.options[#src.options + 1] = { kind = "ah", cost = ah.minUnit }
+    end
   end
   -- La más barata; a igual precio, misión antes que vendedor antes que AH
   for _, o in ipairs(src.options) do

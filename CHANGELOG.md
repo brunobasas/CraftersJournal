@@ -1,6 +1,28 @@
 # Crafter's Journal
 
-## 0.77.1
+## 0.78.0
+
+- **Recipes from the latest WoW Forever patches.** The 9 December patch made 191 reputation recipes cheaper (Tailoring, Leatherworking, Blacksmithing, Enchanting and Engineering; the Runecloth Bag no longer needs dyes), and the 11 December hotfix lowered the herbs of 26 Alchemy recipes (flasks, elixirs, Major and Superior Mana Potion, Mighty Rage Potion...) and swapped Imbued Vial for Crystal Vial in 4 of them. Routes, Make money, Patterns and Favor now use the new reagents. Also fixed from earlier notes: SAF-T Tabs and SAF-T Copper Bomb need Linen Cloth, Skywall Souffle and Pincer Bites use Mild Spices, and Lich's Index Finger, Golem Heart, Maker's Spark, Essence of Anarchy, Undeath Engine and Bottled Screams sell to vendors for 50 s.
+
+- **Routes skip recipes that need a crafting station.** Recipes that need one of Forever's camp stations (Fermenter, Tanning Rack, Spinning Wheel, Loom, Master Forge...) or a station in a fixed place (Black Anvil, Moonwell...) are no longer used in routes or in Make money, not even to craft an intermediate. Before, an Alchemy route could send you to Felwood to craft Viridian Dye without the Fermenter it needs (CurseForge). Anvils, forges and cooking fires in towns are still used.
+
+- **Routes without recipe vendors.** Profession routes have a new icon, "Recipe vendors", next to the quest and limited-stock icons. Turned off, the route never sends you to a recipe vendor: it only uses the trainer, the Auction House (with the mailbox) and quests if those are on, and uses another recipe when a pattern is only sold by a vendor. Before, the limited-stock icon was the only one, so a Tailoring route with everything off could still send you from Stormwind to Feralas for Pattern: Azure Silk Cloak, which isn't limited stock (Discord). If the route stops early because what follows needs vendor patterns that aren't on the AH, it says so and points to the icon.
+
+- **Routes without AH recipes.** Another new icon, "AH recipes": turned off, the route never asks you to buy a pattern on the Auction House (it showed steps like buying Pattern: Wizardweave Robe for 25 g). It uses trainer, vendor or quest recipes (if their icons are on) or the ones you already carry, and another recipe otherwise. The recipe's tooltip still shows its AH price, marked as not used. If the route stops early because what follows is only on the AH, it says so and points to the icon.
+
+- **Investments: sales collected from the mailbox.** When you collect an AH sale from the mailbox for an item you have invested in (by hand, with "Open all" or with a mail addon), one window lists those sales with the quantity, total and cut from the invoice, ready to record in Investments. Sales of the same item are added up; you can correct them or untick them. Items not in your portfolio are never asked about. It can be turned off in the options ("Ask when collecting sales from the mailbox").
+
+- **The button above the Auction House only scans when needed.** It opens the addon and scans only if there are no prices or they are old; with recent prices it just opens the addon (scan anyway with Scan in the header). Above it you now see how old your prices are, and it glows when a scan would help. New options in /cj options, Auction House: "Scan when opening the addon from the AH" (Always, When needed, Never) and "Prices are old after" (1 h by default).
+
+- **Scans started by other addons say so.** When Auctionator or another addon (ForeverForge_Auction...) scans the Auction House, the addon still reads that scan, but the buttons now show who started it ("Auctionator · 5%") instead of looking like Crafter's Journal did. If Auctionator's automatic scan fires with recent prices, a small notice above the AH button explains how to turn it off in Auctionator's options (or hide the notice for good). The addon never changes Auctionator's settings.
+
+- **A scan no longer gets stuck.** If the auctions start arriving but never finish (another addon requesting Auction House data at the same time), the scan stops after 5 minutes with a message and the button is free again. Before, it could stay at "5%" until you closed the Auction House.
+
+- **Make money fixes.** In the window next to the profession, a long name ("10× Forceful Rugged Armor Kit") was covered by its profit; the name is now cut before the profit. The tab and that window now refresh together, so they always show the same batch. And the AH deposit is counted for 2 h auctions, the batch default, not 24 h: items worth a lot at the vendor (Turtle Scale Helm) were showing much less profit than they make.
+
+- **Buying vendor items sold in batches.** For items the vendor sells in fives (Empty Vial, Leaded Vial), the vendor window buys whole batches as before and, once it has checked in your session that the game sells single units, buys the rest one by one instead of a whole extra batch.
+
+- **Calculator: notes no longer cut off.** In the Calculator sheet, the note of an intermediate ("you buy it ready-made · not the cheapest") could end in "…" with a narrower window or in German, French or Russian. It now wraps onto a second line.
 
 - **Enchants show what they do again.** In the Patterns tab, hovering over the icon of an enchant (Enchant 2H Weapon - Major Spirit) showed nothing, because enchants don't create an item. It now shows the enchant's own tooltip, with what it does. Recipes that create an item still show the item. (Discord)
 

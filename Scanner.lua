@@ -32,6 +32,13 @@ local TIMEOUT = 120
 -- s que el número de subastas debe quedarse quieto para darlas por recibidas: el
 -- servidor las manda por tandas (un escaneo se quedó en 1024 justas con 2 s)
 local STABLE_SECONDS = 4
+-- (stuck-ah-scan) s como mucho esperando a que el número de subastas se quede quieto
+-- una vez que empiezan a llegar. Antes no había límite: si otro addon (ForeverForge)
+-- seguía moviendo la lista, el botón se quedaba en «5%» para siempre. Un escaneo
+-- completo tarda ~45 s en llegar
+local ARRIVE_LIMIT = 300
+-- Cada cuántos s se apunta en el registro cómo va la espera (para entender un atasco)
+local WAIT_LOG_EVERY = 30
 local SERVER_LIMIT = 15 * 60
 
 -- Límite del servidor: el de Forever no responde a un escaneo completo si el
@@ -107,9 +114,22 @@ function Scanner:ForeignSource()
   return self.source == "auctionator" and "auctionator" or "other"
 end
 
--- Nombre de quién lanzó el escaneo, para los botones: "Auctionator" u "Otro addon"
+-- Nombre de quién lanzó el escaneo, para los botones: "Auctionator", el nombre del addon
+-- que lo pidió (si se supo por la pila de la llamada: Scanner.CallerAddon) u "Otro addon"
 function Scanner.ForeignName(source)
-  return source == "auctionator" and "Auctionator" or L["Otro addon"]
+  if source == "auctionator" then return "Auctionator" end
+  return Scanner.foreignAddon or L["Otro addon"]
+end
+
+-- (name-foreign-scan-addon) ¿Qué addon hizo la llamada? Se busca en la pila (debugstack)
+-- la primera carpeta de Interface/AddOns que no sea la nuestra ni de Blizzard. nil si no
+-- se ve (p. ej. una macro o /run)
+function Scanner.CallerAddon(stack)
+  if type(stack) ~= "string" then return nil end
+  for name in stack:gmatch("[Ii]nterface[/\\][Aa]dd[Oo]ns[/\\]([^/\\]+)[/\\]") do
+    if name ~= "CraftersJournal" and not name:find("^Blizzard_") then return name end
+  end
+  return nil
 end
 
 -- Progreso del escaneo (0-1) para el botón de la cabecera: al pedir los datos,
@@ -120,7 +140,10 @@ local function SetProgress(p)
   if ES.OnScanProgress then ES:OnScanProgress(p) end
 end
 
-function Scanner:Start()
+-- `origin`: desde dónde se pidió («botón de la AH», «cabecera», «/cj scan»...), para el
+-- registro (open-ah-without-scan: saber quién lanzó un escaneo que no esperabas)
+function Scanner:Start(origin)
+  ES:ScanLog("Escanear pulsado: " .. tostring(origin or "?"))
   if self:IsBusy() then
     ES:Print(L["Ya hay un escaneo en curso."])
     return
@@ -317,8 +340,34 @@ function Scanner:NoteAuctionatorAutoscan()
   if not scan or stale then return end
   self.autoscanSaid = true
   ES:ScanLog(string.format("escaneo automático de Auctionator (cada %d min) con precios recientes: se avisa", minutes))
-  ES:Print(string.format(L["Auctionator escanea solo al abrir la Casa de Subastas (cada %d min), aunque los precios tienen menos de %d h. Si no lo quieres, desactiva su escaneo automático o sube el intervalo en sus opciones."],
-    minutes, math.floor(ES.SCAN_STALE / 3600)))
+  ES:Print(string.format(L["Auctionator escanea solo al abrir la Casa de Subastas (cada %d min), aunque los precios tienen menos de %s. Si no lo quieres, desactiva su escaneo automático o sube el intervalo en sus opciones."],
+    minutes, ES.ScanStaleText()))
+  -- (notify-auctionator-autoscan) Y un aviso en la AH, hasta que lo descartes
+  if ES.ShowAutoscanNotice then pcall(ES.ShowAutoscanNotice, ES, minutes) end
+end
+
+-- El comando de Auctionator (/atr o /auctionator): la clave de SlashCmdList que lo
+-- registró, o nil. Para abrir sus opciones sin tocarlas (notify-auctionator-autoscan)
+function Scanner.AuctionatorSlash()
+  if type(SlashCmdList) ~= "table" then return nil end
+  for key, fn in pairs(SlashCmdList) do
+    if type(fn) == "function" and type(key) == "string" then
+      for i = 1, 9 do
+        local cmd = _G["SLASH_" .. key .. i]
+        if cmd == nil then break end
+        cmd = tostring(cmd):lower()
+        if cmd == "/atr" or cmd == "/auctionator" then return key end
+      end
+    end
+  end
+  return nil
+end
+
+-- Abre las opciones de Auctionator con su propio comando («/atr config»). true si pudo
+function Scanner.OpenAuctionatorOptions()
+  local key = Scanner.AuctionatorSlash()
+  if not key then return false end
+  return (pcall(SlashCmdList[key], "config"))
 end
 
 -- Nombre de la opción de Auctionator que hace que su botón haga el escaneo completo, en
@@ -520,6 +569,10 @@ function Scanner:Begin(api, before, own)
   self.source = own and "own"
     or (self.viaAuctionator or (Scanner.HasAuctionator() and Scanner.AuctionatorScanning())) and "auctionator"
     or "other"
+  -- (name-foreign-scan-addon) el addon que lo pidió, si se supo
+  Scanner.foreignAddon = (not own and self.pendingCaller) or nil
+  if Scanner.foreignAddon == "Auctionator" and self.source == "other" then self.source = "auctionator" end
+  self.pendingCaller = nil
 
   ES:ScanLog((own and "pedido por el addon, API " or self.source == "auctionator" and "leyendo el escaneo de Auctionator, API "
     or "leyendo el escaneo de otro addon, API ") .. self.api)
@@ -527,7 +580,7 @@ function Scanner:Begin(api, before, own)
   self.scanID = (self.scanID or 0) + 1
   self.key = ES:RealmKey() -- AH en la que empezó el escaneo
   self.requestTime = time()
-  self.waited = 0
+  self.waited, self.waitLoggedAt = 0, nil
   self.gotEvent = false
   self.arrived = nil
   if own then
@@ -594,6 +647,16 @@ function Scanner:Begin(api, before, own)
       ES:ScanLog(string.format("sin respuesta del servidor en %d s (%d subastas)", elapsed, count))
       self:Abort(L["El servidor no respondió: solo permite un escaneo completo cada 15 min."])
       return
+    end
+    if self.arrived and elapsed >= ARRIVE_LIMIT then
+      ES:ScanLog(string.format("las subastas no dejan de cambiar en %d s (%d, antes %d): se deja", elapsed, count, before))
+      self:Abort(L["Las subastas no terminaron de llegar (otro addon puede estar pidiendo datos de la AH a la vez): vuelve a escanear cuando el botón lo permita."])
+      return
+    end
+    if elapsed > 0 and elapsed % WAIT_LOG_EVERY == 0 and elapsed ~= self.waitLoggedAt then
+      self.waitLoggedAt = elapsed
+      ES:ScanLog(string.format("esperando %d s: %d subastas (antes %d), %s, %s", elapsed, count, before,
+        self.arrived and "llegando" or "sin llegar", self.gotEvent and "con evento" or "sin evento"))
     end
     self.waited = elapsed
     SetProgress(WAIT_PROGRESS) -- el botón muestra los segundos de espera
@@ -1077,7 +1140,9 @@ end
 -- anota la barrera (el botón muestra la cuenta atrás real) y se leen esos mismos datos
 -- cuando lleguen (Begin). El que pide el propio addon en modo Crafter's Journal
 -- (ownRequest) no es de otro addon: lo sigue su Begin
-function Scanner:OnForeignScan(api)
+function Scanner:OnForeignScan(api, caller)
+  -- (name-foreign-scan-addon) quién llamó, para «ForeverForge · 5%» en vez de «Otro addon»
+  self.pendingCaller = caller
   if self.ownRequest or not ES.db then return end
   -- Dentro del límite del servidor (la petición anterior fue hace menos de 15 min) no
   -- va a responder: no se espera nada ni se mueve la cuenta atrás. Pasaba tras un
@@ -1106,7 +1171,7 @@ function Scanner:OnForeignScan(api)
     ES:RefreshScanButtons()
     return
   end
-  ES:ScanLog("otro addon pidió un escaneo completo (API " .. api .. ")")
+  ES:ScanLog("otro addon pidió un escaneo completo (API " .. api .. (caller and ", " .. caller or "") .. ")")
   if not self:IsBusy() then
     -- Lo que hay ahora, antes de que lleguen los datos nuevos (para no tomar por
     -- nuevas las subastas de un escaneo anterior)
@@ -1144,7 +1209,9 @@ function Scanner:InstallHooks()
     local gen = (self.replicateHook or 0) + 1
     self.replicateHook = gen
     hooksecurefunc(C_AuctionHouse, "ReplicateItems", function()
-      if gen == Scanner.replicateHook then Scanner:OnForeignScan("modern") end
+      if gen == Scanner.replicateHook then
+        Scanner:OnForeignScan("modern", Scanner.CallerAddon(debugstack and debugstack(2)))
+      end
     end)
     self.hookedReplicate = C_AuctionHouse.ReplicateItems
   end
@@ -1152,7 +1219,9 @@ function Scanner:InstallHooks()
     local gen = (self.queryHook or 0) + 1
     self.queryHook = gen
     hooksecurefunc("QueryAuctionItems", function(_, _, _, _, _, _, getAll)
-      if getAll and gen == Scanner.queryHook then Scanner:OnForeignScan("legacy") end
+      if getAll and gen == Scanner.queryHook then
+        Scanner:OnForeignScan("legacy", Scanner.CallerAddon(debugstack and debugstack(2)))
+      end
     end)
     self.hookedQuery = QueryAuctionItems
   end

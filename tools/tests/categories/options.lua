@@ -511,6 +511,51 @@ test("Modo seguro para mando: en la Casa de Subastas, desmarcado por defecto", f
   expect_eq(ES.db.gamepadSafe, nil, "desmarcada sigue guardada")
 end)
 
+-- (open-ah-without-scan) Bruno, 2026-12-10: elegir si el botón de la AH escanea siempre,
+-- si hace falta (por defecto) o nunca (escanear solo a mano)
+test("Escanear al abrir el addon desde la AH: selector en la Casa de Subastas, «Si hace falta» por defecto", function()
+  ES:OpenOptions("auction")
+  RunTimers()
+  local row
+  for _, cb in ipairs(ES:OptionsWindow().checks) do if cb.option.key == "ahButtonScan" then row = cb end end
+  row = expect(row, "la opción no está en la ventana")
+  expect_eq(row.label:GetText(), ES.L["Escanear al abrir el addon desde la AH"], "nombre")
+  expect_eq(row.select.value, "stale", "por defecto")
+  for _, b in ipairs(row.select.buttons) do
+    if b.value == "never" then b:GetScript("OnClick")(b) end
+  end
+  expect_eq(ES.db.ahButtonScan, "never", "no se guarda Nunca")
+  expect_eq(ES:AHButtonScanMode(), "never", "el modo no cambia")
+end)
+
+-- (choose-scan-stale-minutes) Bruno, 2026-12-11: a partir de cuántos minutos los precios
+-- están viejos (el botón de la AH escanea en «Si hace falta»); 60 por defecto
+test("Precios viejos a partir de: deslizador en la Casa de Subastas, 60 min por defecto, en gris con «Siempre»", function()
+  ES:OpenOptions("auction")
+  RunTimers()
+  local row
+  for _, cb in ipairs(ES:OptionsWindow().checks) do if cb.option.key == "scanStaleMinutes" then row = cb end end
+  row = expect(row, "la opción no está en la ventana")
+  expect(row.isSlider, "no es un deslizador")
+  expect_eq(row.label:GetText(), ES.L["Precios viejos a partir de"], "nombre")
+  expect_eq(row.value:GetText(), string.format(ES.L["%d h"], 1), "valor por defecto")
+  -- 90 min (5.º escalón): se guarda; 60 de nuevo: no se guarda nada
+  local steps = ES.CommunityPrices.STALE_STEPS
+  local i90
+  for i, v in ipairs(steps) do if v == 90 then i90 = i end end
+  row.Set(i90)
+  expect_eq(ES.db.scanStaleMinutes, 90, "no se guarda 90")
+  expect_eq(ES.CommunityPrices.StaleSeconds(), 90 * 60, "el corte no cambia")
+  expect_eq(row.value:GetText(), string.format(ES.L["%d h %d min"], 1, 30), "texto de 90 min")
+  for i, v in ipairs(steps) do if v == 60 then row.Set(i) end end
+  expect_eq(ES.db.scanStaleMinutes, nil, "60 se guarda")
+  -- Con «Siempre» no cuenta: en gris
+  ES.db.ahButtonScan = "always"
+  no_error(row.Refresh)
+  expect(not row.option.enabled(), "con Siempre no sale en gris")
+  ES.db.ahButtonScan = nil
+end)
+
 -- Modo de escaneo (General): sus dos casillas, Auctionator y Crafter's Journal
 local function ScanMode()
   ES:OpenOptions("general")

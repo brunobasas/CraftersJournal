@@ -613,9 +613,15 @@ function ES:CreateEarnPage(page)
   page.empty:SetWidth(600)
 
   ES.SafeRegister(page, "GET_ITEM_INFO_RECEIVED")
-  page:SetScript("OnEvent", function(self, _, itemID)
+  -- Lo que llevas cambia el lote (Earn:Ideas se vacía con cada cambio de bolsas): la
+  -- página abierta se repinta, como la ventana junto a la profesión. Antes se quedaba
+  -- con el lote de antes y las dos ventanas enseñaban lotes distintos (captura del
+  -- 11/12/2026: otras 8 recetas y otras cifras en cada una)
+  ES.SafeRegister(page, "BAG_UPDATE_DELAYED")
+  page:SetScript("OnEvent", function(self, event, itemID)
     -- (sin verse, nada: al abrirse se pinta entera, OnShow; y solo con los que faltaban)
-    if ES.UI.WaitingForItem(self, itemID) and not self.refreshQueued and self:IsVisible() then
+    local wanted = event == "BAG_UPDATE_DELAYED" or ES.UI.WaitingForItem(self, itemID)
+    if wanted and not self.refreshQueued and self:IsVisible() then
       self.refreshQueued = true
       C_Timer.After(0.5, function()
         self.refreshQueued = false
@@ -1032,4 +1038,17 @@ function ES:RenderEarn()
     or not res.scanTime and L["Escanea la AH para ver qué da beneficio."]
     or L["Ninguna receta que sabes da beneficio con los precios actuales."]) or "")
   ES.UI.RenderLines(page, lines)
+end
+
+-- La ventana junto a la profesión enseña el mismo lote (Earn:Ideas, una sola fuente):
+-- lo que cambia aquí (− / +, quitar una receta, el mínimo, empezar o dejar el lote)
+-- la repinta también, para que las dos digan siempre lo mismo
+do
+  local render = ES.RenderEarn
+  function ES:RenderEarn(...)
+    render(self, ...)
+    -- (solo con una profesión abierta: sin ella no sale y no hay nada que repintar)
+    local cw = self.CraftWindow
+    if cw and cw.Refresh and cw.ProfessionOpen and cw.ProfessionOpen() then cw:Refresh() end
+  end
 end

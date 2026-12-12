@@ -21,7 +21,7 @@ ES.AuctionSell = Sell
 local ROW_H, MAX_ROWS = 34, 12
 local SCROLL_W = 6 -- (la guía del desplazamiento, a la derecha de las filas)
 local WIDTH = 300
-local COST_W = 74 -- columna del valor a la derecha (hasta "99g 99s 99c")
+local COST_W = 74 -- columna del valor a la derecha (como mínimo: con uno más ancho, el nombre acaba antes)
 local GREEN = "|cff40ff40"
 
 local panel
@@ -78,7 +78,7 @@ function Sell.Post(itemID, n, unit, hours, done, warn)
       extra = 30, warn = warn,
       yes = L["Anunciar igual"], no = L["Escanear antes"],
       onYes = Post,
-      onNo = function() if ES.Scanner then ES.Scanner:Start() end end,
+      onNo = function() if ES.Scanner then ES.Scanner:Start("anunciar: Escanear antes") end end,
       closeOn = "AUCTION_HOUSE_CLOSED",
     })
     return
@@ -410,6 +410,7 @@ function Sell:Refresh()
       or string.format(L["Anuncias %d × %s · %d h"], e.ahN, ES.Money(e.listPrice), e.hours or 24)
     row.qty:SetText(qty .. (verdict and (ES.SEP .. verdict) or ""))
     row.cost:SetText(GREEN .. "+" .. ES.Money(e.ahN * (e.ahUnit or 0)) .. "|r")
+    ES.UI.NameBeforeValue(row.name, row, row.cost, 4, COST_W) -- (el nombre, antes del valor: no se montan)
     row:Show()
   end
   for k = #list + 1, #panel.rows do

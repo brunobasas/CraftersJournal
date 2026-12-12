@@ -17,7 +17,7 @@ local WIDTH = 300
 -- Separación del borde derecho de la ventana de la profesión: por ahí asoman sus
 -- pestañas laterales (una por profesión) y, pegada, la ventana las tapaba
 local SIDE_TABS_GAP = 44
-local COST_W = 74
+local COST_W = 74 -- (como mínimo: con un beneficio más ancho, el nombre acaba antes)
 local GREEN, GREY = "|cff40ff40", "|cff999999"
 
 local panel
@@ -27,6 +27,9 @@ local function ProfFrame()
   if TradeSkillFrame and TradeSkillFrame:IsShown() then return TradeSkillFrame end
   return nil
 end
+
+-- ¿Está abierta la ventana de una profesión? (sin ella no hay nada que repintar)
+function Craft.ProfessionOpen() return ProfFrame() ~= nil end
 
 -- Qué profesión está abierta (su clave en ES.Data) o nil. Primero lo que dice el
 -- juego (C_TradeSkillUI); si no, cuál de nuestras profesiones tiene más recetas en la
@@ -237,6 +240,7 @@ function Craft:Refresh()
       row.qty:SetText(step.sub or "")
       local profit = step.batchLine and tonumber(step.batchLine.profit)
       row.cost:SetText(profit and (GREEN .. "+" .. ES.Money(profit) .. "|r") or "")
+      ES.UI.NameBeforeValue(row.name, row, row.cost, 4, COST_W) -- (el nombre, antes del valor: no se montan)
       row:Show()
     else
     local e = idea.e
@@ -254,6 +258,10 @@ function Craft:Refresh()
         or string.format(L["vender al vendedor · invierte %s"], ES.Money(idea.invest or 0)))
     end
     row.cost:SetText(GREEN .. "+" .. ES.Money(idea.lotProfit or idea.profit or 0) .. "|r")
+    -- El beneficio, entero a la derecha; el nombre acaba antes de él y, si no cabe, se
+    -- corta con «…» (entero en el tooltip). Con 74 px fijos, «+11g 71s 40c» se montaba
+    -- encima de «Forceful Rugged Armor Kit» y tapaba el oro (captura del 11/12/2026)
+    ES.UI.NameBeforeValue(row.name, row, row.cost, 4, COST_W) -- (el nombre, antes del valor: no se montan)
     row:Show()
     end
   end

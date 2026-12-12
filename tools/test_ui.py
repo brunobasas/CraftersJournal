@@ -7518,11 +7518,12 @@ step("métodos de marcos que existen en el juego", function()
     SetValueStep SetVertexColor SetVerticalScroll SetWidth SetWordWrap StartMoving Stop
     StopMovingOrSizing UnlockHighlight UnregisterAllEvents UpdateScrollChildRect
     SetGradientAlpha SetRotation CreateMaskTexture AddMaskTexture SetMaxLines SetToplevel GetZoom
-    SetClampRectInsets GetRight RegisterUnitEvent GetChildren IsProtected
+    SetClampRectInsets GetRight RegisterUnitEvent GetChildren IsProtected GetUnboundedStringWidth
   ]]):gmatch("%a+") do REAL[name] = true end
   -- (SetGradientAlpha ya no existe en el cliente, pero solo se usa protegida con
   -- "elseif tex.SetGradientAlpha" para clientes viejos: HomeUI.lua. SetMaxLines, igual:
-  -- "if fs.SetMaxLines then", EarnUI.lua)
+  -- "if fs.SetMaxLines then", EarnUI.lua; GetUnboundedStringWidth, con GetStringWidth
+  -- de reserva: CalculatorUI.lua)
   local unknown = {}
   for k in pairs(MOCK_METHODS) do if not REAL[k] then unknown[#unknown + 1] = k end end
   table.sort(unknown)

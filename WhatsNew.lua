@@ -36,6 +36,19 @@ local SHOTS = "Interface\\AddOns\\CraftersJournal\\Media\\WhatsNew\\"
 ES.WHATS_NEW_SHOTS = SHOTS -- (las pruebas montan una versión con imágenes)
 ES.WHATS_NEW = {
   {
+    version = "0.78.0",
+    items = {
+      { icon = "Interface\\Icons\\INV_Potion_97", top = true, title = "Recetas del último parche de Forever",
+        text = "Rutas, Ganar dinero, la Colección y el Favor usan los reactivos nuevos: 191 recetas de reputación más baratas (9 dic) y 26 de Alquimia con menos hierbas (11 dic). Las rutas ya no usan recetas que piden una estación de campamento (Fermenter, Tanning Rack...)." },
+      { icon = "Interface\\Icons\\INV_Scroll_03", title = "Rutas sin recetas de vendedor ni de la AH",
+        text = "Dos iconos nuevos encima de la ruta: «Recetas de vendedor» y «Recetas de la Casa de Subastas». Desactivados, la ruta no te manda a un vendedor de recetas lejano ni te hace comprar pergaminos en la AH, y usa otra receta." },
+      { icon = "Interface\\Icons\\INV_Letter_15", title = "Ventas del correo a Inversiones",
+        text = "Al cobrar en el buzón ventas de la AH de objetos en los que tienes inversión, una ventana te deja apuntarlas en Inversiones con la cantidad, el total y la comisión de la factura." },
+      { icon = "Interface\\Icons\\INV_Misc_Spyglass_03", title = "Escanear solo si hace falta",
+        text = "El botón de encima de la AH dice cuánto tienen tus precios y solo escanea si son viejos. Los escaneos de otros addons dicen quién los lanzó. En /cj opciones, Casa de Subastas, eliges cuándo escanea y a partir de cuánto son viejos los precios." },
+    },
+  },
+  {
     version = "0.77.1",
     items = {
       { icon = "Interface\\Icons\\Trade_Engraving", title = "Los encantamientos dicen qué hacen",

@@ -423,6 +423,14 @@ local cache
 -- `keepMarket`: solo las ideas (bolsas, cantidades); sin él, todo (aprendes una receta,
 -- escaneo nuevo...)
 local marketMemo = {}
+-- Horas de las subastas con las que se descuenta el depósito: las del lote (el asistente
+-- anuncia a ES.Assistant.BatchHours(), 2 h por defecto). Antes eran siempre 24 h: el
+-- depósito salía 12 veces el que pagas y el beneficio de lo que vale mucho en el
+-- vendedor (Turtle Scale Helm, 77s 80c: 46s 68c de depósito por casco) salía bajo
+function Earn.DepositHours()
+  local A = ES.Assistant
+  return A and A.BatchHours and A.BatchHours() or 24
+end
 ES.MemPart("Ganar dinero: ideas y costes por profesión", function() return { cache, marketMemo } end)
 function Earn:Clear(keepMarket)
   cache = nil
@@ -435,7 +443,8 @@ local function RecipeMarketFor(profKey, data, scan)
   -- recipe-requirements); lo desbloqueado va en la clave
   local settings = ES.db.prof and ES.db.prof[profKey]
   local noQuests = settings and settings.useQuests == false or nil
-  local key = table.concat({ scan and scan.time or 0, ES:RealmKey(), ES.repStamp or "", tostring(ES:IsNeutralAH()),
+  local hours = Earn.DepositHours()
+  local key = table.concat({ scan and scan.time or 0, ES:RealmKey(), ES.repStamp or "", tostring(ES:IsNeutralAH()), hours,
     ES.Market:Index().stamp or "", ES.SpecStamp and ES:SpecStamp() or "", tostring(noQuests),
     ES.Planner.UnlockStamp(data) }, ":")
   local m = marketMemo[profKey]
@@ -444,7 +453,7 @@ local function RecipeMarketFor(profKey, data, scan)
     return m.entries, m.ctx
   end
   local entries, ctx = ES.Planner:RecipeMarket(data, {
-    hours = 24, neutral = ES:IsNeutralAH(), noQuests = noQuests,
+    hours = hours, neutral = ES:IsNeutralAH(), noQuests = noQuests,
     sourcedScrolls = ES.Waypoints.SOURCED_PROFESSIONS[profKey] or nil,
     -- Lo intermedio, solo con recetas que sabes: lo que no sepas hacer se compra hecho
     knownProducers = true,
@@ -848,7 +857,7 @@ function Earn:Ideas()
   local scan = ES:CurrentScan()
   local minLine, margin = Earn.MinLine(), Earn.Margin()
   local stamp = table.concat({ scan and scan.time or 0, ES:RealmKey(), ES.repStamp or "", minLine, Earn.MinText(),
-    ES.SpecStamp and ES:SpecStamp() or "" }, ":")
+    ES.SpecStamp and ES:SpecStamp() or "", Earn.DepositHours() }, ":")
   -- (y si una con enfriamiento ya está lista desde entonces, otra vez)
   if cache and cache.stamp == stamp and not (cache.cdNext and time() >= cache.cdNext) then return cache end
   local res = { stamp = stamp, ideas = {}, avoided = {}, vendor = {}, learnable = {}, scanTime = scan and scan.time, profs = Earn.MyProfessions(), known = 0,

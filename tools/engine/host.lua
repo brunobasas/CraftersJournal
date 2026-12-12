@@ -172,7 +172,9 @@ end
 --   steps    = { { id, name, from, to, crafts, fee, learn = de dónde se aprende, output, total } }
 --   ranks    = { { cap, fee, skill } }                  rangos que hay que entrenar
 --   shopping = { { itemID, name, quantity, source = "ah" | "vendor", unit, total } }
---   crafted  = { { itemID, name, quantity, recipe, from } }   lo que se fabrica por el camino
+--   crafted  = { { itemID, name, quantity, recipe, from, owned } }   lo que se fabrica por el camino
+--              (quantity: las que hay que fabricar; owned: las que salen de tus bolsas; total: lo
+--              que piden los pasos, como la fila del addon; have: lo que llevas)
 -- (cobre redondeado; los nombres, en inglés: los datos)
 function host.Summary(plan)
   local function round(x) return type(x) == "number" and math.floor(x + 0.5) or x end
@@ -196,7 +198,11 @@ function host.Summary(plan)
   local crafted = {}
   for _, c in ipairs(plan.crafted or {}) do
     crafted[#crafted + 1] = { itemID = c.itemID, name = names[c.itemID], quantity = c.quantity,
-      recipe = c.recipe and c.recipe.id, from = c.from }
+      recipe = c.recipe and c.recipe.id, from = c.from, owned = c.owned,
+      -- Como la fila «Fabrica 477× Bolt of Runecloth» del addon: lo que piden los pasos (en
+      -- fabricaciones enteras, «502 en total») y lo que llevas («tienes 25»)
+      total = ES.Planner.CraftedStepsTotal and ES.Planner.CraftedStepsTotal(plan, c.itemID) or nil,
+      have = ES:ItemCount(c.itemID) }
   end
   -- (plan.crafted sale en el orden de una tabla: aquí, por nivel y objeto)
   table.sort(crafted, function(x, y)

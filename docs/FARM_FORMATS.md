@@ -102,6 +102,10 @@ CraftersJournalCommunity = {
       lootsPerHour = 52.3,       -- opcional: ventanas de botín por hora (para el % por despojo)
       items = { { 8170, 41.2 }, { 8169, 3.1 } },  -- { id de objeto, unidades por hora }
       mobs = { { 2731, 30.5 }, { 2732, 12 } },     -- opcional: { npcID, despojos por hora }
+      also = { "skinning" },                       -- opcional: otras actividades de los mismos tramos
+      samples = {                                  -- opcional: las sesiones del farmeo (como mucho 30)
+        { day = 1795996800, level = 52, seconds = 3600, moneyPerHour = 1650, items = { { 8170, 40 } } },
+      },
     },
   },
 }
@@ -113,13 +117,15 @@ Cómo lo lee el addon (`FarmData.Read`):
 - `v` mayor que la que entiende (1): no enseña nada y pide actualizar Crafter's Journal.
 - Un farmeo sin `mapID` mayor que 0 o con una `activity` que no es de la lista se salta; lo mismo un objeto que no sea `{ número, número }`. Lo demás se ve.
 - Enseña **exactamente** los farmeos de `farms`. Si son menos que `total`, dice cuántos más hay.
-- `sharing` falso y `farms` vacío: pide activar compartir en la app.
+- `sharing` no cambia nada (enlazar la app es compartir): con `farms` vacío dice que aún no hay farmeos.
 - `generated` de hace más de 7 días: se ven igual, con un aviso de cuántos días tienen.
 - El oro por hora de cada farmeo lo calcula el addon con los precios del jugador (`moneyPerHour` más unidades por hora por el valor de cada objeto): el servidor no necesita precios.
 - El nombre de la zona sale de `mapID` en el idioma del juego.
 - La saturación de cada spot (tarjetas de la pestaña Farmeo) sale de `crowd` si viene (lo calcula el servidor con las sesiones subidas que se solapan: con n(t) jugadores en el spot, ∫n² / ∫n − 1, es decir, con cuántos otros coincides de media mientras farmeas allí; 0 = siempre solo; llega por A4 y la app lo copia a A3); si no, de `hours / 168` (horas de la semana entre las horas que tiene la semana). Las dos cuentan solo a los que usan la app: sirven para comparar spots. Niveles: menos de 0,5 libre, menos de 1,5 tranquila, menos de 3 concurrida y desde 3 saturada (`FarmData.SATURATION`). `crowd` es un campo nuevo que no cambia los de antes: no sube `v`, y un archivo sin él se lee igual.
 - `lootsPerHour` (opcional, número mayor o igual que 0): ventanas de botín por hora de las sesiones subidas del spot (la suma de `loots` de A1 entre las horas). La vista de detalle de un spot saca de ahí el % aproximado de cada objeto por despojo: sus unidades por hora entre `lootsPerHour`, × 100, hasta 100. Sin él, o roto, ese % sale como «—» (o con tus sesiones, si las tienes allí). Como `crowd`, es un campo nuevo: no sube `v`.
-- `mobs` (opcional, solo spots de bichos, desuello y robo): `{ { npcID, despojos por hora }, ... }`, las criaturas que la comunidad despoja en el spot (el servidor junta los `mobs` de A1 de las sesiones publicadas: media recortada por cuenta, como los objetos, y como mucho 12). Un par que no sea `{ número > 0, número > 0 }` se salta. Si no tienes sesiones tuyas con bichos en ese spot, el detalle enseña estas criaturas con sus anillos en el mapa y sus despojos por hora; con las tuyas, mandan las tuyas. Campo nuevo: no sube `v`.
+- `mobs` (opcional, solo spots de bichos, desuello y robo): `{ { npcID, despojos por hora }, ... }`, las criaturas que la comunidad despoja en el spot (el servidor junta los `mobs` de A1 de las sesiones publicadas: media recortada por cuenta, como los objetos, y como mucho 12). Un par que no sea `{ número > 0, número > 0 }` se salta. Si no tienes sesiones tuyas con bichos en ese spot, el detalle enseña estas criaturas con sus pines en el mapa y sus despojos por hora; con las tuyas, mandan las tuyas. Campo nuevo: no sube `v`.
+- `also` (opcional, farm-combined-activities / farm-cards-like-web): las otras actividades que se hacen en los mismos tramos que la del farmeo, de la que más horas comparte a la que menos. Una entra si los tramos que la tienen suman al menos el 25 % de las horas del farmeo. Lo que no sea una actividad conocida, la propia o una repetida se salta. La tarjeta pinta un icono por actividad y «Desuello + Bichos». En «Mis farmeos», lo mismo sale de tus tramos. Va igual en A4. Campo nuevo: no sube `v`.
+- `samples` (opcional, farm-samples-in-addon): las sesiones que forman el farmeo, las mismas que cuenta el servidor para la media (sin grupo ni instancia, de los últimos 180 días), de la más reciente a la más antigua y **como mucho 30** (las más recientes), para no engordar el archivo. Cada una: `day` (inicio del día UTC en que empezó, sin hora), `level` (nivel del personaje), `seconds` (segundos de los tramos que cuentan), `moneyPerHour` (cobre por hora de dinero suelto) e `items` = `{ { itemID, unidades por hora }, ... }` (los que más salen, **como mucho 8**). No llevan cuenta, personaje, reino ni clase. Va igual en A4 (JSON `[{ "day", "level", "seconds", "moneyPerHour", "items": [[id, porHora]] }]`); la app descarta las que no tengan la forma (día entero ≥ 0, nivel entero ≥ 1, segundos enteros > 0, dinero ≥ 0) y los objetos que no sean `{ entero > 0, número > 0 }`. El addon hace lo mismo al leer. El detalle de un spot de la comunidad las enseña en «Muestras (N)»: día, nivel, duración, oro por hora (dinero más objetos con tus precios, sin los raros del farmeo, como la media) y lo que más cayó; por oro por hora o por fecha, de 10 en 10, con «Lo normal: de X a Y por hora» (con 4 o más, las que se salen 1,5 veces el rango intercuartílico van marcadas y no cuentan en el rango; como la web). Sin muestras, no sale la sección. Campo nuevo: no sube `v`.
 
 Ningún texto de esta parte lleva enlaces, precios ni peticiones de pago (política de addons de Blizzard).
 

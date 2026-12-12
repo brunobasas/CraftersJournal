@@ -884,7 +884,10 @@ function ES:RefreshScanButtons()
   if busy and foreign then
     local pct = string.format("%d%%", math.floor((self.Scanner.progress or 0) * 100))
     local who = self.Scanner.ForeignName(foreign)
-    progress = who .. ES.SEP .. pct
+    -- (el botón de la cabecera mide 120 px: «ForeverForge_Auction · 5%» se salía; el
+    -- nombre entero va en el tooltip y en el botón de la AH, que es más ancho)
+    local short = #who > 12 and (who:sub(1, 11) .. "…") or who
+    progress = short .. ES.SEP .. pct
     ahProgress = string.format(L["Leyendo el escaneo de %s: %s"], who, pct)
   elseif busy then
     progress = string.format("%d%%", math.floor((self.Scanner.progress or 0) * 100))
@@ -911,7 +914,10 @@ function ES:RefreshScanButtons()
     -- (CurseForge: con la cuenta atrás en gris no había forma de abrirlo desde la AH).
     -- La opción de esconder el botón Escanear no le afecta (solo la cabecera)
     ahButton:SetEnabled(self:IsAuctionHouseOpen())
-    ahButton:SetText(ahProgress or progress and ("Crafter's Journal: " .. progress) or L["Crafter's Journal: Escanear"])
+    local _, _, stale = self:ScanFreshness()
+    ahButton:SetText(ahProgress or progress and ("Crafter's Journal: " .. progress)
+      or (self:AHButtonScanMode() ~= "never" and (stale or self:AHButtonScanMode() == "always")
+        and L["Crafter's Journal: Escanear"] or "Crafter's Journal"))
     self:RefreshScanNeed(enabled)
   end
   self:UpdatePostStatus()
@@ -1016,18 +1022,28 @@ function ES:OnAuctionHouseShow()
     ahButton = CreateFrame("Button", "CraftersJournalAHButton", ahFrame, "UIPanelButtonTemplate")
     ahButton:SetSize(280, 24)
     ahButton:SetPoint("BOTTOMRIGHT", ahFrame, "TOPRIGHT", 0, 2)
-    -- Abre el addon siempre; escanea solo si se puede (sin escaneo en curso ni el
-    -- límite de 15 min del servidor). Si no, se abre con los últimos precios
+    -- Abre el addon siempre; escanea solo si hace falta y se puede (ES:AHButtonScans:
+    -- precios de más de 2 h o ninguno, sin escaneo en curso ni el límite de 15 min).
+    -- Con precios recientes solo abre el addon (open-ah-without-scan: Bruno lo pulsaba
+    -- para abrir el addon y lanzaba un escaneo con precios de 20 min de la app)
     ahButton:SetScript("OnClick", function()
       ES:ShowMainFrame()
-      if not ES.Scanner:IsBusy() and ES.Scanner:SecondsUntilNextScan() == 0 then
-        ES.Scanner:Start()
+      if ES:AHButtonScans() then
+        ES.Scanner:Start("botón de la AH")
       end
     end)
     ahButton:SetScript("OnEnter", function(self)
       GameTooltip:SetOwner(self, "ANCHOR_TOP")
       GameTooltip:AddLine("Crafter's Journal")
-      GameTooltip:AddLine(L["Descarga todas las subastas y muestra el análisis."], 1, 1, 1, true)
+      local _, _, stale = ES:ScanFreshness()
+      local mode = ES:AHButtonScanMode()
+      if mode == "never" then
+        GameTooltip:AddLine(L["Abre Crafter's Journal. Para escanear, usa Escanear en la cabecera del addon (lo has elegido en las opciones)."], 1, 1, 1, true)
+      elseif stale or mode == "always" then
+        GameTooltip:AddLine(L["Descarga todas las subastas y muestra el análisis."], 1, 1, 1, true)
+      else
+        GameTooltip:AddLine(L["Abre Crafter's Journal. Con precios recientes no escanea: si quieres escanear igual, usa Escanear en la cabecera del addon."], 1, 1, 1, true)
+      end
       local wait = not ES.Scanner:IsBusy() and ES.Scanner:SecondsUntilNextScan() or 0
       local problem = ES.Scanner.AuctionatorProblem()
       if wait > 0 then
@@ -1073,14 +1089,60 @@ function ES:OnAuctionHouseShow()
   if self.SetupAuctionPanel then self:SetupAuctionPanel(ahFrame) end
 end
 
+-- (notify-auctionator-autoscan) Aviso encima del botón de la AH cuando salta el escaneo
+-- automático de Auctionator con precios recientes (Scanner:NoteAuctionatorAutoscan, una
+-- vez por sesión): cómo quitarlo, un botón a sus opciones y «No volver a mostrar»
+-- (ES.db.noAutoscanNotice). No cambia nada de Auctionator
+function ES:ShowAutoscanNotice(minutes)
+  if not self.db or self.db.noAutoscanNotice or not ahButton then return end
+  local n = self.autoscanNotice
+  if not n then
+    n = CreateFrame("Frame", "CraftersJournalAutoscanNotice", ahButton:GetParent())
+    n:SetSize(300, 96)
+    n:SetPoint("BOTTOMRIGHT", ahButton, "TOPRIGHT", 0, 18) -- (encima del texto de los precios)
+    n:SetFrameStrata("DIALOG")
+    local bg = n:CreateTexture(nil, "BACKGROUND")
+    bg:SetAllPoints(n)
+    bg:SetColorTexture(0.05, 0.04, 0.02, 0.92)
+    n.text = n:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+    n.text:SetPoint("TOPLEFT", n, "TOPLEFT", 8, -8)
+    n.text:SetPoint("TOPRIGHT", n, "TOPRIGHT", -24, -8)
+    n.text:SetJustifyH("LEFT")
+    local close = CreateFrame("Button", nil, n, "UIPanelCloseButton")
+    close:SetPoint("TOPRIGHT", n, "TOPRIGHT", 2, 2)
+    close:SetScript("OnClick", function() n:Hide() end)
+    n.close = close
+    n.options = CreateFrame("Button", nil, n, "UIPanelButtonTemplate")
+    n.options:SetSize(170, 22)
+    n.options:SetPoint("BOTTOMLEFT", n, "BOTTOMLEFT", 6, 6)
+    n.options:SetText(L["Abrir opciones de Auctionator"])
+    n.options:SetScript("OnClick", function()
+      ES.Scanner.OpenAuctionatorOptions()
+      n:Hide()
+    end)
+    n.never = CreateFrame("Button", nil, n, "UIPanelButtonTemplate")
+    n.never:SetSize(116, 22)
+    n.never:SetPoint("BOTTOMRIGHT", n, "BOTTOMRIGHT", -6, 6)
+    n.never:SetText(L["No volver a mostrar"])
+    n.never:SetScript("OnClick", function()
+      ES.db.noAutoscanNotice = true
+      n:Hide()
+    end)
+    self.autoscanNotice = n
+  end
+  n.text:SetText(string.format(L["Auctionator escanea solo al abrir la Casa de Subastas (cada %d min). Con Crafter's Journal no hace falta: escanea cuando quieras con su botón. Para quitarlo: /atr config y desmarca su escaneo automático."], minutes or 15))
+  if self.Scanner.AuctionatorSlash() then n.options:Show() else n.options:Hide() end
+  n:Show()
+end
+
 -- Escanear es voluntario (voluntary-ah-scan): encima del botón de la AH, de dónde salen
 -- los precios y cuánto tienen; el botón brilla solo si no hay precios o tienen más de
--- 2 h (ES.SCAN_STALE) y se puede escanear ya (canScan: sin escaneo en curso ni cuenta atrás)
+-- lo elegido en las opciones (ES:ScanFreshness) y se puede escanear ya (canScan: sin escaneo en curso ni cuenta atrás)
 function ES:RefreshScanNeed(canScan)
   if not ahButton or not ahButton.ageText then return end
   local scan, _, stale = self:ScanFreshness()
   ahButton.ageText:SetText(scan and self.CommunityPrices.SourceText(scan) or L["Sin precios de esta Casa de Subastas"])
-  local glow = (stale and canScan) and true or false
+  local glow = (stale and canScan and self:AHButtonScanMode() ~= "never") and true or false
   if glow ~= ahButton.stale then
     ahButton.stale = glow
     if glow then
@@ -1096,6 +1158,22 @@ end
 
 -- En el tooltip de los botones de escanear: si hace falta escanear y, si Auctionator
 -- escanea solo al abrir la AH, que lo hace (sin cambiar nada suyo)
+-- (open-ah-without-scan) ¿El botón de encima de la AH escanea al pulsarlo? Solo si hace
+-- falta (sin precios o de más de 2 h) y se puede (sin escaneo en curso ni cuenta atrás)
+-- La opción «Escanear al abrir el addon desde la AH»: "always", "stale" (por defecto) o "never"
+function ES:AHButtonScanMode()
+  local v = self.db and self.db.ahButtonScan
+  return (v == "always" or v == "never") and v or "stale"
+end
+
+function ES:AHButtonScans()
+  if self.Scanner:IsBusy() or self.Scanner:SecondsUntilNextScan() > 0 then return false end
+  local mode = self:AHButtonScanMode()
+  if mode == "always" then return true elseif mode == "never" then return false end
+  local _, _, stale = self:ScanFreshness()
+  return stale and true or false
+end
+
 -- (show-whose-ah-scan) Mientras se lee el escaneo de otro addon: que no es nuestro
 function ES:AddForeignScanTooltip()
   local foreign = self.Scanner:ForeignSource()
@@ -1113,7 +1191,7 @@ function ES:AddScanNeedTooltip()
   elseif stale then
     GameTooltip:AddLine(string.format(L["Precios de %s: escanea para actualizarlos."], ES.TimeAgo(scan.time)), 1, 0.82, 0, true)
   else
-    GameTooltip:AddLine(string.format(L["Los precios tienen menos de %d h: no hace falta escanear."], math.floor(ES.SCAN_STALE / 3600)),
+    GameTooltip:AddLine(string.format(L["Los precios tienen menos de %s: no hace falta escanear."], ES.ScanStaleText()),
       0.5, 1, 0.5, true)
   end
   local minutes = self.Scanner.AuctionatorAutoscan()

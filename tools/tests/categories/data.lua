@@ -307,7 +307,7 @@ test("recetas con reactivos nuevos de Forever: Data/*.lua lleva los de reagent_c
     end
   end
   f:close()
-  expect(n >= 195, "reagent_changes.csv: %d filas", n)
+  expect(n >= 221, "reagent_changes.csv: %d filas", n)
   Report(bad, "recetas con los reactivos de antes del parche")
   -- Ejemplos: la Runecloth Bag ya no pide tintes; el Pristine Circlet, sin Greater Astral
   -- Essence; las SAF-T Tabs, Linen Cloth en vez de Linen Cloak (25 nov)
@@ -317,6 +317,11 @@ test("recetas con reactivos nuevos de Forever: Data/*.lua lleva los de reagent_c
     expect(rq[1] ~= 11082, "Pristine Circlet sigue pidiendo Greater Astral Essence")
   end
   expect_eq(ES.Data.Engineering.recipes[1266893].r[1][1], 2589, "SAF-T Tabs: Linen Cloth")
+  -- Hotfix del 11 dic: frascos y elixires de alquimia más baratos (Flask of the Titans: 20
+  -- Gromsblood y 6 Stonescale Oil) y Crystal Vial en vez de Imbued Vial (Elixir of Sages)
+  local titans = ES.Data.Alchemy.recipes[17635].r
+  expect_eq(titans[1][2] .. "/" .. titans[2][2], "20/6", "Flask of the Titans: Gromsblood/Stonescale Oil")
+  expect_eq(ES.Data.Alchemy.recipes[1250787].r[3][1], 8925, "Elixir of Sages: Crystal Vial")
   -- Lo que paga el vendedor (7 dic): Lich's Index Finger y compañía, 50 s
   for _, id in ipairs({ 273125, 273127, 273128, 273129, 273130, 273131 }) do
     expect_eq(ES.Data.SellPrices[id], 5000, "precio de venta de " .. id)
@@ -636,9 +641,34 @@ test("la prueba de los colores detecta una receta desordenada", function()
   expect(found and not ok, "no se detectó la receta desordenada")
 end, { boot = false })
 
+-- Data/MapOverlays.lua (tools/gen_map_overlays.py): las capas de exploración de los mapas
+-- de zona, para pintar el mapa de Farmeo sin niebla de guerra
+test("MapOverlays: va en el .toc y tiene las zonas de farmeo con sus piezas completas", function()
+  local f = assert(io.open(ADDON_DIR .. "/CraftersJournal.toc", "r"))
+  local toc = f:read("*a")
+  f:close()
+  expect(toc:find("Data\\MapOverlays.lua", 1, true), "Data\\MapOverlays.lua no está en el .toc")
+  local data = ES.Data.MapOverlays
+  expect(type(data) == "table" and data[1446] and data[1451], "sin las capas de Tanaris y Silithus")
+  local maps, layers, bad = 0, 0, 0
+  for mapID, list in pairs(data) do
+    maps = maps + 1
+    expect(ES.Data.FarmSpawns[mapID], "capas de un mapa que no es de farmeo: %d", mapID)
+    for _, o in ipairs(list) do
+      layers = layers + 1
+      local cols, rows = math.ceil(o[1] / 256), math.ceil(o[2] / 256)
+      if #o - 4 ~= cols * rows or o[3] < 0 or o[4] < 0 or o[3] + o[1] > 1024 or o[4] + o[2] > 768 then bad = bad + 1 end
+      for i = 5, #o do if type(o[i]) ~= "number" or o[i] <= 0 then bad = bad + 1 end end
+    end
+  end
+  expect_eq(bad, 0, "capas con piezas de menos, sin archivo o fuera del mapa")
+  expect(maps >= 40 and layers > 300, "%d mapas, %d capas", maps, layers)
+  note("%d mapas, %d capas de exploración", maps, layers)
+end, { boot = false })
+
 -- Data/FarmSpawns.lua (tools/gen_farm_spawns.py): dónde salen los bichos y nodos de lo
 -- que se farmea, para el mapa grande de la vista de detalle de Farmeo
-test("FarmSpawns: va en el .toc y cada círculo está dentro del mapa", function()
+test("FarmSpawns: va en el .toc y cada sitio está dentro del mapa", function()
   local f = assert(io.open(ADDON_DIR .. "/CraftersJournal.toc", "r"))
   local toc = f:read("*a")
   f:close()
@@ -646,7 +676,7 @@ test("FarmSpawns: va en el .toc y cada círculo está dentro del mapa", function
   local spawns, drops = ES.Data.FarmSpawns, ES.Data.FarmDrops
   expect(type(spawns) == "table" and next(spawns), "sin ES.Data.FarmSpawns")
   expect(type(drops) == "table" and next(drops), "sin ES.Data.FarmDrops")
-  local zones, mobs, circles, bad = 0, 0, 0, 0
+  local zones, mobs, points, bad = 0, 0, 0, 0
   local where = { npc = {}, obj = {} }
   for mapID, zone in pairs(spawns) do
     zones = zones + 1
@@ -658,18 +688,22 @@ test("FarmSpawns: va en el .toc y cada círculo está dentro del mapa", function
         where[kind][id] = true
         expect(type(e[1]) == "string" and e[1] ~= "", "%s %d sin nombre", kind, id)
         expect(type(e[2]) == "number" and type(e[3]) == "number" and e[3] >= e[2], "%s %d: niveles %s-%s", kind, id, tostring(e[2]), tostring(e[3]))
-        local flat = e[4]
-        expect(type(flat) == "table" and #flat > 0 and #flat % 3 == 0, "%s %d: círculos", kind, id)
-        expect(#flat <= 8 * 3, "%s %d en %d: más de 8 círculos", kind, id, mapID)
-        for i = 1, #flat, 3 do
-          circles = circles + 1
-          local x, y, r = flat[i], flat[i + 1], flat[i + 2]
-          if not (x >= 0 and x <= 1 and y >= 0 and y <= 1 and r > 0 and r <= 0.25) then bad = bad + 1 end
+        -- (los sitios exactos, 4 caracteres cada uno; FarmData.Points los descodifica)
+        local raw = e[4]
+        expect(type(raw) == "string" and #raw > 0 and #raw % 4 == 0 and not raw:find("[^%w%+%-]"),
+          "%s %d: sitios mal codificados", kind, id)
+        local flat = ES.FarmData.Points(raw)
+        expect_eq(#flat, #raw / 2, string.format("%s %d: sitios descodificados", kind, id))
+        for i = 1, #flat, 2 do
+          points = points + 1
+          local x, y = flat[i], flat[i + 1]
+          if not (x >= 0 and x <= 1 and y >= 0 and y <= 1) then bad = bad + 1 end
         end
       end
     end
   end
-  expect_eq(bad, 0, "círculos fuera del mapa o sin radio")
+  expect_eq(bad, 0, "sitios fuera del mapa")
+  expect(points > 90000, "sitios: %d (QuestieDB tiene unos 97 000)", points)
   -- Cada criatura o nodo de FarmDrops sale en alguna zona
   local missing = {}
   for itemID, d in pairs(drops) do
@@ -693,8 +727,8 @@ test("FarmSpawns: va en el .toc y cada círculo está dentro del mapa", function
   local size = fs:seek("end")
   fs:close()
   expect(size < 900 * 1024, "Data/FarmSpawns.lua pesa %d KB", math.floor(size / 1024))
-  note("%d zonas, %d bichos y nodos (%d criaturas sin objetos de comercio), %d círculos, %d KB",
-    zones, mobs, others, circles, math.floor(size / 1024))
+  note("%d zonas, %d bichos y nodos (%d criaturas sin objetos de comercio), %d sitios, %d KB",
+    zones, mobs, others, points, math.floor(size / 1024))
   -- (la mena de cobre sale de vetas, no del botín del mundo)
   expect(drops[2770] and drops[2770].obj and not drops[2770].npc, "Copper Ore: vetas, sin las 782 criaturas")
 end, { boot = false })

@@ -682,6 +682,14 @@ test("tus escaneos: 21 días de 2.150 objetos caben en 1 MB", function()
     return { time = NOW - ago * DAY, items = items }
   end
   ES.db.investPrices = nil
+  -- (la tabla de cadenas de Lua dobla su tamaño al pasar de 65.536, 131.072... cadenas: si
+  -- se pasa durante la medida, suma 512 KB que no son de los escaneos. Pasaba según cuántas
+  -- cadenas tuvieran los datos cargados, p. ej. los sitios de Data/FarmSpawns.lua. Se
+  -- agranda antes de medir: al recoger la basura no encoge mientras tenga más de 1/4 lleno)
+  do
+    local tmp = {}
+    for i = 1, 80000 do tmp[i] = "cj-strtab-" .. i end
+  end
   collectgarbage("collect")
   local before = collectgarbage("count")
   -- (lo que cuesta apuntar un escaneo: miles de instrucciones, que no dependen del equipo;
@@ -1564,20 +1572,21 @@ test("cartera: otro ruleset, otra cartera, y la pestaña se pone al día", funct
 end)
 ---------------------------------------------------------------------------
 -- Fabricar con materiales de la cartera (Invest:Craft): Flask of the Titans
--- (30 Gromsblood, 10 Stonescale Oil, 1 Black Lotus y 1 Crystal Vial)
+-- (20 Gromsblood, 6 Stonescale Oil, 1 Black Lotus y 1 Crystal Vial)
 ---------------------------------------------------------------------------
+-- Flask of the Titans: 20 Gromsblood y 6 Stonescale Oil desde el hotfix del 11 dic 2026
 local GROMS, OIL, VIAL, TITANS, TITANS_SPELL = 8846, 13423, 8925, 13510, 17635
-local TITANS_COST = 18 * G + 1 * S -- (30 x 50s + 10 x 20s + Black Lotus a 1g + vial a 1s)
+local TITANS_COST = 12 * G + 21 * S -- (20 x 50s + 6 x 20s + Black Lotus a 1g + vial a 1s)
 
 local function PartOf(plan, item)
   for _, p in ipairs(plan.parts) do if p.item == item then return p end end
 end
 
--- La fabricación del ejemplo: 30 Gromsblood a 50s y 10 Stonescale Oil a 20s en la
+-- La fabricación del ejemplo: 20 Gromsblood a 50s y 6 Stonescale Oil a 20s en la
 -- cartera, Black Lotus y vial de fuera a 1g y 1s
 local function CraftTitans(extra)
-  Buy(GROMS, 30, 50 * S)
-  Buy(OIL, 10, 20 * S)
+  Buy(GROMS, 20, 50 * S)
+  Buy(OIL, 6, 20 * S)
   local ok, plan = ES.Invest:Craft(TITANS, nil, 1, nil, extra or { [LOTUS] = G, [VIAL] = S })
   expect(ok, "la fabricación no se guarda: %s", tostring(plan))
   return plan
@@ -1594,7 +1603,7 @@ test("fabricar: lo gastado sale a la media, sin realizado ni comisión; el produ
   expect_eq(e.into, TITANS, "en qué se convirtió")
   local p = Compute({ { kind = "craft", n = 1, total = TITANS_COST, unit = TITANS_COST, craft = "1.1" },
     { kind = "sell", n = 1, unit = 30 * G } })
-  expect_near(p.realized, 10 * G + 49 * S, 0.5, "realizado al vender el producto (30g - 1g 50s - 18g 1s)")
+  expect_near(p.realized, 16 * G + 29 * S, 0.5, "realizado al vender el producto (30g - 1g 50s - 12g 21s)")
   expect(Compute({ { kind = "buy", n = 10, unit = 1 }, { kind = "use", n = 11, unit = 1 } }).broken,
     "gastar más de lo que hay no sale como «revisa los movimientos»")
 end)
@@ -1608,10 +1617,10 @@ test("fabricar: qué recetas producen un objeto", function()
 end)
 
 test("fabricar: lo que sale de la cartera, lo de fuera y su precio propuesto", function()
-  Buy(GROMS, 20, 50 * S)
+  Buy(GROMS, 12, 50 * S)
   local plan = expect(ES.Invest.CraftPlan(TITANS, nil, 1), "sin plan")
   local g = PartOf(plan, GROMS)
-  expect(g.need == 30 and g.book == 20 and g.out == 10, "Gromsblood: %d de la cartera y %d de fuera", g.book, g.out)
+  expect(g.need == 20 and g.book == 12 and g.out == 8, "Gromsblood: %d de la cartera y %d de fuera", g.book, g.out)
   expect_near(g.bookUnit, 50 * S, 1e-9, "Gromsblood a su media")
   local vial = PartOf(plan, VIAL)
   expect(vial.book == 0 and vial.out == 1, "el vial no es de fuera")
@@ -1622,8 +1631,8 @@ test("fabricar: lo que sale de la cartera, lo de fuera y su precio propuesto", f
   expect_eq(plan.obtained, 1, "obtenidos")
   -- 3 veces: el triple de cada material
   plan = ES.Invest.CraftPlan(TITANS, nil, 3)
-  expect_eq(PartOf(plan, GROMS).need, 90, "Gromsblood para 3")
-  expect_eq(PartOf(plan, GROMS).book, 20, "de la cartera, lo que hay")
+  expect_eq(PartOf(plan, GROMS).need, 60, "Gromsblood para 3")
+  expect_eq(PartOf(plan, GROMS).book, 12, "de la cartera, lo que hay")
   expect_eq(plan.obtained, 3, "obtenidos para 3")
   -- Datos que no valen
   expect_eq(select(2, ES.Invest.CraftPlan(TITANS, nil, 0)), "times", "0 veces")
@@ -1639,19 +1648,19 @@ test("fabricar: el producto se lleva lo que costaron los materiales y el realiza
   local m = f.moves[1]
   expect(m.kind == "craft" and m.craft and #m.from == 4, "el movimiento del flask no es la fabricación")
   local g = ES.Invest:Item(GROMS)
-  expect(g.closed and g.units == 0 and g.used == 30 and g.into == TITANS, "el Gromsblood no queda gastado")
+  expect(g.closed and g.units == 0 and g.used == 20 and g.into == TITANS, "el Gromsblood no queda gastado")
   expect_eq(g.realized, 0, "el Gromsblood da realizado")
   expect_eq(g.moves[2].craft, m.craft, "la salida del Gromsblood no va con la fabricación")
   expect_eq(ES.Invest:Summary().totals.realized, 0, "el realizado de la cartera cambia al fabricar")
   -- Vender el flask: ahí se realiza, con la comisión
   expect(ES.Invest:Add(TITANS, "sell", 1, 30 * G), "no se vende el flask")
-  expect_near(ES.Invest:Item(TITANS).realized, 10 * G + 49 * S, 0.5, "realizado del flask")
+  expect_near(ES.Invest:Item(TITANS).realized, 16 * G + 29 * S, 0.5, "realizado del flask")
 end)
 
 test("fabricar: un precio cambiado, «obtenidos» y datos que no valen", function()
   -- Obtenidos: el mismo coste total, otro por unidad
-  Buy(GROMS, 30, 50 * S)
-  Buy(OIL, 10, 20 * S)
+  Buy(GROMS, 20, 50 * S)
+  Buy(OIL, 6, 20 * S)
   local plan = ES.Invest.CraftPlan(TITANS, nil, 1, 2, { [LOTUS] = G, [VIAL] = S })
   expect_eq(plan.obtained, 2, "obtenidos")
   expect_eq(plan.cost, TITANS_COST, "coste con 2 obtenidos")
@@ -1671,7 +1680,7 @@ test("fabricar: un precio cambiado, «obtenidos» y datos que no valen", functio
 end)
 
 test("fabricar: dos fabricaciones en el mismo segundo tienen ids distintos", function()
-  Buy(GROMS, 60, 50 * S)
+  Buy(GROMS, 40, 50 * S)
   expect(ES.Invest:Craft(TITANS, nil, 1), "primera")
   expect(ES.Invest:Craft(TITANS, nil, 1), "segunda")
   local moves = ES.Invest:Item(TITANS).moves
@@ -1683,15 +1692,15 @@ test("fabricar: se borra entera, desde el producto o desde un material, y no se 
   ES.Invest:Remove(TITANS, 1)
   expect_eq(ES.Invest.Book()[TITANS], nil, "el flask sigue en la cartera")
   local g = ES.Invest:Item(GROMS)
-  expect(g.units == 30 and #g.moves == 1, "el Gromsblood no recupera sus unidades")
-  expect_near(g.cost, 15 * G, 1e-6, "el Gromsblood no recupera su coste")
-  expect_eq(ES.Invest:Item(OIL).units, 10, "el Stonescale Oil no recupera sus unidades")
+  expect(g.units == 20 and #g.moves == 1, "el Gromsblood no recupera sus unidades")
+  expect_near(g.cost, 10 * G, 1e-6, "el Gromsblood no recupera su coste")
+  expect_eq(ES.Invest:Item(OIL).units, 6, "el Stonescale Oil no recupera sus unidades")
   -- Desde un material
   expect(ES.Invest:Craft(TITANS, nil, 1), "otra fabricación")
   expect_eq(#ES.Invest.CraftItems(ES.Invest:Item(TITANS).moves[1].craft, TITANS), 2, "los otros objetos que cambian")
   ES.Invest:Remove(OIL, 2)
   expect_eq(ES.Invest.Book()[TITANS], nil, "borrar desde un material no borra el flask")
-  expect_eq(ES.Invest:Item(GROMS).units, 30, "borrar desde un material no devuelve el Gromsblood")
+  expect_eq(ES.Invest:Item(GROMS).units, 20, "borrar desde un material no devuelve el Gromsblood")
   -- No se edita
   expect(ES.Invest:Craft(TITANS, nil, 1), "otra fabricación")
   expect_eq(select(2, ES.Invest:Update(TITANS, 1, 1, 100)), "craft", "se edita la entrada del flask")
@@ -1701,16 +1710,16 @@ end)
 test("fabricar: el coste del producto se fija al fabricar", function()
   CraftTitans()
   -- Corregir la compra de Gromsblood a 60s: el flask no cambia
-  expect(ES.Invest:Update(GROMS, 1, 30, 60 * S), "no se corrige la compra")
+  expect(ES.Invest:Update(GROMS, 1, 20, 60 * S), "no se corrige la compra")
   expect_near(ES.Invest:Item(TITANS).cost, TITANS_COST, 0.5, "el flask cambia al corregir el Gromsblood")
-  -- Bajarla a 20 deja la salida de 30 sin unidades: no se guarda
-  expect_eq(select(2, ES.Invest:Update(GROMS, 1, 20, 60 * S)), "breaks", "una salida de más unidades de las que hay")
+  -- Bajarla a 12 deja la salida de 20 sin unidades: no se guarda
+  expect_eq(select(2, ES.Invest:Update(GROMS, 1, 12, 60 * S)), "breaks", "una salida de más unidades de las que hay")
 end)
 
 test("fabricar: los totales solo cambian por lo de fuera, y una cartera sin fabricaciones no cambia", function()
-  Buy(GROMS, 30, 50 * S)
-  Buy(OIL, 10, 20 * S)
-  expect_near(ES.Invest:Summary().totals.cost, 17 * G, 0.5, "invertido antes")
+  Buy(GROMS, 20, 50 * S)
+  Buy(OIL, 6, 20 * S)
+  expect_near(ES.Invest:Summary().totals.cost, 11 * G + 20 * S, 0.5, "invertido antes")
   expect(ES.Invest:Craft(TITANS, nil, 1, nil, { [LOTUS] = G, [VIAL] = S }), "no se fabrica")
   local sum = ES.Invest:Summary()
   expect_near(sum.totals.cost, TITANS_COST, 0.5, "invertido después: lo de antes y lo de fuera")
@@ -1736,8 +1745,8 @@ local function ShownRows(f)
 end
 
 test("fabricar: la ventana lista los materiales, propone precios y calcula el coste", function()
-  Buy(GROMS, 30, 50 * S)
-  Buy(OIL, 10, 20 * S)
+  Buy(GROMS, 20, 50 * S)
+  Buy(OIL, 6, 20 * S)
   OpenPage("invest")
   ES.OpenInvestCraft(TITANS)
   local f = expect(ES.InvestCraft(), "no se abre la ventana")
@@ -1758,9 +1767,9 @@ test("fabricar: la ventana lista los materiales, propone precios y calcula el co
   -- y los precios cambiados se quedan
   Type(f.times, "3")
   rows = ShownRows(f)
-  expect(rows[GROMS].name:GetText():find("90 x", 1, true), "el Gromsblood no es para 3: %s", rows[GROMS].name:GetText())
+  expect(rows[GROMS].name:GetText():find("60 x", 1, true), "el Gromsblood no es para 3: %s", rows[GROMS].name:GetText())
   expect(rows[GROMS].price:IsShown(), "el Gromsblood de fuera no tiene precio")
-  expect_eq(f.values.total, ES.Money(15 * G + 2 * G + 3 * G + 3 * S), "coste para 3")
+  expect_eq(f.values.total, ES.Money(10 * G + 1 * G + 20 * S + 3 * G + 3 * S), "coste para 3")
   -- Datos que no valen: avisa y no guarda
   Type(f.times, "0")
   expect(f.err:GetText():find(L["Escribe cuántas veces lo fabricaste: un número entero mayor que 0."], 1, true), "sin aviso: %s", f.err:GetText())
@@ -1820,7 +1829,7 @@ test("fabricar: en el detalle, sus movimientos no se editan y borrar avisa de qu
     "el aviso no nombra los materiales: %s", warn)
   d.ok:GetScript("OnClick")(d.ok)
   expect_eq(ES.Invest.Book()[TITANS], nil, "no se borró la fabricación")
-  expect_eq(ES.Invest:Item(GROMS).units, 30, "el Gromsblood no vuelve")
+  expect_eq(ES.Invest:Item(GROMS).units, 20, "el Gromsblood no vuelve")
   -- En un material: «Fabricado: Flask of the Titans»
   expect(ES.Invest:Craft(TITANS, nil, 1), "otra fabricación")
   ES:ShowInvestItem(GROMS)
@@ -1855,7 +1864,7 @@ test("fabricar: el detalle compara con vender hoy los materiales", function()
   ES:ShowInvestItem(TITANS)
   RunTimers()
   local page = ItemPage()
-  expect_near(page.materialsValue or -1, (30 * 60 * S + 10 * 30 * S) * (1 - ES.Invest.AH_CUT), 0.5, "lo que darían los materiales")
+  expect_near(page.materialsValue or -1, (20 * 60 * S + 6 * 30 * S) * (1 - ES.Invest.AH_CUT), 0.5, "lo que darían los materiales")
   local found
   for _, p in ipairs(page.positionParts or {}) do if p.label == L["vender los materiales hoy"] then found = p end end
   expect(found, "no sale la línea de los materiales")

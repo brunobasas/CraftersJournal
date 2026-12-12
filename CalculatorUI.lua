@@ -324,6 +324,23 @@ local function SheetRow(page, i)
   return row
 end
 
+-- Lo de la fila de un intermedio («lo compras hecho · no es lo más barato»): en una
+-- línea si cabe; si no, la nota va debajo (sin su « · »), así no se corta con «…» en
+-- ventanas estrechas o en idiomas largos (su tooltip dice qué es lo más barato)
+local function SetSourceText(fs, state, color, note, width)
+  local one = state .. color .. note .. "|r"
+  fs:SetText(one)
+  -- (lo que mide entera, aunque se corte; por si un cliente no la tiene, GetStringWidth)
+  local w = fs.GetUnboundedStringWidth and fs:GetUnboundedStringWidth() or fs:GetStringWidth()
+  fs.twoLines = width > 0 and (tonumber(w) or 0) > width or false -- (pruebas)
+  -- (con el salto de línea a la vista: dos líneas como mucho, y si ni así cabe, «…»)
+  fs:SetWordWrap(fs.twoLines)
+  if fs.SetMaxLines then fs:SetMaxLines(fs.twoLines and 2 or 1) end
+  if fs.twoLines then
+    fs:SetText(state .. "\n" .. color .. (note:gsub("^%s*·%s*", ""):gsub("^%s*%-%s*", "")) .. "|r")
+  end
+end
+
 -- Fila de un intermedio (Bolt of Mageweave...): cómo se consigue, lo que cuesta, y clic
 -- para cambiar entre fabricarlo y comprarlo hecho (Calc:ToggleVia). Va encima de los
 -- materiales: si lo fabricas, sus materiales salen debajo; si lo compras, sale él
@@ -783,10 +800,12 @@ function ES:RenderCalculator()
       row.name:SetText(Qty(m.qty) .. "× " .. label)
       -- (lo de por defecto: lo más barato, salvo lo que tiene enfriamiento: Calc.DefaultMode)
       local cheapest = (m.buyCost and (not m.craftCost or m.buyCost < m.craftCost)) and "buy" or "craft"
-      local note = m.cooldown and (GREY .. L[" · con enfriamiento"] .. "|r")
-        or m.mode ~= cheapest and (ORANGE .. L[" · no es lo más barato"] .. "|r")
-        or (GREY .. L[" · clic para cambiar"] .. "|r")
-      row.source:SetText((m.mode == "craft" and L["lo fabricas"] or L["lo compras hecho"]) .. note)
+      local color, note
+      if m.cooldown then color, note = GREY, L[" · con enfriamiento"]
+      elseif m.mode ~= cheapest then color, note = ORANGE, L[" · no es lo más barato"]
+      else color, note = GREY, L[" · clic para cambiar"] end
+      SetSourceText(row.source, m.mode == "craft" and L["lo fabricas"] or L["lo compras hecho"], color, note,
+        (tonumber(page.sheet:GetWidth()) or 0) - 12 - (COL_PRICE + 4) - TOTAL_W)
       local cost = m.mode == "craft" and m.craftCost or m.buyCost
       row.total:SetText(cost and Money(cost) or (ORANGE .. "?|r"))
       row:Show()

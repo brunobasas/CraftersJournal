@@ -74,9 +74,10 @@ test("una idea con precios conocidos: la cuenta hecha a mano", function()
   expect(idea, "el kit no sale en Ganar dinero")
   local e = idea.e
   local vendor = ES:VendorSellPrice(kit)
-  -- A mano: depósito = venta al vendedor × 5% × 24 h / 2 (la fórmula de Classic, 24 h);
+  -- A mano: depósito = venta al vendedor × 5% × horas / 2 (la fórmula de Classic), con
+  -- las horas a las que anuncia el lote (2 h por defecto: ver la prueba del depósito);
   -- neto = precio de venta × 95% - depósito; beneficio = neto - 25
-  expect_near(e.deposit, vendor * 0.05 * 24 / 2, 0.01, "depósito de 24 h")
+  expect_near(e.deposit, vendor * 0.05 * 2 / 2, 0.01, "depósito de 2 h (las subastas del lote)")
   expect_eq(e.cost, 25, "coste: una Light Leather")
   expect_eq(e.ahMin, 1000, "precio más bajo en la AH")
   note("precio de venta %s, depósito %s (venta al vendedor %s), neto %s, beneficio %s",
@@ -879,4 +880,160 @@ test("no propone recetas que piden una estación de campamento o fija (Viridian 
   ES.Data.StationRecipes[VIRIDIAN] = 2248
   expect(before, "sin la estación, Ganar dinero no propone Viridian Dye: la prueba no prueba nada")
   expect(not Proposed(), "Ganar dinero propone Viridian Dye, que pide el Fermenter")
+end, { state = "full" })
+
+-- Captura de un usuario (11 dic 2026): en la ventana junto a la profesión,
+-- «10× Forceful Rugged Armor Kit» con +11 g 71 s 40 c se leía «…Armor Kit+11 71 40»: el
+-- nombre acababa a 74 px fijos del borde y el beneficio, más ancho, se pintaba encima
+-- (tapaba el icono del oro). El nombre tiene que acabar antes del valor medido
+test("el beneficio no se monta encima del nombre en las ventanas laterales ni en las filas grandes", function()
+  local WIDE = 120 -- lo que mide «+11 g 71 s 40 c» con sus iconos (más de los 74 px de antes)
+  -- Distancia del borde derecho de la fila a la que acaba el nombre (su último RIGHT)
+  local function RightInset(fs)
+    local inset
+    for _, p in ipairs(fs._points or {}) do
+      if p[1] == "RIGHT" then inset = -(p[4] or 0) end
+    end
+    return expect(inset, "el nombre no tiene borde derecho")
+  end
+  -- 1) La ventana junto a la profesión (la de la captura)
+  local Craft = ES.CraftWindow
+  local savedList, savedOpen, savedPF = Craft.List, Craft.OpenProfession, ProfessionsFrame
+  local idea = { profKey = "Leatherworking", crafts = 10, sellWhere = "ah", invest = 704610, lotProfit = 117140,
+    e = { id = 19149, itemID = 15564, qty = 1, recipe = { name = "Forceful Rugged Armor Kit" } } }
+  Craft.List = function() return { idea } end
+  Craft.OpenProfession = function() return "Leatherworking" end
+  ProfessionsFrame = CreateFrame("Frame")
+  ProfessionsFrame:Show()
+  local ok, err = pcall(function()
+    Craft.closed = nil
+    Craft:Refresh()
+    local panel = expect(_G.CraftersJournalCraftPanel or nil, "no sale la ventana junto a la profesión")
+    local row = panel.rows[1]
+    row.cost.GetStringWidth = function() return WIDE end
+    Craft:Refresh()
+    expect(row.cost:GetText():find("+", 1, true), "la fila no lleva el beneficio")
+    local inset = RightInset(row.name)
+    expect(inset >= 4 + WIDE + 6, "el nombre acaba a %d px del borde y el beneficio ocupa %d: se montan", inset, 4 + WIDE)
+    -- Un beneficio corto no le quita sitio al nombre: la columna de siempre
+    row.cost.GetStringWidth = function() return 30 end
+    Craft:Refresh()
+    expect_eq(RightInset(row.name), 74, "con un beneficio corto, el nombre usa el ancho de antes")
+  end)
+  Craft.List, Craft.OpenProfession, ProfessionsFrame = savedList, savedOpen, savedPF
+  Craft:Refresh()
+  if not ok then error(err, 0) end
+  -- 2) Las filas de las listas de la ventana grande (Ganar dinero, ruta…): 170 px como
+  -- mínimo; con un valor más ancho (y la ✕ de la fila), lo que ocupe
+  local row = ES.UI.CreateRow(CreateFrame("Frame"))
+  row.value.GetStringWidth = function() return 160 end
+  ES.UI.StyleRow(row, { title = "10× Forceful Rugged Armor Kit", sub = "AH", value = "+1234g 56s 78c", icon = 134400,
+    onSkip = function() end })
+  local inset = RightInset(row.title)
+  expect(inset >= 30 + 160 + 6, "fila grande: el nombre acaba a %d px y el valor llega a %d", inset, 30 + 160)
+  expect(RightInset(row.sub) >= 30 + 160 + 6, "fila grande: la línea de abajo se mete debajo del valor")
+  row.value.GetStringWidth = function() return 60 end
+  ES.UI.StyleRow(row, { title = "Turtle Scale Helm", value = "+1g", icon = 134400 })
+  expect_eq(RightInset(row.title), 170, "fila grande con valor corto: el ancho de siempre")
+end)
+
+-- Auditoría de las dos ventanas de Ganar dinero (11 dic 2026). Captura: la pestaña y la
+-- ventana junto a la profesión enseñaban lotes distintos (otras 8 recetas, otras
+-- cifras). Las dos leen Earn:Ideas, pero la pestaña no se repintaba al cambiar las
+-- bolsas (se quedaba con el lote de antes) y la ventana pequeña no se repintaba con lo
+-- que cambiaba la pestaña (- / +). Las dos tienen que decir lo mismo, en el mismo orden
+test("las dos ventanas de Ganar dinero enseñan el mismo lote, también al fabricar y con - / +", function()
+  local kit = KitBatch()
+  ES.db.earnMinProfit = 1
+  local L = ES.L
+  local function Plain(t)
+    return (tostring(t or ""):gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", ""):gsub("|T[^|]*|t", ""))
+  end
+  local prof = ES:ProfLabel("Leatherworking")
+  -- La pestaña: las filas del lote de hoy y de venta al vendedor de Peletería con algo
+  -- que fabricar («N× nombre», no «Ya tienes» ni el total)
+  local function Big()
+    local t, section = {}, nil
+    for _, r in ipairs(ES.earnPage.rows or {}) do
+      if r:IsShown() then
+        local head = Plain(r.section:GetText())
+        if head ~= "" then
+          section = head:find(L["Lote de hoy"], 1, true) and "batch"
+            or head:find(L["Venta segura al vendedor"], 1, true) and "vendor" or "other"
+        elseif (section == "batch" or section == "vendor") and Plain(r.title:GetText()):match("^%d+× ")
+          and Plain(r.sub:GetText()):sub(1, #prof) == prof then
+          t[#t + 1] = Plain(r.title:GetText()) .. " = " .. Plain(r.value:GetText())
+        end
+      end
+    end
+    return table.concat(t, " | ")
+  end
+  -- La ventana junto a la profesión
+  local Craft = ES.CraftWindow
+  local function Small()
+    local panel = _G.CraftersJournalCraftPanel
+    local t = {}
+    for _, r in ipairs(panel and panel:IsShown() and panel.rows or {}) do
+      if r:IsShown() then t[#t + 1] = Plain(r.name:GetText()) .. " = " .. Plain(r.cost:GetText()) end
+    end
+    return table.concat(t, " | ")
+  end
+  local savedOpen, savedPF = Craft.OpenProfession, ProfessionsFrame
+  Craft.OpenProfession = function() return "Leatherworking" end
+  ProfessionsFrame = CreateFrame("Frame")
+  ProfessionsFrame:Show()
+  local ok, err = pcall(function()
+    Craft.closed = nil
+    OpenPage("money")
+    ES:RenderEarn()
+    local before = Big()
+    expect(before:find("Light Armor Kit", 1, true), "el kit no sale en la pestaña: la prueba no prueba nada (%s)", before)
+    expect_eq(Small(), before, "al abrir")
+    -- Fabricas 2 kits: las bolsas cambian y las dos ventanas se repintan con el lote nuevo
+    BAGS[kit] = 2
+    FireEvent("BAG_UPDATE_DELAYED")
+    RunTimers(1)
+    local after = Big()
+    expect(after ~= before, "la pestaña sigue con el lote de antes de fabricar: %s", after)
+    expect_eq(Small(), after, "tras fabricar 2")
+    -- + en la pestaña: la ventana pequeña dice la cantidad nueva
+    local row
+    for _, r in ipairs(ES.earnPage.rows) do
+      if r:IsShown() and r.item == kit and r.onStep then row = r break end
+    end
+    row = expect(row, "la fila del kit no tiene - / +")
+    row.onStep(1)
+    local stepped = Big()
+    expect(stepped ~= after, "el + no cambió la fila de la pestaña: %s", stepped)
+    expect_eq(Small(), stepped, "tras pulsar + en la pestaña")
+  end)
+  Craft.OpenProfession, ProfessionsFrame = savedOpen, savedPF
+  BAGS[kit] = nil
+  Craft:Refresh()
+  if not ok then error(err, 0) end
+end, { state = "full" })
+
+-- El beneficio descuenta el depósito de la duración a la que anuncia el lote (el
+-- selector del asistente: 2 h por defecto). Antes, siempre 24 h: 12 veces el depósito
+-- de verdad (Turtle Scale Helm, que vale 77s 80c en el vendedor: 46s 68c por casco)
+test("el depósito de Ganar dinero es el de la duración de las subastas del lote", function()
+  local kit = KitBatch()
+  local vendor = ES:VendorSellPrice(kit)
+  expect(vendor and vendor > 0, "el kit no tiene precio de vendedor: la prueba no prueba nada")
+  local function KitEntry()
+    for _, idea in ipairs(Ideas().ideas) do if idea.e.itemID == kit then return idea.e end end
+  end
+  ES.db.assistant = ES.db.assistant or {}
+  local saved = ES.db.assistant.batchHours
+  local ok, err = pcall(function()
+    for _, h in ipairs({ 2, 8, 24 }) do
+      ES.db.assistant.batchHours = h ~= 2 and h or nil
+      local e = expect(KitEntry(), "el kit no sale en Ganar dinero con subastas de %d h", h)
+      local deposit = ES.Planner.AuctionCosts(vendor, { hours = h, neutral = ES:IsNeutralAH() })
+      expect_near(e.deposit, deposit, 0.01, string.format("depósito con subastas de %d h", h))
+      expect_near(e.ahNet, e.ahPrice * (1 - e.cut) - deposit, 0.01, string.format("lo que te queda con subastas de %d h", h))
+    end
+  end)
+  ES.db.assistant.batchHours = saved
+  if not ok then error(err, 0) end
 end, { state = "full" })
