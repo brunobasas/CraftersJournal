@@ -50,6 +50,8 @@ Termina con código 0 si todo pasa y con 1 si falla algo. Al final sale un resum
 | `farm` | Farmeo: la grabadora de sesiones (tiempo, actividad por origen del botín, tramos por zona, formato A1), el tope de sesiones, el valor con los precios de ahora, la pestaña, el panel, la vista de detalle de un spot (mapa con dónde salen los bichos, % por despojo) y los farmeos de la comunidad (formato A3) |
 | `gold` | Diario de oro (`GoldBook.lua`): saldo diario, ingresos y gastos por categoría según la ventana o la acción, correo con y sin factura, poda de 120 días y la opción (formato en `docs/GOLD_FORMATS.md`) |
 | `parity` | Rutas exportadas iguales en la web: cada profesión en 10 situaciones de un personaje (1-300, 150 con Oficial, bolsas, con recetas, iconos de la ruta, AH neutral, reputación, misiones hechas, Minería...) se exporta y se rehace como la web; tiene que salir idéntica. Su instantánea la usa el servidor (ver «El motor de rutas en la web») |
+| `sense` | Sentido común con tus datos reales (ver abajo): Ganar dinero (ninguna línea de menos de 1g ni de más de 10 fabricaciones, tope, lista con precios) y las rutas 1-300 (no compra más de lo que gastan los pasos más el colchón; lo fabricado para vender y el colchón en oro como presupuestos) |
+| `perf` | Rendimiento con tus datos reales (ver abajo): entrar, abrir cada pestaña, la ruta en su página, Ganar dinero, eventos frecuentes y la Casa de Subastas |
 | `engine` | El motor de rutas fuera del juego (`tools/engine/`, lo que usa la web): las rutas 1→300 de las 8 profesiones salen idénticas a las del addon; la ruta de ejemplo para el servidor y «Exportar a la web» (el código, el botón y su ventana) |
 
 - `tools/tests/wow.lua`: la API de WoW simulada. Como en el juego, un marco se crea mostrado, `IsVisible` mira también a los marcos que lo contienen (una página de la ventana cerrada no se ve) y al abrirse o cerrarse una ventana `OnShow` / `OnHide` llegan también a lo que lleva dentro. Simula marcos, eventos, `C_Timer` con cola, AH clásica, bolsas, hechizos, profesiones). También un Auctionator simulado: `InstallAuctionator()` lo carga y `AUCTIONATOR_DAYS[itemID] = { { ago = días, max = cobre }, ... }` es su historial por día (`AUCTIONATOR_FAIL` y `AUCTIONATOR_ROWS` para que falle o devuelva otra forma), `AUCTIONATOR_LATEST[itemID] = { price, age }` el último mínimo de su API pública, y su escaneo completo (`Auctionator.State.FullScanFrameRef`: `AUCTIONATOR_FULL_SCANS` cuenta los lanzados, `AUCTIONATOR_WAITING = true` es su propia cuenta atrás). Su escaneo completo lleva, como el de verdad, su cuenta de 15 min (`Auctionator.SavedState.TimeOfLastReplicateScan`). Con `InstallAuctionator()`, Escanear lanza el escaneo de Auctionator; sin él, o con `ES:SetOption("noAuctionator", false)` («Escanear con Auctionator» desactivada), lo pide el propio addon (con la AH clásica simulada: `QueryAuctionItems` con getAll, `AH_RESPONDS = false` para que el servidor no conteste). La AH moderna de Forever (`C_AuctionHouse.ReplicateItems`) no está simulada: la prueba que la usa se la monta (`auction`).
@@ -119,3 +121,30 @@ La web (CraftersJournal-Services) calcula las rutas con los mismos archivos del 
 La categoría `engine` comprueba que el motor suelto da exactamente la ruta del addon. Si el planificador empieza a pedir algo nuevo al juego (otra función de `ES` que lea la API de WoW), esa prueba falla: se añade al anfitrión (`host.lua`). Si la instantánea `engine.json` cambia a propósito, se acepta con `--update-snapshots` y se vuelve a copiar al servidor (`npm run engine:sync`), cuya prueba la compara.
 
 La categoría `parity` va un paso más allá: calcula la ruta de cada profesión como la página de la profesión, en varias situaciones de un personaje de verdad, la exporta con `Export.Encode` y la rehace como la web (el código leído, el contexto y las opciones de `sharedInputs` en `server/src/routes/routes.tsx`). Tiene que salir idéntica al cobre. Cada caso guarda su código y la ruta del addon en `tools/tests/snapshots/parity.json`; `npm run engine:sync` la copia al servidor y su prueba (`test/route-parity.test.ts`, en `npm test`) la rehace con la web de verdad. Si una ruta cambia a propósito: `--update-snapshots`, `npm run engine:sync` y las pruebas del servidor. Si se añade algo del personaje que cambie la ruta (otra opción, otro dato del juego), hay que llevarlo en el código (`Export.lua`) y leerlo en la web, o esta prueba falla.
+
+## Con tus datos reales: sentido común y rendimiento
+
+Las categorías `sense` y `perf` (openspec `release-safety-net`) usan tus datos de verdad: tus SavedVariables y los de
+la app (`CraftersJournalData`: precios de la comunidad y farmeos), anonimizados (sin nombres de personajes, GUID, reino
+ni jugadores) y comprimidos en `tools/tests/real/`. **No van a git** (son tus precios y tus ventas): se sacan con
+
+```
+python tools/make_real_fixture.py
+```
+
+Sin ellos, esas dos categorías fallan diciendo cómo sacarlos. Se vuelven a sacar cuando se quiera poner al día; después,
+`python tools/run_tests.py --only sense perf --update-snapshots` (cambian los presupuestos). `tools/tests/realdata.lua`
+los carga: `RealData("db")`, `RealData("app")` y `BootReal(opts)` (arranca como el alquimista, con Alquimia y Sastrería
+a 300, media hora después del último escaneo).
+
+- **`sense`** comprueba que el resultado tiene sentido para un jugador, con umbrales fijos escritos en la prueba
+  (`SENSE` al principio de `sense.lua`), no las constantes del addon: si alguien vuelve a poner 40 fabricaciones o el
+  mínimo en %, la prueba no se mueve con él. Falla con el código de la 0.80.0 y la 0.80.4 (Minor Arcane Elixir ×40 por
+  0,19g). Cambiar un umbral es decisión de Bruno. Las rutas guardan como presupuesto el oro de lo fabricado para vender
+  y el del colchón (`snapshots/sense.json`): si suben más de un 10 %, falla.
+- **`perf`** mide por «fotogramas» (cada evento, temporizador o clic, lo que congela la pantalla mientras dura; las
+  rutas, troceadas por `Jobs.lua` con el reloj de verdad). Presupuesto de millones de instrucciones de cada fase
+  (`snapshots/perf.json`, +15 % falla) y dos topes fijos: ningún fotograma de más de 15 millones de instrucciones ni de
+  más de 1,5 s. Con la 0.80.4, abrir la ventana y `BAG_UPDATE_DELAYED` se pasan del presupuesto.
+
+Antes de etiquetar, además, la prueba en el juego de ~10 minutos: `docs/PRUEBA_EN_JUEGO.md`.

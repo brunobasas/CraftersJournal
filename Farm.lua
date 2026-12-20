@@ -565,16 +565,27 @@ function Farm.Trim()
 end
 
 -- Para la sesión: la guarda (formato A1) si tiene botín. Devuelve la guardada o nil
-function Farm.Stop()
+-- ¿La sesión es de otro personaje que el de ahora? Solo si se sabe quién eres (sin nombre
+-- ni GUID todavía, no se cierra nada). Las de antes de la clave con GUID van solo con el nombre
+function Farm.OtherChar(cur)
+  if type(cur) ~= "table" or type(cur.char) ~= "string" or cur.char == "?" then return false end
+  local key = ES:CharKey()
+  if not key then return false end
+  local name = UnitName and UnitName("player")
+  return cur.char ~= key and cur.char ~= name
+end
+
+function Farm.Stop(at)
   local farm = Farm.DB()
   local cur = farm and farm.current
   if not cur then return nil end
   Tick(cur)
+  cur.left = nil
   Listen(false)
   farm.current = nil
   local saved
   if HasLoot(cur) then
-    cur.ended = Now()
+    cur.ended = tonumber(at) or Now()
     if cur.ended <= cur.started then cur.ended = cur.started + 1 end
     cur.running, cur.mark, cur.mapID, cur.outside = nil, nil, nil, nil
     -- (fuera los tramos sin tiempo ni botín, y lo que no tiene mapa: no sirve a nadie. Una
@@ -914,6 +925,14 @@ local function OnLogin()
   local cur = Farm.Current()
   CleanPaths(Farm.DB())
   if not cur then return end
+  -- (Bruno 12-20: lo guardado es de la cuenta. Si entras con otro personaje, la sesión del
+  -- anterior se para y se guarda, como con Parar, con la hora a la que saliste: si no, el
+  -- botín del segundo se sumaba a la del primero, con su clase y su nivel)
+  if Farm.OtherChar(cur) then
+    Farm.Stop(cur.left)
+    return
+  end
+  cur.left = nil
   -- (una sesión que quedó en pausa con una versión anterior sigue en marcha: ya no hay pausa)
   cur.running = true
   cur.mark = Now()
@@ -930,6 +949,7 @@ local function OnLogout()
   if cur and cur.running then
     Tick(cur)
     cur.mark = nil
+    cur.left = Now() -- (por si entras con otro personaje: OnLogin la cierra a esta hora)
   end
 end
 
@@ -1011,7 +1031,21 @@ end
 -- menos la comisión) o lo que paga el vendedor: el elegido o, si no, el mayor. Una caja que
 -- se abre vale lo que trae de media («contents», Farm.Contents): sin abrirla no vale nada.
 -- Devuelve valor, "ah" / "vendor" / "contents" y los dos precios (ah, vendor; 0 si no hay)
+-- (farm-perf) Dentro de un lote (Farm.valueMemo = {}, lo pone FarmData.Batch al pintar la pestaña) los
+-- precios no cambian: cada objeto se calcula una vez. Fuera, cada vez
+local ItemValueNow
 function Farm.ItemValue(itemID, depth)
+  local memo = not depth and Farm.valueMemo
+  if not memo then return ItemValueNow(itemID, depth) end
+  local m = memo[itemID]
+  if not m then
+    m = { ItemValueNow(itemID) }
+    memo[itemID] = m
+  end
+  return m[1], m[2], m[3], m[4]
+end
+
+ItemValueNow = function(itemID, depth)
   local scan = ES.db and ES:CurrentScan()
   local entry = scan and scan.items and scan.items[itemID]
   local ah = entry and entry.minUnit and entry.minUnit * (1 - Farm.AH_CUT) or 0

@@ -137,12 +137,11 @@ test("lote: al fabricar, el beneficio de la fila no baja", function()
   expect(tostring(row.sub:GetText()):find(want, 1, true), "la fila no dice %q: %s", want, tostring(row.sub:GetText()))
 end, { state = "full" })
 
--- CurseForge: el mínimo en porcentaje de lo que inviertes (10%: 10s por 1g, 50s por 5g)
--- en vez de oro fijo. El Light Armor Kit con Light Leather a 10s y el kit a 11s50: deja
--- un ~8% sobre lo que cuesta (lo exacto, de su cuenta). Sale con un mínimo por debajo
--- de eso y no por encima; y en porcentaje sale aunque el margen interno de siempre
--- (10%, el de en oro) no lo dejaría
-test("mínimo en porcentaje: la línea sale si deja ese porcentaje de lo que inviertes", function()
+-- (earn-gold-minimum) Dos jugadores, 20-12: «40 pociones para ganar 20s», «¿no hay los
+-- mínimos de precio de antes?». El mínimo es lo que deja la línea entera, en oro (fuera el
+-- %). El Light Armor Kit con Light Leather a 10s y el kit a 11s50: sale con un mínimo por
+-- debajo de lo que deja su línea y no por encima, y ninguna línea del lote deja menos
+test("mínimo en oro por receta: la línea sale si deja eso entre todas sus fabricaciones", function()
   SetPrice(2318, 1000, 500)
   SetPrice(2934, 100000, 500) -- Ruined Leather Scraps (caras: la piel se compra)
   local kit = ES.Data.Leatherworking.recipes[2152].out[1]
@@ -151,68 +150,50 @@ test("mínimo en porcentaje: la línea sale si deja ese porcentaje de lo que inv
   local function Find(list)
     for _, i in ipairs(list) do if i.e.id == 2152 then return i end end
   end
-  -- (lo que deja la línea entera sobre lo que invierte)
-  local function Meets(i, pct) return (i.lotProfit or i.profit) >= (i.lotInvest or i.invest) * pct / 100 - 1e-6 end
-  -- (el mínimo en oro, casi nada: aquí se prueba el porcentaje)
-  ES.db.earnMinMode, ES.db.earnMinPct, ES.db.earnMinProfit = "pct", 0, 1
-  ES.Earn:Clear()
-  local idea = Find(ES.Earn:Ideas().ideas)
-  expect(idea, "con un 0% no sale el kit: la prueba no prueba nada")
-  if not idea then return end
-  local ratio = idea.e.profit / idea.e.cost * 100
-  note("el kit deja un %.1f%% (beneficio %.0f, coste %.0f)", ratio, idea.e.profit, idea.e.cost)
-  expect(ratio > 5 and ratio < 15, "el kit deja un %.1f%%: la prueba quiere entre 5 y 15", ratio)
-  local below, above = math.floor(ratio), math.ceil(ratio)
-  ES.db.earnMinPct = below
+  ES.db.earnMinProfit = 0
   ES.Earn:Clear()
   local res = ES.Earn:Ideas()
-  idea = Find(res.batch)
-  expect(idea, "con un mínimo del %d%% el kit (%.1f%%) no sale en el lote", below, ratio)
-  for _, list in ipairs({ res.batch, res.vendor }) do
-    for _, i in ipairs(list) do
-      if not i.custom then
-        expect(Meets(i, below), "%s deja %.0f por %.0f invertido: menos del %d%%", tostring(i.e.recipe.name), i.profit, i.invest, below)
-      end
-    end
-  end
-  expect_eq(res.minText, below .. "% · " .. ES.Money(1), "el mínimo como texto")
-  -- En porcentaje sigue valiendo el mínimo en oro: por encima de lo que deja el kit, fuera
+  local idea = Find(res.ideas)
+  expect(idea, "sin mínimo no sale el kit: la prueba no prueba nada")
+  if not idea then return end
+  expect_eq(res.minText, "", "sin mínimo, sin texto")
   local value = ES.Earn.LineValue(idea)
+  note("la línea del kit deja %.0f en %d fabricaciones", value, idea.crafts or 0)
+  ES.db.earnMinProfit = math.floor(value)
+  ES.Earn:Clear()
+  res = ES.Earn:Ideas()
+  expect(Find(res.batch), "con un mínimo de %d el kit, que deja %.0f, no sale en el lote", ES.db.earnMinProfit, value)
+  expect_eq(res.minText, ES.Money(ES.db.earnMinProfit), "el mínimo como texto")
   ES.db.earnMinProfit = math.floor(value) + 1
   ES.Earn:Clear()
   res = ES.Earn:Ideas()
-  expect(not Find(res.ideas), "con un %d%% y un mínimo en oro de %d sale el kit, que deja %.0f", below, ES.db.earnMinProfit, value)
+  expect(not Find(res.ideas), "con un mínimo de %d sale el kit, que deja %.0f", ES.db.earnMinProfit, value)
   for _, list in ipairs({ res.batch, res.vendor }) do
     for _, i in ipairs(list) do
-      expect(i.custom or ES.Earn.LineValue(i) >= ES.db.earnMinProfit, "%s deja menos que el mínimo en oro", tostring(i.e.recipe.name))
+      expect(i.custom or ES.Earn.LineValue(i) >= ES.db.earnMinProfit, "%s deja menos que el mínimo", tostring(i.e.recipe.name))
     end
   end
-  ES.db.earnMinProfit = 1
-  ES.db.earnMinPct = above
+  -- (el margen de cada fabricación es fijo: ya no lo cambia el jugador)
+  expect(ES.Earn.MinMode == nil and ES.Earn.MinPct == nil, "sigue el mínimo en %")
+  ES.db.earnMinProfit = nil
   ES.Earn:Clear()
-  expect(not Find(ES.Earn:Ideas().ideas), "con un mínimo del %d%% sale el kit (%.1f%%)", above, ratio)
-  -- Sin elegir nada, el margen por defecto (5%, Bruno 16-12: el 10% dejaba fuera lo de
-  -- poco margen que se vende rápido): si el kit deja menos, no sale ni sin mínimo
-  ES.db.earnMinMode, ES.db.earnMinProfit = nil, 0
-  ES.Earn:Clear()
-  expect_eq(Find(ES.Earn:Ideas().ideas) ~= nil, ratio >= ES.Earn.DEFAULT_MIN_PCT, "sin elegir, el margen por defecto")
 end, { state = "full" })
 
--- Bruno 16-12: tres controles en la cabecera no se entendían (fuera el botón g / %); luego
--- pidió el deslizador del % otra vez en la cabecera, solo él, junto a «Invertir como mucho»
-test("rentabilidad mínima: un solo deslizador en % en la cabecera (5% por defecto)", function()
+-- Bruno 16-12: un solo control en la cabecera, junto a «Invertir como mucho»; 20-12: en oro
+-- (50s por defecto), como antes de la 0.79.0
+test("beneficio mínimo por receta: un solo deslizador en oro en la cabecera (50s por defecto)", function()
   OpenPage("money")
   local page = ES.earnPage
-  local saved = { ES.db.earnMinPct, ES.db.earnMinMode }
-  ES.db.earnMinPct, ES.db.earnMinMode = nil, nil
+  local saved = ES.db.earnMinProfit
+  ES.db.earnMinProfit = nil
   ES.Earn:Clear()
   ES:RenderEarn()
-  expect_eq(ES.Earn.DEFAULT_MIN_PCT, 5, "por defecto, un 5%")
+  expect_eq(ES.Earn.MinLineProfit(), 5000, "por defecto, 50s")
   expect(page.minBox and page.minBox:IsShown() and page.minSlider, "no está el deslizador en la cabecera")
   expect(page.minMode == nil, "sigue el botón g / %")
-  expect_eq(page.minBox.title:GetText(), ES.L["Rentabilidad mínima"], "rótulo")
-  expect_eq(page.minBox.value:GetText(), "5%", "no enseña el 5% por defecto")
-  for _, o in ipairs(ES.OPTIONS) do expect(o.key ~= "earnMinPct", "el mínimo sigue también en Opciones") end
+  expect_eq(page.minBox.title:GetText(), ES.L["Beneficio mínimo por receta"], "rótulo")
+  expect_eq(page.minBox.value:GetText(), ES.Money(5000), "no enseña los 50s por defecto")
+  for _, o in ipairs(ES.OPTIONS) do expect(o.key ~= "earnMinPct" and o.key ~= "earnMinProfit", "el mínimo sigue también en Opciones") end
   -- En dos pisos (Bruno 16-12: «no cabe todo»): el deslizador debajo del tope, y la línea
   -- de estado debajo de las cifras, sin llegar a la columna de la derecha
   local cap = page.budgetCap
@@ -228,37 +209,32 @@ test("rentabilidad mínima: un solo deslizador en % en la cabecera (5% por defec
   local chips = 0
   for _, b in ipairs(cap.quick.buttons) do chips = chips + (b._width or 0) end
   expect(6 + (page.budgetBox._width or 0) + 6 + 13 + 10 + chips + 2 <= (cap._width or 0), "los botones no caben en la columna de la derecha (%s)", tostring(cap._width))
-  -- Moverlo a 30%: se pide un 30% (y el mínimo en oro sigue por debajo)
-  local i30
-  for i, v in ipairs(ES.Earn.MIN_PCT_STEPS) do if v == 30 then i30 = i end end
-  page.minSlider._scripts.OnValueChanged(page.minSlider, i30)
-  expect_eq(page.minBox.value:GetText(), "30%", "al moverlo no cambia el valor")
+  -- Moverlo a 5g
+  local steps, i5 = ES.Earn.MIN_LINE_STEPS
+  for i, v in ipairs(steps) do if v == 50000 then i5 = i end end
+  page.minSlider._scripts.OnValueChanged(page.minSlider, i5)
+  expect_eq(page.minBox.value:GetText(), ES.Money(50000), "al moverlo no cambia el valor")
   RunTimers(1)
-  expect_eq(ES.Earn.MinMode(), "pct", "el deslizador no cuenta")
-  expect_eq(ES.Earn.MinPct(), 30, "porcentaje elegido")
-  expect(ES.Earn.MinLineProfit() > 0, "sin mínimo en oro por debajo")
-  -- Hasta un 50% (Bruno 16-12); uno guardado de antes, por encima, cuenta como 50%
-  local steps = ES.Earn.MIN_PCT_STEPS
-  expect_eq(steps[#steps], 50, "el deslizador pasa del 50%")
-  local before = ES.db.earnMinPct
-  ES.db.earnMinPct = 200
-  expect_eq(ES.Earn.MinPct(), 50, "un 200% guardado sigue valiendo 200%")
-  ES:RenderEarn()
-  expect_eq(page.minBox.value:GetText(), "50%", "un 200% guardado no sale como 50%")
-  ES.db.earnMinPct = before
-  ES.Earn:Clear()
-  ES:RenderEarn()
+  expect_eq(ES.Earn.MinLineProfit(), 50000, "el deslizador no cuenta")
+  -- De 0 a 20g, con 1s para los topes pequeños; el 0 se lee «Sin mínimo»
+  expect_eq(steps[1], 0, "no empieza en 0")
+  expect_eq(steps[2], 100, "sin escalón de 1s")
+  expect_eq(steps[#steps], 200000, "no llega a 20g")
   -- La rueda: un escalón
   page.minSlider._scripts.OnMouseWheel(page.minSlider, -1)
   page.minSlider._scripts.OnValueChanged(page.minSlider, page.minSlider:GetValue()) -- (el juego lo avisa solo)
   RunTimers(1)
-  expect_eq(ES.Earn.MinPct(), ES.Earn.MIN_PCT_STEPS[i30 - 1], "la rueda no baja un escalón")
+  expect_eq(ES.Earn.MinLineProfit(), steps[i5 - 1], "la rueda no baja un escalón")
+  page.minSlider._scripts.OnValueChanged(page.minSlider, 1)
+  RunTimers(1)
+  expect_eq(ES.Earn.MinLineProfit(), 0, "el primer escalón no es sin mínimo")
+  expect_eq(page.minBox.value:GetText(), ES.L["Sin mínimo"], "el 0 no se lee «Sin mínimo»")
   -- Con el lote empezado no sale (como la caja del tope)
   ES.Earn.StartBatch()
   ES:RenderEarn()
   expect(not page.minBox:IsShown(), "con el lote empezado sigue el deslizador")
   ES.Earn.StopBatch()
-  ES.db.earnMinPct, ES.db.earnMinMode = saved[1], saved[2]
+  ES.db.earnMinProfit = saved
   ES.Earn:Clear()
 end, { state = "full" })
 
@@ -379,20 +355,20 @@ test("materiales que no usas: la munición no se propone vender", function()
   expect(not left[ARROW], "propone vender las flechas")
 end, { state = "full" })
 
--- Con el mínimo en porcentaje, los materiales para vender (que no se invierten) se quedaban
--- sin mínimo y salían hasta los de unos cobres: siguen con el mínimo en oro
-test("materiales que no usas: con el mínimo en porcentaje, el mínimo en oro", function()
+-- Los materiales para vender (que no se invierten) también piden el mínimo en oro: sin él
+-- salían hasta los de unos cobres
+test("materiales que no usas: el mínimo en oro", function()
   local POWDER = 10505 -- Solid Blasting Powder
   BAGS[POWDER] = 20
   local function Has()
     for _, it in ipairs((ES.Earn:Leftovers())) do if it.itemID == POWDER then return it end end
   end
-  ES.db.earnMinMode, ES.db.earnMinPct, ES.db.earnMinProfit = "pct", 10, 1
+  ES.db.earnMinProfit = 1
   local it = Has()
   expect(it, "Solid Blasting Powder no sale con un mínimo de 1c: la prueba no prueba nada")
   if not it then return end
   ES.db.earnMinProfit = math.floor(it.value) + 1
-  expect(not Has(), "en porcentaje, sale aunque valga %.0f y el mínimo en oro sea %d", it.value, ES.db.earnMinProfit)
+  expect(not Has(), "sale aunque valga %.0f y el mínimo sea %d", it.value, ES.db.earnMinProfit)
 end, { state = "full" })
 
 test("materiales que no usas: quitar uno con la X y recuperarlo con la fila del final", function()
@@ -1675,8 +1651,6 @@ end, { state = "full" })
 -- primero lo que más deja por oro invertido y la última receta, recortada
 test("tope de inversión: el lote no pasa de lo que escribes en «Inviertes»", function()
   ES.db.earnInvestCap = nil
-  -- (con el 10% de antes: con el 5% el kit de prueba llena el lote de otra manera)
-  ES.db.earnMinMode, ES.db.earnMinPct = "pct", 10
   local ok, err = pcall(function()
     local res = Ideas()
     local full, lines = res.invest, #res.batch
@@ -1754,16 +1728,15 @@ test("tope de inversión: el lote no pasa de lo que escribes en «Inviertes»", 
     expect(tostring(page.status:GetText()):find(string.format(L["Con %s no da para ninguna receta: sube lo que inviertes."], ES.Money(1)), 1, true),
       "lote vacío por el tope sin decir por qué: %s", tostring(page.status:GetText()))
     ES.Earn.SetBudget(nil)
-    -- Con un mínimo que no deja ninguna (Bruno: un 30% olvidado), lo dice y dónde cambiarlo
+    -- Con un mínimo que no deja ninguna (Bruno: un mínimo olvidado), lo dice y dónde cambiarlo
     local savedMin = ES.db.earnMinProfit
-    ES.db.earnMinMode, ES.db.earnMinPct, ES.db.earnMinProfit = "pct", 30, 1e9
+    ES.db.earnMinProfit = 200000
     ES.Earn:Clear()
     ES:RenderEarn()
     expect_eq(#ES.Earn:Ideas().batch, 0, "con un mínimo imposible el lote no queda vacío: la prueba no prueba nada")
-    expect(tostring(page.status:GetText()):find(string.format(L["Ninguna receta deja tu rentabilidad mínima (%d%%): bájala arriba."], 30), 1, true),
+    expect(tostring(page.status:GetText()):find(string.format(L["Ninguna receta deja tu beneficio mínimo (%s): bájalo arriba."], ES.Money(200000)), 1, true),
       "lote vacío por el mínimo sin decir por qué: %s", tostring(page.status:GetText()))
     ES.db.earnMinProfit = savedMin
-    ES.db.earnMinMode, ES.db.earnMinPct = nil, nil
     ES.Earn:Clear()
     ES:RenderEarn()
     -- Con un lote empezado, la caja no sale (el lote ya está fijado)
@@ -1810,8 +1783,7 @@ test("tope de inversión para quien gana platas: botones según tu oro, y suelo 
     expect_eq(ES.Earn.MinLineProfit(), ES.Earn.DEFAULT_MIN_LINE, "sin tope el suelo no es 10s")
   end)
   MONEY = savedMoney
-  ES.db.earnInvestCap = nil
-  ES.db.earnMinMode, ES.db.earnMinPct = nil, nil
+  ES.db.earnInvestCap, ES.db.earnMinProfit = nil, nil
   ES.Earn:Clear()
   if not ok then error(err, 0) end
 end, { state = "full" })
@@ -1890,23 +1862,20 @@ end, { state = "full" })
 -- openspec earn-more-money (Bruno 19-12: «22g para ganar 5g» y los frascos que no salen)
 ---------------------------------------------------------------------------
 
--- 1. Cuántas por línea: con lo que se vende al día, más de 10 (hasta SOLD_MAX y el 30% de lo
--- que hay a la venta). Antes, 10 fijas aunque se vendieran cientos al día
-test("lote por ventas: con lo que se vende al día pasa de 10 fabricaciones", function()
+-- 1. Cuántas por línea (earn-gold-minimum, 20-12: «40 pociones para ganar 20s»): 10 como
+-- mucho, como en la 0.79.0, aunque se vendan cientos al día; y nunca más del 30% de lo que
+-- hay a la venta. (La 0.80.0 llegaba a 40 con lo que se vende al día)
+test("lote: 10 fabricaciones por línea como mucho, aunque se venda mucho", function()
   local function B(gone, quantity, listings, verdict, known)
     local idea = { sellWhere = "ah", verdict = verdict or "good",
       signals = { demand = { known = false }, stuck = { known = known ~= false, gone = gone } } }
     return ES.Earn.Batch(idea, { quantity = quantity, listings = listings, qty = 1 })
   end
-  expect_eq((B(nil, 400, 40)), 10, "sin ventas sabidas: el tope de siempre")
-  -- 200 subastas baratas al día de 10 uds: ~2000 al día; un cuarto, 500; el tope, SOLD_MAX
-  local n, why = B(200, 400, 40)
-  expect_eq(n, ES.Earn.SOLD_MAX, "con ~2000 vendidas al día")
-  expect(why and why:find("2000", 1, true), "no dice cuántas se venden: %s", tostring(why))
-  expect_eq((B(200, 60, 6)), 18, "nunca más del 30% de lo que hay a la venta (60)")
-  expect_eq((B(2, 400, 40)), 10, "con poca venta (20 al día), como antes")
+  expect_eq(ES.Earn.MAX_BATCH, 10, "el tope por línea no es 10")
+  expect_eq((B(nil, 400, 40)), 10, "sin ventas sabidas")
+  expect_eq((B(200, 400, 40)), 10, "con ~2000 vendidas al día pasa de 10")
+  expect_eq((B(200, 20, 2)), 6, "más del 30% de lo que hay a la venta (20)")
   expect_eq((B(200, 400, 40, "watch")), 3, "«ojo»: unos pocos para probar")
-  expect_eq((B(200, 400, 40, "good", false)), 10, "sin bastantes escaneos: como antes")
 end)
 
 -- Recetas fáciles de las profesiones del personaje de prueba, todas con beneficio: un
@@ -1969,7 +1938,7 @@ test("profesiones: el icono de la cabecera apaga y enciende la profesión", func
   expect(not ES.Earn.ProfOn(key) and not icon.on, "el clic no apaga %s", key)
   res = ES.Earn:Ideas()
   local function Has(list) for _, x in ipairs(list or {}) do if x.profKey == key then return true end end end
-  expect(not Has(res.batch) and not Has(res.ideas) and not Has(res.learnable) and not Has(res.ranking) and not Has(res.vendor),
+  expect(not Has(res.batch) and not Has(res.ideas) and not Has(res.learnable) and not Has(res.vendor),
     "apagada, %s sigue dando ideas", key)
   expect(not Has(ES.Earn:Cooldowns()), "apagada, sus enfriamientos siguen")
   local inAll, inOn = false, false
@@ -1987,56 +1956,38 @@ test("profesiones: el icono de la cabecera apaga y enciende la profesión", func
   expect(Has(ES.Earn:Ideas().batch), "encendida otra vez, %s no vuelve al lote", key)
 end, { state = "full" })
 
--- 4. «Tus recetas»: todas las sabidas que no están en el lote ni en la venta al vendedor,
--- de la que más deja a la que menos, cada una con su motivo; si el producto está hoy muy
--- por debajo de lo habitual, el motivo lo dice (los frascos del 19-12)
-test("tus recetas: todas las sabidas fuera del lote, de más a menos, con su motivo", function()
-  local kit = KitBatch()
-  -- La piel cara: el kit pierde. Y lo habitual del kit, 5000c (hoy 1000c): hundido
-  SetPrice(LEATHER, 2000, 500)
-  WithRefs({ [kit] = 5000 }, function()
-    local res = Ideas()
-    expect(#res.ranking > 0, "sin recetas en «Tus recetas»")
-    local inBatch = 0
-    for _, idea in ipairs(res.batch) do inBatch = inBatch + 1 end
-    expect_eq(#res.ranking + inBatch + #res.vendor + (res.cooling or 0), res.known, "las sabidas = el lote + el vendedor + las de enfriamiento + «Tus recetas»")
-    local seen = {}
-    for _, idea in ipairs(res.batch) do seen[idea.e.id] = true end
-    for _, idea in ipairs(res.vendor) do seen[idea.e.id] = true end
-    for i, rk in ipairs(res.ranking) do
-      expect(not seen[rk.e.id], "%s está en el lote y en «Tus recetas»", rk.e.recipe.name)
-      expect(rk.why and rk.why ~= "", "%s sin motivo", rk.e.recipe.name)
-      if i > 1 then
-        expect((res.ranking[i - 1].unit or -math.huge) >= (rk.unit or -math.huge), "«Tus recetas» no va de más a menos beneficio")
-      end
+-- 4. (earn-gold-minimum) La 0.80.0 cambió «Más opciones con beneficio» y «Con beneficio
+-- pero las alertas dicen evitar» por «Tus recetas»: todas las sabidas con su motivo, cientos
+-- de filas en cada repintado (los tirones del addon). Vuelven las de antes, con su tope
+test("más opciones: vuelven las listas de antes, con pocas filas y sin «Tus recetas»", function()
+  local n = ManyIdeas(14)
+  expect(n >= 12, "solo %d recetas fáciles: la prueba no prueba nada", n)
+  ES.db.earnInvestCap, ES.db.earnMinProfit = nil, 1
+  ES.Earn:Clear()
+  local res = ES.Earn:Ideas()
+  expect(res.ranking == nil, "sigue «Tus recetas»")
+  local render, painted = ES.UI.RenderLines, {}
+  ES.UI.RenderLines = function(page, lines)
+    if page == ES.earnPage then painted = lines end
+    return render(page, lines)
+  end
+  OpenPage("money")
+  local ok, err = pcall(ES.RenderEarn, ES)
+  ES.UI.RenderLines = render
+  ES.db.earnMinProfit = nil
+  ES.Earn:Clear()
+  if not ok then error(err, 0) end
+  local L, more, rows = ES.L, 0, 0
+  local inMore = false
+  for _, l in ipairs(painted) do
+    if l.section then
+      inMore = l.section:find(L["Más opciones con beneficio"], 1, true) ~= nil
+    elseif inMore then
+      more = more + 1
     end
-    local kitRank
-    for _, rk in ipairs(res.ranking) do if rk.e.id == 2152 then kitRank = rk end end
-    kitRank = expect(kitRank, "el kit, que pierde, no sale en «Tus recetas»")
-    if not kitRank then return end
-    local L = ES.L
-    expect(kitRank.unit < 0 and kitRank.why:find(L["pierde dinero"], 1, true),
-      "el motivo del kit no dice que pierde: %s", kitRank.why)
-    expect(kitRank.crash and kitRank.why:find(string.format(L["hoy %s, suele %s"], ES.Money(kitRank.crash.now), ES.Money(5000)), 1, true),
-      "no dice que el kit está hoy por debajo de lo habitual: %s", kitRank.why)
-    -- En la página: la sección y la fila del kit, con su motivo y lo que deja por unidad
-    local render, painted = ES.UI.RenderLines, {}
-    ES.UI.RenderLines = function(page, lines)
-      if page == ES.earnPage then painted = lines end
-      return render(page, lines)
-    end
-    OpenPage("money")
-    local ok, err = pcall(ES.RenderEarn, ES)
-    ES.UI.RenderLines = render
-    if not ok then error(err, 0) end
-    local row
-    for _, r in ipairs(ES.earnPage.rows) do if r:IsShown() and r.item == kit then row = r end end
-    row = expect(row, "el kit no tiene fila en la página")
-    local section
-    for _, l in ipairs(painted) do
-      if l.section and l.section:find(L["Tus recetas, de más a menos beneficio"], 1, true) then section = true end
-      expect(not (l.section and (l.section:find(L["Más opciones con beneficio"], 1, true))), "sigue la sección «Más opciones»")
-    end
-    expect(section, "no hay sección «Tus recetas»")
-  end)
+    rows = rows + 1
+  end
+  expect(more > 0, "no sale «Más opciones con beneficio» con %d recetas con beneficio", n)
+  expect(more <= 15, "«Más opciones» con %d filas", more)
+  expect(rows <= 80, "la página pinta %d filas", rows)
 end, { state = "full" })

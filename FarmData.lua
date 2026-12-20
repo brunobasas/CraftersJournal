@@ -234,7 +234,31 @@ end
 --         "update":  el archivo es de un formato más nuevo
 --         "list":    hay farmeos (o ninguno)
 -- Enlazar la app es compartir (align-core-decisions): el `sharing` del archivo ya no cambia nada.
+-- (farm-perf, Bruno 12-20: «por qué hay problemas de rendimiento en el farmeo») Leer el archivo es
+-- comprobar cada farmeo, muestra y muerte, y pintar la pestaña lo pedía unas 7 veces. Dentro de
+-- FarmData.Batch se lee una sola vez (lo de dentro no cambia el archivo); fuera, cada vez, como antes.
+-- Y lo que vale cada objeto (Farm.ItemValue), también una vez por lote
+local batch -- nil: sin lote; false: lote sin leer aún; tabla: lo leído en el lote
+function FarmData.Batch(fn, ...)
+  if batch ~= nil then return fn(...) end
+  batch = false
+  ES.Farm.valueMemo = {}
+  local res = { pcall(fn, ...) }
+  batch = nil
+  ES.Farm.valueMemo = nil
+  if not res[1] then error(res[2], 0) end
+  return unpack(res, 2)
+end
+
+local ReadNow
 function FarmData.Read()
+  if batch then return batch end
+  local out = ReadNow()
+  if batch == false then batch = out end
+  return out
+end
+
+ReadNow = function()
   local raw = _G.CraftersJournalCommunity
   if type(raw) ~= "table" or type(raw.v) ~= "number" then return { state = "none", farms = {} } end
   if raw.v > FarmData.FORMAT then return { state = "update", farms = {} } end
@@ -615,6 +639,20 @@ function FarmData.ItemMatches(itemID, text)
   return false
 end
 
+-- (farm-zone-search, Bruno 12-20: «que al buscar la zona ya te salga») Si el nombre de la zona de un
+-- spot contiene el texto buscado (ya de SearchText): el que sale en su tarjeta (idioma del juego) y,
+-- en las mazmorras, el de Data/Dungeons.lua. Lo mismo que la web (/farms)
+function FarmData.ZoneMatches(s, text)
+  if not text or not s then return false end
+  local names = { ES.Farm.ZoneName(s.mapID, s.own and s.own.zone) }
+  local d = ES.Farm.Dungeon(s.mapID)
+  if d and d.name then names[#names + 1] = d.name end
+  for _, name in ipairs(names) do
+    if type(name) == "string" and name:lower():find(text, 1, true) then return true end
+  end
+  return false
+end
+
 -- Los spots de farmeo para las tarjetas de la pestaña: uno por zona y actividad, con lo
 -- de la comunidad y lo tuyo juntos. Cada uno:
 --   { key, mapID, activity, perHour, ownPerHour, community (farmeo de Read), own (fila de
@@ -628,7 +666,7 @@ end
 -- opts.activity: solo esa actividad. Por oro por hora; la zona en la que estás, siempre
 -- la primera. opts.range: { lo, hi } de niveles (InRange; los tuyos solos no se filtran)
 -- (farm-filters) opts.class: solo los de la comunidad con farmeos de esa clase (classCount y oro por
--- hora, de los de esa clase); opts.place: "open" | "dungeon"; opts.search: texto del objeto
+-- hora, de los de esa clase); opts.place: "open" | "dungeon"; opts.search: texto del objeto o de la zona
 -- (match = { [itemID] = true }, esos objetos primero). Cada spot de la comunidad lleva `classes`
 function FarmData.Spots(opts)
   opts = opts or {}
@@ -733,7 +771,8 @@ function FarmData.Spots(opts)
     local actOk = not opts.activity or opts.activity == s.activity or (opts.activity == "dungeon" and dungeon)
     -- (farm-filters) el sitio: "open" (mundo abierto) o "dungeon" (mazmorras)
     local placeOk = (opts.place ~= "open" or not dungeon) and (opts.place ~= "dungeon" or dungeon)
-    if actOk and placeOk and (not search or match)
+    -- (farm-zone-search) buscar vale también por el nombre de la zona: el spot entero, sin marcar objetos
+    if actOk and placeOk and (not search or match or FarmData.ZoneMatches(s, search))
       and (not s.community or not opts.range or FarmData.InRange(s.community, opts.range[1], opts.range[2])) then
       kept[#kept + 1] = s
     end

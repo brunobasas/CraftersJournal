@@ -185,7 +185,7 @@ ES.Data.Blacksmithing = {
     [16730] = { name = "Imperial Plate Leggings", t = { 1, 300, 310, 320 }, scroll = 12715, train = 280, sq = 2, r = { { 12359, 44 }, { 7910, 2 } }, tool = 162, out = { 12429, 1 }, oq = 2 },
     [16731] = { name = "Runic Breastplate", t = { 1, 305, 315, 325 }, scroll = 12718, train = 285, sq = 2, r = { { 12359, 40 }, { 12360, 2 }, { 7910, 1 } }, tool = 162, out = { 12613, 1 }, oq = 2 },
     [16732] = { name = "Runic Plate Leggings", t = { 1, 305, 315, 325 }, scroll = 12719, train = 285, sq = 2, r = { { 12359, 40 }, { 12360, 2 }, { 7910, 1 } }, tool = 162, out = { 12614, 1 }, oq = 2 },
-    [16741] = { name = "Stronghold Gauntlets", t = { 1, 320, 330, 340 }, scroll = 228118, train = 300, spec = "Armorsmith", sq = 4, r = { { 12360, 15 }, { 12655, 20 }, { 7076, 10 }, { 12361, 4 }, { 12799, 4 } }, tool = 162, out = { 12639, 1 }, oq = 4 },
+    [16741] = { name = "Stronghold Gauntlets", t = { 1, 320, 330, 340 }, scroll = 12720, train = 300, spec = "Armorsmith", sq = 4, r = { { 12360, 15 }, { 12655, 20 }, { 7076, 10 }, { 12361, 4 }, { 12799, 4 } }, tool = 162, out = { 12639, 1 }, oq = 4 },
     [16742] = { name = "Enchanted Thorium Helm", t = { 1, 320, 330, 340 }, scroll = 12725, train = 300, spec = "Armorsmith", sq = 3, r = { { 12360, 6 }, { 12655, 16 }, { 7076, 6 }, { 12799, 2 }, { 12800, 1 } }, tool = 162, out = { 12620, 1 }, oq = 3 },
     [16744] = { name = "Enchanted Thorium Leggings", t = { 1, 320, 330, 340 }, scroll = 12726, train = 300, spec = "Armorsmith", sq = 3, r = { { 12360, 10 }, { 12655, 20 }, { 7080, 6 }, { 12361, 2 }, { 12364, 1 } }, tool = 162, out = { 12619, 1 }, oq = 3 },
     [16745] = { name = "Enchanted Thorium Breastplate", t = { 1, 320, 330, 340 }, scroll = 12727, train = 300, spec = "Armorsmith", sq = 3, r = { { 12360, 8 }, { 12655, 24 }, { 7076, 4 }, { 7080, 4 }, { 12364, 2 }, { 12800, 2 } }, tool = 162, out = { 12618, 1 }, oq = 3 },
@@ -215,80 +215,16 @@ ES.Data.Blacksmithing = {
     [19668] = { name = "Truesilver Skeleton Key", t = { 1, 175, 185, 195 }, fee = 2500, train = 175, r = { { 6037, 1 }, { 7966, 1 } }, tool = 162, out = { 15871, 2 }, oq = 2 },
     [19669] = { name = "Arcanite Skeleton Key", t = { 1, 250, 255, 260 }, fee = 10000, train = 250, r = { { 12360, 1 }, { 12644, 1 } }, tool = 162, out = { 15872, 2 }, oq = 2 },
     [20201] = { name = "Arcanite Rod", t = { 1, 250, 255, 260 }, fee = 10000, train = 250, r = { { 12360, 3 }, { 12644, 1 } }, tool = 162, out = { 16206, 1 }, oq = 1 },
-    [20872] = { name = "Fiery Chain Girdle", t = { 1, 290, 300, 310 }, scroll = 17049, train = 270, rep = { 59, 6 }, spec = "Armorsmith", sq = 3, r = { { 11371, 6 }, { 17010, 3 }, { 17011, 3 } }, tool = 162, out = { 16989, 1 }, oq = 4 },
-    [20873] = { name = "Fiery Chain Shoulders", t = { 1, 320, 330, 340 }, scroll = 17053, train = 300, rep = { 59, 7 }, spec = "Armorsmith", sq = 3, r = { { 11371, 16 }, { 17010, 4 }, { 17011, 5 } }, tool = 162, out = { 16988, 1 }, oq = 4 },
-    [20874] = { name = "Dark Iron Bracers", t = { 1, 290, 300, 310 }, scroll = 17051, train = 270, rep = { 59, 5 }, spec = "Armorsmith", sq = 3, r = { { 11371, 4 }, { 17010, 2 }, { 17011, 2 } }, tool = 162, out = { 17014, 1 }, oq = 4 },
-    [20876] = { name = "Dark Iron Leggings", t = { 1, 320, 330, 340 }, scroll = 17052, train = 300, rep = { 59, 7 }, spec = "Armorsmith", sq = 3, r = { { 11371, 16 }, { 17010, 4 }, { 17011, 6 } }, tool = 162, out = { 17013, 1 }, oq = 4 },
-    [20890] = { name = "Dark Iron Reaver", t = { 1, 320, 330, 340 }, scroll = 17059, train = 300, rep = { 59, 6 }, spec = "Swordsmith", sq = 3, r = { { 11371, 16 }, { 17010, 12 }, { 11382, 2 }, { 12810, 2 } }, tool = 162, out = { 17015, 1 }, oq = 3 },
-    [20897] = { name = "Dark Iron Destroyer", t = { 1, 320, 330, 340 }, scroll = 17060, train = 300, rep = { 59, 6 }, spec = "Axesmith", sq = 3, r = { { 11371, 18 }, { 17011, 12 }, { 11382, 2 }, { 12810, 2 } }, tool = 162, out = { 17016, 1 }, oq = 3 },
     [21161] = { name = "Sulfuron Hammer", t = { 1, 325, 337, 350 }, scroll = 18592, train = 300, sq = 4, r = { { 17203, 8 }, { 11371, 20 }, { 12360, 50 }, { 7078, 25 }, { 11382, 10 }, { 17011, 10 }, { 17010, 10 } }, tool = 162, out = { 17193, 1 }, oq = 4 },
     [21913] = { name = "Edge of Winter", t = { 1, 190, 202, 215 }, scroll = 17706, train = 165, sq = 2, r = { { 3859, 10 }, { 3829, 1 }, { 7070, 2 }, { 7069, 2 }, { 4234, 2 } }, tool = 162, out = { 17704, 1 }, oq = 2 },
-    [22757] = { name = "Elemental Sharpening Stone", t = { 1, 275, 285, 295 }, scroll = 18264, train = 300, sq = 3, r = { { 7067, 2 }, { 12365, 3 } }, out = { 18262, 1 }, oq = 2 },
     [23632] = { name = "Girdle of the Dawn", t = { 1, 285, 295, 305 }, scroll = 19203, train = 265, scrollPrice = 22000, rep = { 529, 6 }, sq = 1, r = { { 12359, 8 }, { 6037, 6 }, { 12811, 1 } }, tool = 162, out = { 19051, 1 }, oq = 3 },
     [23633] = { name = "Gloves of the Dawn", t = { 1, 320, 330, 340 }, scroll = 19205, train = 300, scrollPrice = 40000, rep = { 529, 7 }, sq = 1, r = { { 12360, 2 }, { 6037, 10 }, { 12811, 1 } }, tool = 162, out = { 19057, 1 }, oq = 3 },
-    [23636] = { name = "Dark Iron Helm", t = { 1, 320, 330, 340 }, scroll = 19206, train = 300, rep = { 59, 6 }, spec = "Armorsmith", sq = 1, r = { { 17011, 4 }, { 17010, 2 }, { 11371, 4 } }, tool = 162, out = { 19148, 1 }, oq = 4 },
-    [23637] = { name = "Dark Iron Gauntlets", t = { 1, 320, 330, 340 }, scroll = 19207, train = 300, rep = { 59, 7 }, spec = "Armorsmith", sq = 1, r = { { 17011, 3 }, { 17010, 5 }, { 17012, 4 }, { 11371, 4 }, { 11382, 2 } }, tool = 162, out = { 19164, 1 }, oq = 4 },
-    [23638] = { name = "Black Amnesty", t = { 1, 320, 330, 340 }, scroll = 19208, train = 300, rep = { 59, 7 }, spec = "Weaponsmith", sq = 1, r = { { 17011, 3 }, { 17010, 6 }, { 12360, 12 }, { 11382, 1 }, { 11371, 4 } }, tool = 162, out = { 19166, 1 }, oq = 4 },
-    [23639] = { name = "Blackfury", t = { 1, 320, 330, 340 }, scroll = 19209, train = 300, rep = { 59, 7 }, spec = "Weaponsmith", sq = 1, r = { { 17011, 5 }, { 17010, 2 }, { 12360, 16 }, { 11371, 6 } }, tool = 162, out = { 19167, 1 }, oq = 4 },
-    [23650] = { name = "Ebon Hand", t = { 1, 295, 305, 315 }, scroll = 19210, train = 300, rep = { 59, 8 }, spec = "Hammersmith", sq = 1, r = { { 17011, 4 }, { 17010, 7 }, { 12360, 12 }, { 11371, 8 }, { 12800, 4 } }, tool = 162, out = { 19170, 1 }, oq = 4 },
-    [23652] = { name = "Blackguard", t = { 1, 295, 305, 315 }, scroll = 19211, train = 300, rep = { 59, 8 }, spec = "Swordsmith", sq = 1, r = { { 17011, 6 }, { 17010, 6 }, { 12360, 10 }, { 11371, 6 }, { 12809, 12 } }, tool = 162, out = { 19168, 1 }, oq = 4 },
-    [23653] = { name = "Nightfall", t = { 1, 295, 305, 315 }, scroll = 19212, train = 300, rep = { 59, 8 }, spec = "Axesmith", sq = 1, r = { { 17011, 8 }, { 17010, 5 }, { 12360, 10 }, { 11371, 12 }, { 12364, 4 } }, tool = 162, out = { 19169, 1 }, oq = 4 },
-    [24136] = { name = "Bloodsoul Breastplate", t = { 1, 320, 330, 340 }, scroll = 19776, train = 300, scrollPrice = 50000, rep = { 270, 7 }, sq = 1, r = { { 12359, 20 }, { 19774, 10 }, { 19726, 2 }, { 7910, 2 } }, tool = 162, out = { 19690, 1 }, oq = 3 },
-    [24137] = { name = "Bloodsoul Shoulders", t = { 1, 320, 330, 340 }, scroll = 19777, train = 300, scrollPrice = 50000, rep = { 270, 6 }, sq = 1, r = { { 12359, 16 }, { 19774, 8 }, { 19726, 2 }, { 7910, 1 } }, tool = 162, out = { 19691, 1 }, oq = 3 },
-    [24138] = { name = "Bloodsoul Gauntlets", t = { 1, 320, 330, 340 }, scroll = 19778, train = 300, scrollPrice = 50000, rep = { 270, 5 }, sq = 1, r = { { 12359, 12 }, { 19774, 6 }, { 19726, 2 }, { 12810, 4 } }, tool = 162, out = { 19692, 1 }, oq = 3 },
-    [24139] = { name = "Darksoul Breastplate", t = { 1, 320, 330, 340 }, scroll = 19779, train = 300, scrollPrice = 50000, rep = { 270, 7 }, sq = 1, r = { { 12359, 20 }, { 19774, 14 }, { 12799, 2 } }, tool = 162, out = { 19693, 1 }, oq = 3 },
-    [24140] = { name = "Darksoul Leggings", t = { 1, 320, 330, 340 }, scroll = 19780, train = 300, scrollPrice = 50000, rep = { 270, 6 }, sq = 1, r = { { 12359, 18 }, { 19774, 12 }, { 12799, 2 } }, tool = 162, out = { 19694, 1 }, oq = 3 },
-    [24141] = { name = "Darksoul Shoulders", t = { 1, 320, 330, 340 }, scroll = 19781, train = 300, scrollPrice = 50000, rep = { 270, 5 }, sq = 1, r = { { 12359, 16 }, { 19774, 10 }, { 12799, 1 } }, tool = 162, out = { 19695, 1 }, oq = 3 },
-    [24399] = { name = "Dark Iron Boots", t = { 1, 320, 330, 340 }, scroll = 20040, train = 300, rep = { 59, 8 }, spec = "Armorsmith", sq = 1, r = { { 17011, 3 }, { 17010, 3 }, { 17012, 4 }, { 11371, 6 } }, tool = 162, out = { 20039, 1 }, oq = 4 },
     [24912] = { name = "Darkrune Gauntlets", t = { 1, 320, 330, 340 }, scroll = 20553, train = 300, sq = 3, r = { { 12359, 12 }, { 20520, 6 }, { 6037, 6 }, { 12810, 2 } }, tool = 162, out = { 20549, 1 }, oq = 3 },
     [24913] = { name = "Darkrune Helm", t = { 1, 320, 330, 340 }, scroll = 20555, train = 300, sq = 3, r = { { 12359, 16 }, { 20520, 8 }, { 6037, 8 }, { 11754, 1 } }, tool = 162, out = { 20551, 1 }, oq = 3 },
     [24914] = { name = "Darkrune Breastplate", t = { 1, 320, 330, 340 }, scroll = 20554, train = 300, sq = 3, r = { { 12359, 20 }, { 20520, 10 }, { 6037, 10 } }, tool = 162, out = { 20550, 1 }, oq = 3 },
-    [27585] = { name = "Heavy Obsidian Belt", t = { 1, 320, 330, 340 }, scroll = 22209, train = 310, gone = true, sq = 1, r = { { 22202, 14 }, { 12655, 4 }, { 7076, 2 } }, tool = 162, out = { 22197, 1 }, oq = 3 },
-    [27586] = { name = "Jagged Obsidian Shield", t = { 1, 320, 330, 340 }, scroll = 22219, train = 300, rep = { 609, 7 }, sq = 1, r = { { 22203, 8 }, { 22202, 24 }, { 12655, 8 }, { 7076, 4 } }, tool = 162, out = { 22198, 1 }, oq = 4 },
-    [27587] = { name = "Thick Obsidian Breastplate", t = { 1, 320, 330, 340 }, scroll = 22222, train = 300, sq = 3, r = { { 22203, 18 }, { 22202, 40 }, { 12655, 12 }, { 7076, 10 }, { 12364, 4 } }, tool = 162, out = { 22196, 1 }, oq = 4 },
-    [27588] = { name = "Light Obsidian Belt", t = { 1, 320, 330, 340 }, scroll = 22214, train = 310, gone = true, sq = 1, r = { { 22202, 14 }, { 12810, 4 } }, tool = 162, out = { 22195, 1 }, oq = 3 },
-    [27589] = { name = "Black Grasp of the Destroyer", t = { 1, 320, 330, 340 }, scroll = 22220, train = 300, sq = 3, r = { { 22203, 8 }, { 22202, 24 }, { 12810, 8 }, { 13512, 1 } }, tool = 162, out = { 22194, 1 }, oq = 4 },
-    [27590] = { name = "Obsidian Mail Tunic", t = { 1, 320, 330, 340 }, scroll = 22221, train = 300, rep = { 609, 8 }, sq = 1, r = { { 22203, 15 }, { 22202, 36 }, { 12810, 12 }, { 12809, 10 }, { 12800, 4 } }, tool = 162, out = { 22191, 1 }, oq = 4 },
     [27829] = { name = "Titanic Leggings", t = { 1, 320, 330, 340 }, scroll = 22388, train = 300, spec = "Armorsmith", sq = 4, r = { { 12360, 12 }, { 12655, 20 }, { 7076, 10 }, { 13510, 2 } }, tool = 162, out = { 22385, 1 }, oq = 4 },
     [27830] = { name = "Persuader", t = { 1, 320, 330, 340 }, scroll = 22390, train = 300, spec = "Hammersmith", sq = 4, r = { { 12360, 15 }, { 11371, 10 }, { 12808, 20 }, { 20520, 20 }, { 15417, 10 }, { 12753, 2 } }, tool = 162, out = { 22384, 1 }, oq = 4 },
     [27832] = { name = "Sageblade", t = { 1, 320, 330, 340 }, scroll = 22389, train = 300, spec = "Swordsmith", sq = 4, r = { { 12360, 12 }, { 20725, 2 }, { 13512, 2 }, { 12810, 4 } }, tool = 162, out = { 22383, 1 }, oq = 4 },
-    [28242] = { name = "Icebane Breastplate", t = { 1, 320, 330, 340 }, scroll = 22703, train = 300, rep = { 529, 8 }, sq = 1, r = { { 22682, 7 }, { 12359, 16 }, { 12360, 2 }, { 7080, 4 } }, tool = 162, out = { 22669, 1 }, oq = 4 },
-    [28243] = { name = "Icebane Gauntlets", t = { 1, 320, 330, 340 }, scroll = 22704, train = 300, rep = { 529, 7 }, sq = 1, r = { { 22682, 5 }, { 12359, 12 }, { 12360, 2 }, { 7080, 2 } }, tool = 162, out = { 22670, 1 }, oq = 4 },
-    [28244] = { name = "Icebane Bracers", t = { 1, 320, 330, 340 }, scroll = 22705, train = 300, rep = { 749, 7 }, sq = 1, r = { { 22682, 4 }, { 12359, 12 }, { 12360, 2 }, { 7080, 2 } }, tool = 162, out = { 22671, 1 }, oq = 4 },
-    [28461] = { name = "Ironvine Breastplate", t = { 1, 320, 330, 340 }, scroll = 22766, train = 310, gone = true, sq = 1, r = { { 12655, 12 }, { 19726, 2 }, { 12360, 2 }, { 12803, 2 } }, tool = 162, out = { 22762, 1 }, oq = 1 },
-    [28462] = { name = "Ironvine Gloves", t = { 1, 320, 330, 340 }, scroll = 22767, train = 310, gone = true, sq = 1, r = { { 12655, 8 }, { 19726, 1 }, { 12803, 2 } }, tool = 162, out = { 22763, 1 }, oq = 1 },
-    [28463] = { name = "Ironvine Belt", t = { 1, 320, 330, 340 }, scroll = 22768, train = 310, gone = true, sq = 1, r = { { 12655, 6 }, { 12803, 2 } }, tool = 162, out = { 22764, 1 }, oq = 1 },
-    [427061] = { name = "Mantle of the Second War", t = { 1, 140, 150, 160 }, scroll = 210779, train = 150, gone = true, sq = 2, r = { { 2841, 20 }, { 1206, 2 }, { 1705, 2 }, { 5500, 2 }, { 2842, 4 } }, tool = 162, out = { 210773, 1 }, oq = 1 },
-    [430397] = { name = "Blackfathom Sharpening Stone", t = { 1, 100, 110, 120 }, scroll = 211846, train = 90, sq = 1, r = { { 2863, 1 }, { 10938, 1 } }, out = { 211845, 1 }, oq = 2 },
-    [435906] = { name = "Reflective Truesilver Braincage", t = { 1, 225, 230, 235 }, scroll = 215383, train = 225, sq = 4, r = { { 3860, 25 }, { 213376, 4 }, { 213379, 2 }, { 213383, 1 } }, tool = 162, out = { 215167, 1 }, oq = 1 },
-    [435908] = { name = "Tempered Interference-Negating Helmet", t = { 1, 225, 230, 235 }, scroll = 215155, train = 225, sq = 4, r = { { 3860, 25 }, { 213376, 4 }, { 213379, 1 }, { 213369, 2 } }, tool = 162, out = { 215161, 1 }, oq = 1 },
-    [435910] = { name = "Low-Background Truesilver Plates", t = { 1, 200, 210, 220 }, scroll = 215384, train = 200, sq = 3, r = { { 6037, 1 }, { 213373, 5 } }, tool = 162, out = { 213376, 1 }, oq = 3 },
-    [461647] = { name = "Skyrider's Masterwork Stormhammer", t = { 1, 320, 330, 340 }, scroll = 227905, train = 300, spec = "Hammersmith", sq = 3, r = { { 12794, 1 }, { 18262, 10 }, { 12360, 15 } }, tool = 162, out = { 227886, 1 }, oq = 1 },
-    [461651] = { name = "Fiery Plate Gauntlets of the Hidden Technique", t = { 1, 310, 320, 330 }, scroll = 227909, train = 290, spec = "Armorsmith", sq = 3, r = { { 12359, 20 }, { 12655, 6 }, { 7078, 2 }, { 7910, 4 } }, tool = 162, out = { 227865, 1 }, oq = 1 },
-    [461667] = { name = "Tempered Dark Iron Plate", t = { 1, 305, 315, 325 }, scroll = 227901, train = 285, spec = "Armorsmith", sq = 3, r = { { 11371, 20 }, { 7077, 8 } }, tool = 162, out = { 227871, 1 }, oq = 1 },
-    [461669] = { name = "Refined Arcanite Champion", t = { 1, 320, 330, 340 }, scroll = 228117, train = 300, spec = "Swordsmith", sq = 3, r = { { 12790, 1 }, { 18262, 10 } }, tool = 162, out = { 228125, 1 }, oq = 1 },
-    [461671] = { name = "Stronger-hold Gauntlets", t = { 1, 320, 330, 340 }, scroll = 228250, train = 300, spec = "Armorsmith", sq = 4, r = { { 12360, 15 }, { 12655, 20 }, { 7076, 10 }, { 12361, 4 }, { 12799, 4 } }, tool = 162, out = { 227885, 1 }, oq = 1 },
-    [461675] = { name = "Refined Arcanite Reaper", t = { 1, 320, 330, 340 }, scroll = 228114, train = 300, spec = "Axesmith", sq = 3, r = { { 12784, 1 }, { 18262, 10 } }, tool = 162, out = { 227845, 1 }, oq = 1 },
-    [461712] = { name = "Refined Hammer of the Titans", t = { 1, 320, 330, 340 }, scroll = 228305, train = 310, sq = 1, r = { { 12796, 1 }, { 18262, 10 } }, tool = 162, out = { 228230, 1 }, oq = 1 },
-    [461714] = { name = "Desecration", t = { 1, 315, 327, 340 }, scroll = 228306, train = 305, sq = 1, r = { { 12359, 40 }, { 12360, 2 }, { 12662, 16 }, { 12808, 8 }, { 12361, 2 }, { 12644, 2 }, { 8170, 4 } }, tool = 162, out = { 227857, 1 }, oq = 1 },
-    [461716] = { name = "Deadly Heartseeker", t = { 1, 320, 330, 340 }, scroll = 228307, train = 310, sq = 1, r = { { 12360, 10 }, { 12655, 10 }, { 12810, 2 }, { 7910, 6 }, { 12800, 6 }, { 12799, 6 }, { 12644, 4 } }, tool = 162, out = { 227884, 1 }, oq = 1 },
-    [461718] = { name = "Tranquility", t = { 1, 310, 322, 335 }, scroll = 228308, train = 300, sq = 1, r = { { 12655, 6 }, { 12360, 2 }, { 12804, 4 }, { 12799, 2 }, { 12361, 2 }, { 12364, 1 } }, tool = 162, out = { 227881, 1 }, oq = 1 },
-    [461730] = { name = "Hardened Frostguard", t = { 1, 320, 330, 340 }, scroll = 228310, train = 300, spec = "Swordsmith", sq = 3, r = { { 12797, 1 }, { 18262, 10 } }, tool = 162, out = { 227887, 1 }, oq = 1 },
-    [461733] = { name = "Finely-Enchanted Battlehammer", t = { 1, 305, 317, 330 }, scroll = 228311, train = 280, spec = "Hammersmith", sq = 2, r = { { 12359, 20 }, { 12655, 6 }, { 12364, 2 }, { 12804, 4 }, { 8170, 4 } }, tool = 162, out = { 227880, 1 }, oq = 1 },
-    [461735] = { name = "Invincible Mail", t = { 1, 320, 330, 340 }, scroll = 228312, train = 300, spec = "Armorsmith", sq = 4, r = { { 12360, 30 }, { 12655, 30 }, { 12364, 6 }, { 12800, 6 } }, tool = 162, out = { 227876, 1 }, oq = 1 },
-    [461737] = { name = "Tempest Gauntlets", t = { 1, 315, 325, 335 }, scroll = 228313, train = 295, spec = "Armorsmith", sq = 3, r = { { 12359, 20 }, { 12655, 4 }, { 7080, 4 }, { 12361, 4 } }, tool = 162, out = { 227870, 1 }, oq = 1 },
-    [461739] = { name = "Warcrest of the Great Chief", t = { 1, 320, 330, 340 }, scroll = 228314, train = 300, spec = "Armorsmith", sq = 3, r = { { 12359, 40 }, { 12655, 4 }, { 8168, 60 }, { 12799, 6 }, { 12364, 2 } }, tool = 162, out = { 227872, 1 }, oq = 1 },
-    [461743] = { name = "Sageblade of the Archmagus", t = { 1, 320, 330, 340 }, scroll = 228315, train = 300, spec = "Swordsmith", sq = 4, r = { { 12360, 12 }, { 20725, 2 }, { 13512, 2 }, { 12810, 4 } }, tool = 162, out = { 227850, 1 }, oq = 1 },
-    [1213643] = { name = "Obsidian Grinding Stone", t = { 1, 315, 322, 330 }, scroll = 234279, train = 305, sq = 1, r = { { 22202, 5 } }, tool = 162, out = { 234004, 1 }, oq = 1 },
-    [1214309] = { name = "Dreamscale Visor", t = { 1, 320, 330, 340 }, scroll = 234488, train = 310, sq = 1, r = { { 12360, 20 }, { 12810, 4 }, { 8146, 8 }, { 20381, 8 }, { 12803, 4 } }, tool = 162, out = { 234487, 1 }, oq = 1 },
-    [1224631] = { name = "Scarlet Soldier's Helmet", t = { 1, 285, 295, 305 }, scroll = 238322, train = 280, sq = 3, r = { { 12938, 1 }, { 12811, 2 }, { 12359, 24 } }, tool = 162, out = { 238288, 1 }, oq = 1 },
-    [1224632] = { name = "Scarlet Soldier's Spaulders", t = { 1, 285, 295, 305 }, scroll = 238323, train = 280, sq = 3, r = { { 12811, 1 }, { 12359, 20 } }, tool = 162, out = { 238289, 1 }, oq = 1 },
-    [1224633] = { name = "Scarlet Soldier's Chestplate", t = { 1, 285, 295, 305 }, scroll = 238324, train = 280, sq = 3, r = { { 12938, 1 }, { 12811, 1 }, { 12359, 24 } }, tool = 162, out = { 238290, 1 }, oq = 1 },
-    [1224635] = { name = "Scarlet Soldier's Protectors", t = { 1, 260, 282, 305 }, scroll = 238325, train = 250, sq = 3, r = { { 12359, 16 } }, tool = 162, out = { 238291, 1 }, oq = 1 },
-    [1224636] = { name = "Scarlet Soldier's Grips", t = { 1, 270, 287, 305 }, scroll = 238326, train = 260, sq = 3, r = { { 12811, 1 }, { 12359, 20 } }, tool = 162, out = { 238292, 1 }, oq = 1 },
-    [1224637] = { name = "Scarlet Soldier's Waistguard", t = { 1, 260, 282, 305 }, scroll = 238327, train = 250, sq = 3, r = { { 12811, 1 }, { 12359, 20 } }, tool = 162, out = { 238293, 1 }, oq = 1 },
-    [1224638] = { name = "Scarlet Soldier's Legplates", t = { 1, 280, 292, 305 }, scroll = 238328, train = 270, sq = 3, r = { { 12938, 1 }, { 12811, 1 }, { 12359, 20 } }, tool = 162, out = { 238294, 1 }, oq = 1 },
-    [1224639] = { name = "Scarlet Soldier's Stompers", t = { 1, 270, 287, 305 }, scroll = 238329, train = 260, sq = 3, r = { { 12811, 1 }, { 12359, 20 } }, tool = 162, out = { 238295, 1 }, oq = 1 },
     [1230171] = { name = "Sharpening Wheel", t = { 1, 20, 20, 20 }, fee = 0, train = 20, r = { { 2835, 1 }, { 2840, 1 } }, out = { 279944, 1 }, oq = 1 },
     [1245287] = { name = "Copper Rod", t = { 1, 10, 12, 15 }, basic = true, r = { { 2840, 1 } }, tool = 162, out = { 6217, 1 }, oq = 1 },
     [1252229] = { name = "Gemmed Copper Boots", t = { 1, 40, 40, 40 }, fee = 100, train = 35, r = { { 2840, 2 }, { 818, 2 }, { 774, 2 }, { 2318, 4 } }, tool = 162, out = { 250620, 1 }, oq = 3, bop = true },
@@ -710,7 +646,6 @@ ES.Data.SellPrices[7971] = 1000
 ES.Data.SellPrices[7972] = 400
 ES.Data.SellPrices[8146] = 500
 ES.Data.SellPrices[8153] = 5
-ES.Data.SellPrices[8168] = 100
 ES.Data.SellPrices[8170] = 500
 ES.Data.SellPrices[8831] = 300
 ES.Data.SellPrices[9060] = 1000
@@ -812,62 +747,22 @@ ES.Data.SellPrices[15870] = 300
 ES.Data.SellPrices[15871] = 625
 ES.Data.SellPrices[15872] = 625
 ES.Data.SellPrices[16206] = 1000
-ES.Data.SellPrices[16988] = 31460
-ES.Data.SellPrices[16989] = 18610
 ES.Data.SellPrices[17010] = 2000
 ES.Data.SellPrices[17011] = 2000
-ES.Data.SellPrices[17012] = 1000
-ES.Data.SellPrices[17013] = 26441
-ES.Data.SellPrices[17014] = 12637
-ES.Data.SellPrices[17015] = 63738
-ES.Data.SellPrices[17016] = 63973
 ES.Data.SellPrices[17193] = 122311
 ES.Data.SellPrices[17203] = 100000
 ES.Data.SellPrices[17704] = 9178
-ES.Data.SellPrices[18262] = 1250
 ES.Data.SellPrices[18567] = 37500
 ES.Data.SellPrices[19051] = 9365
 ES.Data.SellPrices[19057] = 11606
-ES.Data.SellPrices[19148] = 25399
-ES.Data.SellPrices[19164] = 22425
-ES.Data.SellPrices[19166] = 92896
-ES.Data.SellPrices[19167] = 116531
-ES.Data.SellPrices[19168] = 102890
-ES.Data.SellPrices[19169] = 129112
-ES.Data.SellPrices[19170] = 103689
-ES.Data.SellPrices[19690] = 39683
-ES.Data.SellPrices[19691] = 30000
-ES.Data.SellPrices[19692] = 19980
-ES.Data.SellPrices[19693] = 24192
-ES.Data.SellPrices[19694] = 24286
-ES.Data.SellPrices[19695] = 18285
-ES.Data.SellPrices[19726] = 500
-ES.Data.SellPrices[19774] = 5000
-ES.Data.SellPrices[20039] = 31709
-ES.Data.SellPrices[20381] = 5000
 ES.Data.SellPrices[20520] = 2000
 ES.Data.SellPrices[20549] = 11484
 ES.Data.SellPrices[20550] = 23051
 ES.Data.SellPrices[20551] = 17352
 ES.Data.SellPrices[20725] = 1
-ES.Data.SellPrices[22191] = 73128
-ES.Data.SellPrices[22194] = 33521
-ES.Data.SellPrices[22195] = 22885
-ES.Data.SellPrices[22196] = 49624
-ES.Data.SellPrices[22197] = 14282
-ES.Data.SellPrices[22198] = 67440
-ES.Data.SellPrices[22202] = 2500
-ES.Data.SellPrices[22203] = 5000
 ES.Data.SellPrices[22383] = 84291
 ES.Data.SellPrices[22384] = 80554
 ES.Data.SellPrices[22385] = 25276
-ES.Data.SellPrices[22669] = 68390
-ES.Data.SellPrices[22670] = 34321
-ES.Data.SellPrices[22671] = 34452
-ES.Data.SellPrices[22682] = 20000
-ES.Data.SellPrices[211845] = 125
-ES.Data.SellPrices[213369] = 280
-ES.Data.SellPrices[213379] = 280
 ES.Data.SellPrices[248820] = 15000
 ES.Data.SellPrices[248822] = 1500
 ES.Data.SellPrices[249410] = 125
@@ -1221,7 +1116,6 @@ ES.Data.ItemNames[7971] = "Black Pearl"
 ES.Data.ItemNames[7972] = "Ichor of Undeath"
 ES.Data.ItemNames[8146] = "Wicked Claw"
 ES.Data.ItemNames[8153] = "Wildvine"
-ES.Data.ItemNames[8168] = "Jet Black Feather"
 ES.Data.ItemNames[8170] = "Rugged Leather"
 ES.Data.ItemNames[8831] = "Purple Lotus"
 ES.Data.ItemNames[9060] = "Inlaid Mithril Cylinder"
@@ -1319,7 +1213,6 @@ ES.Data.ItemNames[12808] = "Essence of Undeath"
 ES.Data.ItemNames[12809] = "Guardian Stone"
 ES.Data.ItemNames[12810] = "Enchanted Leather"
 ES.Data.ItemNames[12811] = "Righteous Orb"
-ES.Data.ItemNames[12938] = "Blood of Heroes"
 ES.Data.ItemNames[13510] = "Flask of the Titans"
 ES.Data.ItemNames[13511] = "Flask of Distilled Wisdom"
 ES.Data.ItemNames[13512] = "Flask of Supreme Power"
@@ -1330,65 +1223,22 @@ ES.Data.ItemNames[15870] = "Golden Skeleton Key"
 ES.Data.ItemNames[15871] = "Truesilver Skeleton Key"
 ES.Data.ItemNames[15872] = "Arcanite Skeleton Key"
 ES.Data.ItemNames[16206] = "Arcanite Rod"
-ES.Data.ItemNames[16988] = "Fiery Chain Shoulders"
-ES.Data.ItemNames[16989] = "Fiery Chain Girdle"
 ES.Data.ItemNames[17010] = "Fiery Core"
 ES.Data.ItemNames[17011] = "Lava Core"
-ES.Data.ItemNames[17012] = "Core Leather"
-ES.Data.ItemNames[17013] = "Dark Iron Leggings"
-ES.Data.ItemNames[17014] = "Dark Iron Bracers"
-ES.Data.ItemNames[17015] = "Dark Iron Reaver"
-ES.Data.ItemNames[17016] = "Dark Iron Destroyer"
 ES.Data.ItemNames[17193] = "Sulfuron Hammer"
 ES.Data.ItemNames[17203] = "Sulfuron Ingot"
 ES.Data.ItemNames[17704] = "Edge of Winter"
-ES.Data.ItemNames[18262] = "Elemental Sharpening Stone"
 ES.Data.ItemNames[18567] = "Elemental Flux"
 ES.Data.ItemNames[19051] = "Girdle of the Dawn"
 ES.Data.ItemNames[19057] = "Gloves of the Dawn"
-ES.Data.ItemNames[19148] = "Dark Iron Helm"
-ES.Data.ItemNames[19164] = "Dark Iron Gauntlets"
-ES.Data.ItemNames[19166] = "Black Amnesty"
-ES.Data.ItemNames[19167] = "Blackfury"
-ES.Data.ItemNames[19168] = "Blackguard"
-ES.Data.ItemNames[19169] = "Nightfall"
-ES.Data.ItemNames[19170] = "Ebon Hand"
-ES.Data.ItemNames[19690] = "Bloodsoul Breastplate"
-ES.Data.ItemNames[19691] = "Bloodsoul Shoulders"
-ES.Data.ItemNames[19692] = "Bloodsoul Gauntlets"
-ES.Data.ItemNames[19693] = "Darksoul Breastplate"
-ES.Data.ItemNames[19694] = "Darksoul Leggings"
-ES.Data.ItemNames[19695] = "Darksoul Shoulders"
-ES.Data.ItemNames[19726] = "Bloodvine"
-ES.Data.ItemNames[19774] = "Souldarite"
-ES.Data.ItemNames[20039] = "Dark Iron Boots"
-ES.Data.ItemNames[20381] = "Dreamscale"
 ES.Data.ItemNames[20520] = "Dark Rune"
 ES.Data.ItemNames[20549] = "Darkrune Gauntlets"
 ES.Data.ItemNames[20550] = "Darkrune Breastplate"
 ES.Data.ItemNames[20551] = "Darkrune Helm"
 ES.Data.ItemNames[20725] = "Nexus Crystal"
-ES.Data.ItemNames[22191] = "Obsidian Mail Tunic"
-ES.Data.ItemNames[22194] = "Black Grasp of the Destroyer"
-ES.Data.ItemNames[22195] = "Light Obsidian Belt"
-ES.Data.ItemNames[22196] = "Thick Obsidian Breastplate"
-ES.Data.ItemNames[22197] = "Heavy Obsidian Belt"
-ES.Data.ItemNames[22198] = "Jagged Obsidian Shield"
-ES.Data.ItemNames[22202] = "Small Obsidian Shard"
-ES.Data.ItemNames[22203] = "Large Obsidian Shard"
 ES.Data.ItemNames[22383] = "Sageblade"
 ES.Data.ItemNames[22384] = "Persuader"
 ES.Data.ItemNames[22385] = "Titanic Leggings"
-ES.Data.ItemNames[22669] = "Icebane Breastplate"
-ES.Data.ItemNames[22670] = "Icebane Gauntlets"
-ES.Data.ItemNames[22671] = "Icebane Bracers"
-ES.Data.ItemNames[22682] = "Frozen Rune"
-ES.Data.ItemNames[211845] = "Blackfathom Sharpening Stone"
-ES.Data.ItemNames[213369] = "Faintly Glowing Leather"
-ES.Data.ItemNames[213373] = "Reflective Scrapmetal"
-ES.Data.ItemNames[213376] = "Low-Background Truesilver Plates"
-ES.Data.ItemNames[213379] = "Hyperconductive Arcano-Filament"
-ES.Data.ItemNames[213383] = "Polished Truesilver Gears"
 ES.Data.ItemNames[248820] = "Torbernite"
 ES.Data.ItemNames[248822] = "Death Lotus"
 ES.Data.ItemNames[249410] = "Sulfuric Acid"
@@ -1663,6 +1513,7 @@ ES.Data.ItemNames[12715] = "Plans: Imperial Plate Leggings"
 ES.Data.ItemNames[12717] = "Plans: Lionheart Helm"
 ES.Data.ItemNames[12718] = "Plans: Runic Breastplate"
 ES.Data.ItemNames[12719] = "Plans: Runic Plate Leggings"
+ES.Data.ItemNames[12720] = "Plans: Stronghold Gauntlets"
 ES.Data.ItemNames[12725] = "Plans: Enchanted Thorium Helm"
 ES.Data.ItemNames[12726] = "Plans: Enchanted Thorium Leggings"
 ES.Data.ItemNames[12727] = "Plans: Enchanted Thorium Breastplate"
@@ -1681,69 +1532,16 @@ ES.Data.ItemNames[12836] = "Plans: Frostguard"
 ES.Data.ItemNames[12837] = "Plans: Masterwork Stormhammer"
 ES.Data.ItemNames[12838] = "Plans: Arcanite Reaper"
 ES.Data.ItemNames[12839] = "Plans: Heartseeker"
-ES.Data.ItemNames[17049] = "Plans: Fiery Chain Girdle"
-ES.Data.ItemNames[17051] = "Plans: Dark Iron Bracers"
-ES.Data.ItemNames[17052] = "Plans: Dark Iron Leggings"
-ES.Data.ItemNames[17053] = "Plans: Fiery Chain Shoulders"
-ES.Data.ItemNames[17059] = "Plans: Dark Iron Reaver"
-ES.Data.ItemNames[17060] = "Plans: Dark Iron Destroyer"
 ES.Data.ItemNames[17706] = "Plans: Edge of Winter"
-ES.Data.ItemNames[18264] = "Plans: Elemental Sharpening Stone"
 ES.Data.ItemNames[18592] = "Plans: Sulfuron Hammer"
 ES.Data.ItemNames[19203] = "Plans: Girdle of the Dawn"
 ES.Data.ItemNames[19205] = "Plans: Gloves of the Dawn"
-ES.Data.ItemNames[19206] = "Plans: Dark Iron Helm"
-ES.Data.ItemNames[19207] = "Plans: Dark Iron Gauntlets"
-ES.Data.ItemNames[19208] = "Plans: Black Amnesty"
-ES.Data.ItemNames[19209] = "Plans: Blackfury"
-ES.Data.ItemNames[19210] = "Plans: Ebon Hand"
-ES.Data.ItemNames[19211] = "Plans: Blackguard"
-ES.Data.ItemNames[19212] = "Plans: Nightfall"
-ES.Data.ItemNames[19776] = "Plans: Bloodsoul Breastplate"
-ES.Data.ItemNames[19777] = "Plans: Bloodsoul Shoulders"
-ES.Data.ItemNames[19778] = "Plans: Bloodsoul Gauntlets"
-ES.Data.ItemNames[19779] = "Plans: Darksoul Breastplate"
-ES.Data.ItemNames[19780] = "Plans: Darksoul Leggings"
-ES.Data.ItemNames[19781] = "Plans: Darksoul Shoulders"
-ES.Data.ItemNames[20040] = "Plans: Dark Iron Boots"
 ES.Data.ItemNames[20553] = "Plans: Darkrune Gauntlets"
 ES.Data.ItemNames[20554] = "Plans: Darkrune Breastplate"
 ES.Data.ItemNames[20555] = "Plans: Darkrune Helm"
-ES.Data.ItemNames[22219] = "Plans: Jagged Obsidian Shield"
-ES.Data.ItemNames[22220] = "Plans: Black Grasp of the Destroyer"
-ES.Data.ItemNames[22221] = "Plans: Obsidian Mail Tunic"
-ES.Data.ItemNames[22222] = "Plans: Thick Obsidian Breastplate"
 ES.Data.ItemNames[22388] = "Plans: Titanic Leggings"
 ES.Data.ItemNames[22389] = "Plans: Sageblade"
 ES.Data.ItemNames[22390] = "Plans: Persuader"
-ES.Data.ItemNames[22703] = "Plans: Icebane Breastplate"
-ES.Data.ItemNames[22704] = "Plans: Icebane Gauntlets"
-ES.Data.ItemNames[22705] = "Plans: Icebane Bracers"
-ES.Data.ItemNames[210779] = "Plans: Mantle of the Second War"
-ES.Data.ItemNames[215155] = "Plans: Tempered Interference-Negating Helmet"
-ES.Data.ItemNames[215383] = "Plans: Reflective Truesilver Braincage"
-ES.Data.ItemNames[215384] = "Plans: Low-Background Truesilver Plates"
-ES.Data.ItemNames[227901] = "Plans: Tempered Dark Iron Plate"
-ES.Data.ItemNames[227905] = "Plans: Skyrider's Masterwork Stormhammer"
-ES.Data.ItemNames[227909] = "Plans: Fiery Plate Gauntlets of the Hidden Technique"
-ES.Data.ItemNames[228114] = "Plans: Refined Arcanite Reaper"
-ES.Data.ItemNames[228117] = "Plans: Refined Arcanite Champion"
-ES.Data.ItemNames[228118] = "Plans: Stronger-hold Gauntlets"
-ES.Data.ItemNames[228250] = "Plans: Stronger-hold Gauntlets"
-ES.Data.ItemNames[228310] = "Plans: Hardened Frostguard"
-ES.Data.ItemNames[228311] = "Plans: Finely-Enchanted Battlehammer"
-ES.Data.ItemNames[228312] = "Plans: Invincible Mail"
-ES.Data.ItemNames[228313] = "Plans: Tempest Gauntlets"
-ES.Data.ItemNames[228314] = "Plans: Warcrest of the Great Chief"
-ES.Data.ItemNames[228315] = "Plans: Sageblade of the Archmagus"
-ES.Data.ItemNames[238322] = "Plans: Scarlet Soldier's Helmet"
-ES.Data.ItemNames[238323] = "Plans: Scarlet Soldier's Spaulders"
-ES.Data.ItemNames[238324] = "Plans: Scarlet Soldier's Chestplate"
-ES.Data.ItemNames[238325] = "Plans: Scarlet Soldier's Protectors"
-ES.Data.ItemNames[238326] = "Plans: Scarlet Soldier's Grips"
-ES.Data.ItemNames[238327] = "Plans: Scarlet Soldier's Waistguard"
-ES.Data.ItemNames[238328] = "Plans: Scarlet Soldier's Legplates"
-ES.Data.ItemNames[238329] = "Plans: Scarlet Soldier's Stompers"
 ES.Data.ItemNames[251335] = "Plans: Sterling Silver Boots"
 ES.Data.ItemNames[251336] = "Plans: Sterling Silver Leggings"
 ES.Data.ItemNames[251337] = "Plans: Sterling Silver Gauntlet"
@@ -1950,7 +1748,6 @@ ES.Data.GatheredBy[4234] = 393
 ES.Data.GatheredBy[4304] = 393
 ES.Data.GatheredBy[7912] = 186
 ES.Data.GatheredBy[8153] = 182
-ES.Data.GatheredBy[8168] = 393
 ES.Data.GatheredBy[8170] = 393
 ES.Data.GatheredBy[8831] = 182
 ES.Data.GatheredBy[11371] = 186
@@ -1958,13 +1755,7 @@ ES.Data.GatheredBy[12359] = 186
 ES.Data.GatheredBy[12365] = 186
 ES.Data.GatheredBy[12809] = 186
 ES.Data.GatheredBy[15417] = 393
-ES.Data.GatheredBy[17012] = 393
 ES.Data.GatheredBy[17203] = 186
-ES.Data.GatheredBy[19726] = 182
-ES.Data.GatheredBy[20381] = 393
-ES.Data.GatheredBy[22202] = 186
-ES.Data.GatheredBy[22203] = 186
-ES.Data.GatheredBy[213373] = 186
 ES.Data.GatheredBy[248822] = 182
 ES.Data.GatheredBy[249427] = 393
 ES.Data.GatheredBy[249726] = 186

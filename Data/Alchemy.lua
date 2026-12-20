@@ -125,19 +125,9 @@ ES.Data.Alchemy = {
     [17638] = { name = "Flask of Chromatic Resistance", t = { 1, 315, 322, 330 }, scroll = 13522, train = 300, scrollPrice = 40000, sq = 2, r = { { 13467, 20 }, { 13465, 6 }, { 13468, 1 }, { 8925, 1 } }, out = { 13513, 1 }, oq = 1 },
     [21923] = { name = "Elixir of Frost Power", t = { 1, 210, 230, 250 }, scroll = 17709, train = 190, sq = 1, r = { { 3819, 2 }, { 3358, 1 }, { 3372, 1 } }, out = { 17708, 1 }, oq = 1 },
     [22430] = { name = "Refined Scale of Onyxia", t = { 1, 315, 322, 330 }, r = { { 15410, 1 } }, tool = 12, out = { 17967, 1 }, oq = 3 },
-    [22732] = { name = "Major Rejuvenation Potion", t = { 1, 310, 320, 330 }, scroll = 18257, train = 300, sq = 3, r = { { 10286, 1 }, { 13464, 4 }, { 13463, 4 }, { 18256, 1 } }, out = { 18253, 1 }, oq = 1 },
     [22808] = { name = "Draught of Greater Water Breathing", t = { 1, 230, 250, 270 }, fee = 10000, train = 215, tr = { 1386, 7948, 259585 }, r = { { 7972, 1 }, { 8831, 2 }, { 8925, 1 } }, out = { 18294, 1 }, oq = 1 },
     [24266] = { name = "Gurubashi Mojo Madness", t = { 1, 315, 322, 330 }, r = { { 12938, 1 }, { 19943, 1 }, { 12804, 6 }, { 13468, 1 } }, out = { 19931, 3 }, oq = 3 },
-    [24365] = { name = "Mageblood Elixir", t = { 1, 290, 310, 330 }, scroll = 20011, train = 275, scrollPrice = 50000, rep = { 270, 7 }, sq = 1, r = { { 13463, 1 }, { 13466, 2 }, { 8925, 1 } }, out = { 20007, 1 }, oq = 1 },
-    [24366] = { name = "Greater Dreamless Sleep Potion", t = { 1, 290, 310, 330 }, scroll = 20012, train = 275, scrollPrice = 50000, rep = { 270, 5 }, sq = 1, r = { { 13463, 2 }, { 13464, 1 }, { 8925, 1 } }, out = { 20002, 1 }, oq = 1 },
-    [24367] = { name = "Living Action Potion", t = { 1, 300, 320, 340 }, scroll = 20013, train = 285, scrollPrice = 50000, rep = { 270, 8 }, sq = 1, r = { { 13467, 2 }, { 13465, 2 }, { 10286, 2 }, { 8925, 1 } }, out = { 20008, 1 }, oq = 1 },
-    [24368] = { name = "Major Troll's Blood Elixir", t = { 1, 305, 325, 345 }, scroll = 20014, train = 290, scrollPrice = 50000, rep = { 270, 6 }, sq = 1, r = { { 8846, 1 }, { 13466, 2 }, { 8925, 1 } }, out = { 20004, 1 }, oq = 1 },
-    [25146] = { name = "Transmute: Elemental Fire", t = { 1, 301, 305, 310 }, scroll = 20761, train = 300, rep = { 59, 5 }, sq = 1, r = { { 7077, 1 } }, tool = 12, out = { 7068, 3 }, oq = 1 },
     [26277] = { name = "Elixir of Holy Power", t = { 1, 265, 285, 305 }, scroll = 21547, train = 250, sq = 2, r = { { 6371, 3 }, { 4625, 3 }, { 8925, 1 } }, out = { 21546, 1 }, oq = 1 },
-    [426607] = { name = "Elixir of Coalesced Regret", t = { 1, 90, 100, 110 }, scroll = 210709, train = 90, gone = true, sq = 2, r = { { 3820, 5 }, { 3372, 1 }, { 3369, 5 }, { 11083, 1 } }, out = { 210708, 1 }, oq = 1 },
-    [435969] = { name = "Insulating Gniodine", t = { 1, 200, 210, 220 }, scroll = 215433, train = 200, sq = 3, r = { { 3372, 1 }, { 213371, 5 } }, out = { 213372, 1 }, oq = 1 },
-    [435971] = { name = "Mildly Irradiated Rejuvenation Potion", t = { 1, 225, 230, 235 }, scroll = 215163, train = 225, sq = 4, r = { { 213371, 1 }, { 2456, 1 }, { 215430, 3 }, { 8925, 5 } }, out = { 215162, 5 }, oq = 1 },
-    [1213544] = { name = "Flask of Unyielding Sorrow", t = { 1, 315, 322, 330 }, scroll = 234252, train = 305, sq = 1, r = { { 16203, 1 }, { 234012, 1 }, { 13511, 1 }, { 8925, 1 } }, tool = 12, out = { 233966, 1 }, oq = 1 },
     [1230564] = { name = "Mana Well", t = { 1, 20, 20, 20 }, fee = 0, train = 20, r = { { 2447, 1 }, { 3371, 1 } }, out = { 279956, 1 }, oq = 1 },
     [1231583] = { name = "Major Discolored Healing Potion", t = { 1, 290, 310, 330 }, fee = 10000, train = 270, tr = { 1937, 249713 }, unlock = { A = { q = 92110, name = "My First Real Potion", npc = 249713 }, H = { npc = 1937 } }, r = { { 8925, 1 }, { 13466, 1 }, { 730, 1 } }, out = { 241650, 1 }, oq = 1 },
     [1244421] = { name = "Distilled Firewater", t = { 1, 260, 265, 270 }, scroll = 236754, train = 250, sq = 2, r = { { 3819, 4 }, { 8846, 1 }, { 3372, 1 } }, out = { 246948, 1 }, oq = 1 },
@@ -313,7 +303,6 @@ ES.Data.SellPrices[7068] = 400
 ES.Data.SellPrices[7069] = 400
 ES.Data.SellPrices[7070] = 400
 ES.Data.SellPrices[7076] = 400
-ES.Data.SellPrices[7077] = 400
 ES.Data.SellPrices[7078] = 400
 ES.Data.SellPrices[7080] = 400
 ES.Data.SellPrices[7082] = 400
@@ -349,10 +338,8 @@ ES.Data.SellPrices[9233] = 500
 ES.Data.SellPrices[9260] = 400
 ES.Data.SellPrices[9262] = 1000
 ES.Data.SellPrices[9264] = 35
-ES.Data.SellPrices[10286] = 400
 ES.Data.SellPrices[10592] = 150
 ES.Data.SellPrices[10620] = 250
-ES.Data.SellPrices[11083] = 1
 ES.Data.SellPrices[11176] = 1
 ES.Data.SellPrices[12190] = 250
 ES.Data.SellPrices[12359] = 600
@@ -392,21 +379,12 @@ ES.Data.SellPrices[13511] = 5000
 ES.Data.SellPrices[13512] = 5000
 ES.Data.SellPrices[13513] = 5000
 ES.Data.SellPrices[15410] = 5000
-ES.Data.SellPrices[16203] = 1
 ES.Data.SellPrices[17708] = 35
 ES.Data.SellPrices[17967] = 5000
-ES.Data.SellPrices[18253] = 15
 ES.Data.SellPrices[18256] = 1500
 ES.Data.SellPrices[18294] = 250
 ES.Data.SellPrices[19943] = 2000
-ES.Data.SellPrices[20002] = 1000
-ES.Data.SellPrices[20004] = 1000
-ES.Data.SellPrices[20007] = 1000
-ES.Data.SellPrices[20008] = 600
 ES.Data.SellPrices[21546] = 35
-ES.Data.SellPrices[210708] = 40
-ES.Data.SellPrices[215430] = 250
-ES.Data.SellPrices[234012] = 15
 ES.Data.SellPrices[241650] = 25
 ES.Data.SellPrices[246948] = 200
 ES.Data.SellPrices[247239] = 25
@@ -566,7 +544,6 @@ ES.Data.ItemNames[7068] = "Elemental Fire"
 ES.Data.ItemNames[7069] = "Elemental Air"
 ES.Data.ItemNames[7070] = "Elemental Water"
 ES.Data.ItemNames[7076] = "Essence of Earth"
-ES.Data.ItemNames[7077] = "Heart of Fire"
 ES.Data.ItemNames[7078] = "Essence of Fire"
 ES.Data.ItemNames[7080] = "Essence of Water"
 ES.Data.ItemNames[7082] = "Essence of Air"
@@ -602,10 +579,8 @@ ES.Data.ItemNames[9233] = "Draught of Detect Demon"
 ES.Data.ItemNames[9260] = "Volatile Rum"
 ES.Data.ItemNames[9262] = "Black Vitriol"
 ES.Data.ItemNames[9264] = "Elixir of Shadow Power"
-ES.Data.ItemNames[10286] = "Heart of the Wild"
 ES.Data.ItemNames[10592] = "Catseye Draught"
 ES.Data.ItemNames[10620] = "Thorium Ore"
-ES.Data.ItemNames[11083] = "Soul Dust"
 ES.Data.ItemNames[11176] = "Dream Dust"
 ES.Data.ItemNames[12190] = "Dreamless Sleep Potion"
 ES.Data.ItemNames[12359] = "Thorium Bar"
@@ -646,23 +621,13 @@ ES.Data.ItemNames[13511] = "Flask of Distilled Wisdom"
 ES.Data.ItemNames[13512] = "Flask of Supreme Power"
 ES.Data.ItemNames[13513] = "Flask of Chromatic Resistance"
 ES.Data.ItemNames[15410] = "Scale of Onyxia"
-ES.Data.ItemNames[16203] = "Greater Eternal Essence"
 ES.Data.ItemNames[17708] = "Elixir of Frost Power"
 ES.Data.ItemNames[17967] = "Refined Scale of Onyxia"
-ES.Data.ItemNames[18253] = "Major Rejuvenation Potion"
 ES.Data.ItemNames[18256] = "Imbued Vial"
 ES.Data.ItemNames[18294] = "Draught of Greater Water Breathing"
 ES.Data.ItemNames[19931] = "Gurubashi Mojo Madness"
 ES.Data.ItemNames[19943] = "Massive Mojo"
-ES.Data.ItemNames[20002] = "Greater Dreamless Sleep Potion"
-ES.Data.ItemNames[20004] = "Major Troll's Blood Elixir"
-ES.Data.ItemNames[20007] = "Mageblood Elixir"
-ES.Data.ItemNames[20008] = "Living Action Potion"
 ES.Data.ItemNames[21546] = "Elixir of Holy Power"
-ES.Data.ItemNames[210708] = "Elixir of Coalesced Regret"
-ES.Data.ItemNames[213371] = "Crate of Tainted Gniodine Solution"
-ES.Data.ItemNames[215430] = "Gnomeregan Fallout"
-ES.Data.ItemNames[234012] = "Hive Thistle"
 ES.Data.ItemNames[241650] = "Major Discolored Healing Potion"
 ES.Data.ItemNames[246948] = "Distilled Firewater"
 ES.Data.ItemNames[247239] = "Lesser Discolored Healing Potion"
@@ -808,16 +773,7 @@ ES.Data.ItemNames[13521] = "Recipe: Flask of Supreme Power"
 ES.Data.ItemNames[13522] = "Recipe: Flask of Chromatic Resistance"
 ES.Data.ItemNames[14634] = "Recipe: Frost Oil"
 ES.Data.ItemNames[17709] = "Recipe: Elixir of Frost Power"
-ES.Data.ItemNames[18257] = "Recipe: Major Rejuvenation Potion"
-ES.Data.ItemNames[20011] = "Recipe: Mageblood Elixir"
-ES.Data.ItemNames[20012] = "Recipe: Greater Dreamless Sleep"
-ES.Data.ItemNames[20013] = "Recipe: Living Action Potion"
-ES.Data.ItemNames[20014] = "Recipe: Major Troll's Blood Elixir"
-ES.Data.ItemNames[20761] = "Recipe: Transmute Elemental Fire"
 ES.Data.ItemNames[21547] = "Recipe: Elixir of Greater Firepower"
-ES.Data.ItemNames[210709] = "Recipe: Elixir of Coalesced Regret"
-ES.Data.ItemNames[215163] = "Recipe: Mildly-Irradiated Rejuvenation Potion"
-ES.Data.ItemNames[215433] = "Recipe: Insulating Gniodine"
 ES.Data.ItemNames[236754] = "Recipe: Distilled Firewater"
 ES.Data.ItemNames[250363] = "Recipe: Potion of Predatory Senses"
 ES.Data.ItemNames[250364] = "Recipe: Elixir of Cunning"
@@ -916,7 +872,6 @@ ES.Data.GatheredBy[13466] = 182
 ES.Data.GatheredBy[13467] = 182
 ES.Data.GatheredBy[13468] = 182
 ES.Data.GatheredBy[15410] = 393
-ES.Data.GatheredBy[234012] = 182
 ES.Data.GatheredBy[248821] = 182
 ES.Data.GatheredBy[248822] = 182
 ES.Data.GatheredBy[248823] = 182

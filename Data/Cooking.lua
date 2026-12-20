@@ -108,12 +108,6 @@ ES.Data.Cooking = {
     [25659] = { name = "Dirge's Kickin' Chimaerok Chops", t = { 1, 325, 345, 365 }, scroll = 21025, train = 300, sq = 4, r = { { 2692, 1 }, { 9061, 1 }, { 8150, 1 }, { 21024, 1 } }, out = { 21023, 5 }, oq = 1 },
     [25704] = { name = "Smoked Sagefish", t = { 1, 120, 140, 160 }, scroll = 21099, train = 80, scrollPrice = 500, sq = 1, r = { { 21071, 1 }, { 2678, 1 } }, out = { 21072, 1 }, oq = 1 },
     [25954] = { name = "Sagefish Delight", t = { 1, 215, 235, 255 }, scroll = 21219, train = 175, scrollPrice = 5000, sq = 1, r = { { 21153, 1 }, { 2692, 1 } }, out = { 21217, 1 }, oq = 1 },
-    [470370] = { name = "Smoked Redgill", t = { 1, 325, 345, 365 }, scroll = 232443, train = 300, gone = true, sq = 1, r = { { 13758, 1 } }, out = { 232438, 1 }, oq = 1 },
-    [1225758] = { name = "Prowler Steak", t = { 1, 260, 270, 280 }, scroll = 238645, train = 250, sq = 1, r = { { 12202, 2 }, { 239016, 1 } }, out = { 238637, 2 }, oq = 1 },
-    [1225759] = { name = "Filet o' Flank", t = { 1, 260, 270, 280 }, scroll = 238646, train = 250, sq = 1, r = { { 12203, 2 }, { 239016, 1 } }, out = { 238638, 2 }, oq = 1 },
-    [1225760] = { name = "Sunrise Omelette", t = { 1, 260, 270, 280 }, scroll = 238647, train = 250, sq = 1, r = { { 12207, 2 }, { 239016, 1 } }, out = { 238639, 2 }, oq = 1 },
-    [1225762] = { name = "Specklefin Feast", t = { 1, 290, 300, 310 }, scroll = 238649, train = 280, sq = 1, r = { { 4603, 12 }, { 12184, 4 }, { 6362, 3 }, { 239017, 1 } }, out = { 238641, 1 }, oq = 2 },
-    [1225763] = { name = "Grand Lobster Banquet", t = { 1, 290, 300, 310 }, scroll = 239021, train = 280, sq = 1, r = { { 13888, 12 }, { 3712, 4 }, { 3404, 3 }, { 239017, 1 } }, out = { 238642, 1 }, oq = 2 },
     [1229737] = { name = "Basic Campfire", t = { 1, 1, 1, 1 }, basic = true, r = { { 4470, 1 } }, out = { 279981, 1 }, oq = 1 },
     [1247741] = { name = "Spinefin Halibut", t = { 1, 210, 215, 220 }, r = { { 8959, 1 } }, out = { 8957, 1 }, oq = 1 },
     [1249957] = { name = "Peace Tea", t = { 1, 30, 37, 45 }, scroll = 249879, train = 25, sq = 1, r = { { 159, 1 }, { 2447, 2 } }, out = { 249865, 1 }, oq = 1 },
@@ -377,12 +371,6 @@ ES.Data.SellPrices[21071] = 25
 ES.Data.SellPrices[21072] = 40
 ES.Data.SellPrices[21153] = 125
 ES.Data.SellPrices[21217] = 125
-ES.Data.SellPrices[232438] = 5
-ES.Data.SellPrices[238637] = 250
-ES.Data.SellPrices[238638] = 250
-ES.Data.SellPrices[238639] = 250
-ES.Data.SellPrices[238641] = 250
-ES.Data.SellPrices[238642] = 250
 ES.Data.SellPrices[249796] = 150
 ES.Data.SellPrices[249865] = 1
 ES.Data.SellPrices[249866] = 1
@@ -613,14 +601,6 @@ ES.Data.ItemNames[21071] = "Raw Sagefish"
 ES.Data.ItemNames[21072] = "Smoked Sagefish"
 ES.Data.ItemNames[21153] = "Raw Greater Sagefish"
 ES.Data.ItemNames[21217] = "Sagefish Delight"
-ES.Data.ItemNames[232438] = "Smoked Redgill"
-ES.Data.ItemNames[238637] = "Prowler Steak"
-ES.Data.ItemNames[238638] = "Filet o' Flank"
-ES.Data.ItemNames[238639] = "Sunrise Omelette"
-ES.Data.ItemNames[238641] = "Specklefin Feast"
-ES.Data.ItemNames[238642] = "Grand Lobster Banquet"
-ES.Data.ItemNames[239016] = "Holy Salts"
-ES.Data.ItemNames[239017] = "Exquisite Spices"
 ES.Data.ItemNames[249796] = "Hyjal Berries"
 ES.Data.ItemNames[249865] = "Peace Tea"
 ES.Data.ItemNames[249866] = "Royal Tea"
@@ -734,12 +714,6 @@ ES.Data.ItemNames[20075] = "Recipe: Heavy Crocolisk Stew"
 ES.Data.ItemNames[21025] = "Recipe: Dirge's Kickin' Chimaerok Chops"
 ES.Data.ItemNames[21099] = "Recipe: Smoked Sagefish"
 ES.Data.ItemNames[21219] = "Recipe: Sagefish Delight"
-ES.Data.ItemNames[232443] = "Recipe: Smoked Redgill"
-ES.Data.ItemNames[238645] = "Recipe: Prowler Steak"
-ES.Data.ItemNames[238646] = "Recipe: Filet o' Flank"
-ES.Data.ItemNames[238647] = "Recipe: Sunrise Omelette"
-ES.Data.ItemNames[238649] = "Recipe: Specklefin Feast"
-ES.Data.ItemNames[239021] = "Carrie's Cookbook"
 ES.Data.ItemNames[249879] = "Recipe: Peace Tea"
 ES.Data.ItemNames[249880] = "Recipe: Royal Tea"
 ES.Data.ItemNames[249881] = "Recipe: Root Tea"

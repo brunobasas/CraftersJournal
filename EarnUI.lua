@@ -9,11 +9,12 @@ ES.CALENDAR_ICON = "Interface\\AddOns\\CraftersJournal\\Media\\Earn\\Calendar"
 
 local GREEN, GREY, ORANGE = "|cff40ff40", "|cff999999", "|cffff9933"
 local MORE_IDEAS = 15 -- además del lote
+local MAX_AVOIDED = 8
 local MAX_LEARNABLE = 10
 -- Franja de cifras bajo la cabecera, la línea de estado y la lista
 -- La franja, en dos pisos (Bruno 16-12: «no cabe todo»): a la izquierda las dos cifras y
 -- debajo la línea de estado; a la derecha, uno encima de otro, «Invertir como mucho» y
--- «Rentabilidad mínima», cada uno con su rótulo encima
+-- «Beneficio mínimo por receta», cada uno con su rótulo encima
 local STRIP_GAP, STRIP_H, STATUS_GAP, LIST_GAP = 6, 84, 6, 8
 -- Distancia de la cabecera a la lista (la línea de estado va dentro de la franja)
 local function ListGap()
@@ -356,8 +357,8 @@ function ES:CreateEarnPage(page)
   page.profIcons = {}
   page.titleLabel = name
 
-  -- (el mínimo de beneficio ya no va aquí: un solo ajuste en Opciones, «Rentabilidad
-  -- mínima de cada receta»; en la cabecera solo «Inviertes», Bruno 16-12)
+  -- (el mínimo de beneficio va en su deslizador, «Beneficio mínimo por receta», debajo
+  -- del tope; en las cifras grandes solo «Inviertes», Bruno 16-12)
 
   -- Empezar el lote de hoy (como «Empezar ruta») o dejar el empezado (openspec
   -- start-money-batch). Empezado, su lista está en la Lista de compra (viva: lo que falta
@@ -589,15 +590,15 @@ function ES:CreateEarnPage(page)
   box:SetScript("OnLeave", function() GameTooltip:Hide() end)
   box.cap = cap
   page.budgetBox, page.budgetCap = box, cap
-  -- Rentabilidad mínima (Bruno 16-12: «tiene sentido poner otra vez el slider del
-  -- porcentaje»): debajo del tope, con el mismo aspecto que «Invertir como mucho»:
-  -- rótulo pequeño arriba y debajo el deslizador con el valor a su derecha. Un
-  -- solo ajuste en % (Earn.MIN_PCT_STEPS); el de 10s (o 1s con tope pequeño) sigue debajo
+  -- Beneficio mínimo por receta, en oro (openspec earn-gold-minimum: dos jugadores 20-12
+  -- echaban de menos «los mínimos de precio de antes»; el % dejaba pasar 40 pociones por
+  -- 20s): debajo del tope, con el mismo aspecto que «Invertir como mucho»: rótulo pequeño
+  -- arriba y debajo el deslizador con el valor a su derecha (Earn.MIN_LINE_STEPS)
   local Earn = ES.Earn
   local minBox = CreateFrame("Frame", nil, strip)
   minBox:SetSize(362, 34)
   minBox:SetPoint("TOPLEFT", cap, "BOTTOMLEFT", 0, -8)
-  minBox.title = Label(minBox, L["Rentabilidad mínima"], "GameFontDisableSmall")
+  minBox.title = Label(minBox, L["Beneficio mínimo por receta"], "GameFontDisableSmall")
   minBox.title:SetPoint("TOPLEFT", 0, 0)
   local slider = CreateFrame("Slider", nil, minBox, "BackdropTemplate")
   slider:SetSize(200, 16)
@@ -609,44 +610,46 @@ function ES:CreateEarnPage(page)
     insets = { left = 3, right = 3, top = 6, bottom = 6 },
   })
   slider:SetThumbTexture("Interface\\Buttons\\UI-SliderBar-Button-Horizontal")
-  slider:SetMinMaxValues(1, #Earn.MIN_PCT_STEPS)
+  slider:SetMinMaxValues(1, #Earn.MIN_LINE_STEPS)
   slider:SetValueStep(1)
   if slider.SetObeyStepOnDrag then slider:SetObeyStepOnDrag(true) end
   slider:EnableMouseWheel(true)
   minBox.value = Label(minBox, "", "GameFontHighlight")
   minBox.value:SetPoint("LEFT", slider, "RIGHT", 10, 0)
-  local function PctText(i) return Earn.MIN_PCT_STEPS[i] .. "%" end
+  local function MinValueText(i)
+    local v = Earn.MIN_LINE_STEPS[i] or 0
+    return v > 0 and ES.Money(v) or L["Sin mínimo"]
+  end
   -- (se recalcula al soltar o tras un momento quieto, no en cada paso del arrastre)
   local pending, wanted
   local function ApplyMin()
     pending = nil
-    local changed = Earn.SetMinPctStep(wanted)
-    if ES.db.earnMinMode ~= "pct" then ES.db.earnMinMode = "pct" changed = true Earn:Clear() end
+    local changed = Earn.SetMinLineStep(wanted)
     if changed then ES:RenderEarn() end
   end
   slider:SetScript("OnValueChanged", function(self, v)
     if minBox.syncing then return end
-    wanted = math.max(1, math.min(#Earn.MIN_PCT_STEPS, math.floor(v + 0.5)))
-    minBox.value:SetText(PctText(wanted))
+    wanted = math.max(1, math.min(#Earn.MIN_LINE_STEPS, math.floor(v + 0.5)))
+    minBox.value:SetText(MinValueText(wanted))
     if not pending then
       pending = true
       C_Timer.After(0.25, ApplyMin)
     end
   end)
   slider:SetScript("OnMouseWheel", function(self, delta)
-    self:SetValue(math.max(1, math.min(#Earn.MIN_PCT_STEPS, (pending and wanted or Earn.MinPctStep()) + (delta > 0 and 1 or -1))))
+    self:SetValue(math.max(1, math.min(#Earn.MIN_LINE_STEPS, (pending and wanted or Earn.MinLineStep()) + (delta > 0 and 1 or -1))))
   end)
   slider:SetScript("OnEnter", function(self)
     GameTooltip:SetOwner(self, "ANCHOR_BOTTOMLEFT")
-    GameTooltip:AddLine(L["Rentabilidad mínima"], 1, 0.82, 0)
-    GameTooltip:AddLine(L["No se proponen recetas que dejen menos de este porcentaje sobre lo que inviertes en sus materiales (con un 10%, 10s por cada 1g), ni que dejen menos de 10s."], 1, 1, 1, true)
+    GameTooltip:AddLine(L["Beneficio mínimo por receta"], 1, 0.82, 0)
+    GameTooltip:AddLine(L["No se proponen recetas que dejen menos de esto entre todas sus fabricaciones del lote."], 1, 1, 1, true)
     GameTooltip:AddLine(L["Arrastra o usa la rueda del ratón."], 0.6, 0.6, 0.6)
     GameTooltip:Show()
   end)
   slider:SetScript("OnLeave", function() GameTooltip:Hide() end)
   function minBox.Sync()
-    local i = Earn.MinPctStep()
-    minBox.value:SetText(PctText(i))
+    local i = Earn.MinLineStep()
+    minBox.value:SetText(MinValueText(i))
     minBox.syncing = true
     slider:SetValue(i)
     minBox.syncing = nil
@@ -1054,41 +1057,6 @@ local function RenderProfIcons(page, res)
 end
 ES.UI.EarnProfIcons = RenderProfIcons -- (pruebas)
 
----------------------------------------------------------------------------
--- «Tus recetas, de más a menos beneficio» (Earn.FinishRanking): cada receta sabida fuera
--- del lote con lo que deja una fabricación y su motivo. Las que pueden entrar en el lote,
--- con el + de su fila (como «Más opciones» antes)
----------------------------------------------------------------------------
-local function RankLine(rk)
-  local e, idea = rk.e, rk.idea
-  local name, texture = ItemLabel(e.itemID, e.recipe.name)
-  local unit = rk.unit and PerUnit(e, rk.unit)
-  local value = not unit and (GREY .. "—|r")
-    or unit >= 0 and (GREY .. "+" .. ES.Money(unit) .. "/u|r")
-    or ("|cffff5050-" .. ES.Money(-unit) .. "/u|r")
-  local line
-  if idea then
-    line = IdeaLineBase(idea, true)
-  else
-    local fake = { e = e, profKey = rk.profKey, sellWhere = rk.pricing and rk.pricing.sellWhere or e.sellWhere,
-      pricing = rk.pricing, price = rk.pricing and rk.pricing.list, cooldown = rk.cooldown }
-    line = { icon = texture or 134400, item = e.itemID, tooltip = IdeaTooltip(fake),
-      title = GREY .. (name or e.recipe.name) .. "|r" .. AlertTag(false, rk.cooldown) }
-  end
-  line.sub = ES:ProfLabel(rk.profKey) .. ES.SEP .. ORANGE .. (rk.why or "") .. "|r"
-  line.value = value
-  line.rank = rk -- (pruebas)
-  -- (las de la AH que pueden entrar: el + las mete en el lote, como «Más opciones»)
-  if idea and not idea.cooldown and idea.sellWhere == "ah" and idea.ctx and not idea.sharedWith then
-    line.onStep = function(delta)
-      if delta <= 0 then return end
-      ES.Earn.StepQuantity(idea, delta)
-      if ES.RenderEarn then ES:RenderEarn() end
-    end
-  end
-  return HideRecipe(line, e.id)
-end
-
 function ES:RenderEarn()
   local page = self.earnPage
   if not page or not page:IsVisible() then return end
@@ -1177,8 +1145,7 @@ function ES:RenderEarn()
     if over then
       status = status .. ORANGE .. "  " .. string.format(L["Con %s no da para ninguna receta: sube lo que inviertes."], ES.Money(ES.Earn.Budget() or 0)) .. "|r"
     elseif hidden > 0 then
-      local pct = ES.Earn.MinMode() == "pct" and ES.Earn.MinPct() or ES.Earn.DEFAULT_MIN_PCT
-      status = status .. ORANGE .. "  " .. string.format(L["Ninguna receta deja tu rentabilidad mínima (%d%%): bájala arriba."], pct) .. "|r"
+      status = status .. ORANGE .. "  " .. string.format(L["Ninguna receta deja tu beneficio mínimo (%s): bájalo arriba."], ES.Earn.MinText()) .. "|r"
     end
   end
   -- (las que se quedan fuera por el mínimo, en la ayuda del mínimo: aquí, solo la edad)
@@ -1218,6 +1185,18 @@ function ES:RenderEarn()
   local nVendor = math.min(#res.vendor, MORE_IDEAS)
   if nVendor > 0 and Section(lines, "vendor", L["Venta segura al vendedor"], nVendor) then
     for i = 1, nVendor do lines[#lines + 1] = IdeaLine(res.vendor[i]) end
+  end
+  -- Las que no entraron en el lote (no siempre las siguientes: una puede quedarse fuera
+  -- porque las anteriores ya compran sus materiales, y entonces quizá ya no llegue al mínimo)
+  -- (La 0.80.0 las cambió por «Tus recetas», todas las sabidas con su motivo: cientos de
+  -- filas en cada repintado y nadie las pidió. Vuelve la de antes, openspec earn-gold-minimum)
+  local more = {}
+  for _, idea in ipairs(res.ideas) do
+    -- (sin las que comparten enfriamiento con otra que deja más: solo se puede hacer una)
+    if not idea.inBatch and not idea.sharedWith and #more < MORE_IDEAS and ES.Earn.MeetsMin(idea) then more[#more + 1] = idea end
+  end
+  if #more > 0 and Section(lines, "more", L["Más opciones con beneficio"], #more) then
+    for _, idea in ipairs(more) do lines[#lines + 1] = IdeaLine(idea) end
   end
   -- Recetas que no sabes y darían beneficio: qué merece la pena aprender
   local nLearn = math.min(#res.learnable, MAX_LEARNABLE)
@@ -1270,12 +1249,9 @@ function ES:RenderEarn()
         onClick = (c.ready or c.unknown) and function() ES:CraftRecipe(id, 1) end or nil }
     end
   end
-  -- Todas las demás recetas que sabes, de más a menos beneficio, cada una con su motivo
-  -- (openspec earn-more-money: en lugar de «Más opciones con beneficio» y «Con beneficio
-  -- pero las alertas dicen evitar»). Larga: después de lo que aprender y los enfriamientos
-  local ranking = res.ranking or {}
-  if #ranking > 0 and Section(lines, "ranking", L["Tus recetas, de más a menos beneficio"], #ranking) then
-    for _, rk in ipairs(ranking) do lines[#lines + 1] = RankLine(rk) end
+  local nAvoided = math.min(#res.avoided, MAX_AVOIDED)
+  if nAvoided > 0 and Section(lines, "avoided", L["Con beneficio pero las alertas dicen evitar"], nAvoided) then
+    for i = 1, nAvoided do lines[#lines + 1] = IdeaLine(res.avoided[i], true) end
   end
   -- Materiales que llevas y no usa ninguna receta que sabes: para vender
   local nLeft = math.min(#left, 10)

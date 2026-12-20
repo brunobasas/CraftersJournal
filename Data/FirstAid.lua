@@ -41,7 +41,6 @@ ES.Data.FirstAid = {
     [18630] = { name = "Heavy Runecloth Bandage", t = { 1, 290, 320, 350 }, gone = true, r = { { 14047, 2 } }, out = { 14530, 1 }, oq = 1 },
     [23787] = { name = "Powerful Anti-Venom", t = { 1, 300, 330, 360 }, scroll = 19442, train = 300, scrollPrice = 100000, rep = { 529, 6 }, sq = 1, r = { { 19441, 1 } }, out = { 19440, 3 }, oq = 1 },
     [30021] = { name = "Crystal Infused Bandage", t = { 1, 300, 330, 360 }, scroll = 23689, train = 290, sq = 1, r = { { 23567, 1 }, { 14047, 10 } }, out = { 23684, 4 }, oq = 1 },
-    [470349] = { name = "Dense Runecloth Bandage", t = { 1, 315, 327, 340 }, scroll = 232434, train = 300, gone = true, sq = 1, r = { { 14530, 2 } }, out = { 232433, 1 }, oq = 1 },
     [1230117] = { name = "First Aid Kit", t = { 1, 20, 20, 20 }, fee = 100, train = 20, r = { { 1251, 3 }, { 159, 1 } }, out = { 279968, 1 }, oq = 1 },
     [1244431] = { name = "Minor Healing Potion", t = { 1, 55, 75, 95 }, fee = 100, train = 1, r = { { 3371, 1 }, { 2678, 1 }, { 2447, 1 } }, out = { 118, 1 }, oq = 1 },
     [1244432] = { name = "Lesser Healing Potion", t = { 1, 85, 105, 125 }, fee = 150, train = 55, r = { { 3371, 1 }, { 2678, 2 }, { 2450, 1 } }, out = { 858, 1 }, oq = 1 },
@@ -146,7 +145,6 @@ ES.Data.SellPrices[14530] = 1000
 ES.Data.SellPrices[19440] = 500
 ES.Data.SellPrices[19441] = 1500
 ES.Data.SellPrices[23684] = 1500
-ES.Data.SellPrices[232433] = 2000
 ES.Data.SellPrices[255645] = 370
 ES.Data.SellPrices[255715] = 125
 ES.Data.SellPrices[255716] = 28
@@ -215,7 +213,6 @@ ES.Data.ItemNames[19440] = "Powerful Anti-Venom"
 ES.Data.ItemNames[19441] = "Huge Venom Sac"
 ES.Data.ItemNames[23567] = "DEPRECATED ITEM"
 ES.Data.ItemNames[23684] = "Crystal Infused Bandage"
-ES.Data.ItemNames[232433] = "Dense Runecloth Bandage"
 ES.Data.ItemNames[255645] = "Swollen Venom Sac"
 ES.Data.ItemNames[255715] = "Potent Anti-Venom"
 ES.Data.ItemNames[255716] = "Simple Poultice"
@@ -233,7 +230,6 @@ ES.Data.ItemNames[6454] = "Manual: Strong Anti-Venom"
 ES.Data.ItemNames[16112] = "Manual: Heavy Silk Bandage"
 ES.Data.ItemNames[16113] = "Manual: Mageweave Bandage"
 ES.Data.ItemNames[19442] = "Formula: Powerful Anti-Venom"
-ES.Data.ItemNames[232434] = "Manual: Dense Runecloth Bandage"
 ES.Data.ItemNames[255723] = "Manual: Greater Healing Potion"
 ES.Data.ItemNames[255724] = "Manual: Clever Poultice"
 ES.Data.ItemNames[255725] = "Manual: Superior Healing Potion"

@@ -1029,7 +1029,7 @@
   }
  },
  "Alchemy 150-300 exaltado": {
-  "code": "CJR1.QWxjaGVteXwxNTB8MzAwfEF8V0FSUklPUnxldXx8NzgzNzoxNTAtMTYxLDcyNTY6MTYyLTE3NCwxMjQ0NjQ3OjE3NS0xOTQsNzI1OToxOTUtMjI5LDExNDYwOjIzMC0yNDksMTc1NTE6MjUwLTI1OSwxMTQ2MDoyNjAtMjY0LDE3NTU0OjI2NS0yOTl8MTM0MjM6Y3wxNzk3MDAwMDAwfHx8MTk5OTQwMHw3MzA6Nzg6ODI6NDA6NzhfMjBfOTRfMjA7MzM1Njo5NjoxMDE6NTA6OTZfMjVfMTE1XzI1OzMzNTc6MjMyOjI0NDo2MDoyMzJfMzBfMjc4XzMwOzMzNjk6OTQ6OTk6NDA6OTRfMjA7MzM3MTo2OjY6NjA6Nl8zMDszMzcyOjUxOjU0OjcwOjUxXzM1OzM4MjA6MzIwOjMzNjo3MDozMjBfMzVfMzg0XzM1OzYwNDg6MzQ4OjM2NToyMDozNDhfMTA7NjA1Mjo5MDI6OTQ3OjYwOjkwMl8zMDs2MzU5OjI0OjI1OjUwOjI0XzI1XzI5XzI1OzYzNzE6NTc6NjA6MzA6NTdfMTU7ODgzNjozMjE6MzM3OjQwOjMyMV8yMF8zODVfMjA7ODgzODoyMTg6MjI5OjYwOjIxOF8zMF8yNjJfMzA7ODkyNTo2MjY6NjU3OjIwOjYyNl8xMDs5MTU0OjkwNDo5NDk6NzA6OTA0XzM1OzEzNDIyOjUyOjU1OjUwOjUyXzI1XzYyXzI1OzEzNDIzOjM5ODo0MTg6NjA6Mzk4XzMwOzEzNDQ1OjE1NDU6MTYyMjo3MDoxNTQ1XzM1OzI0NzI0MTo0MTY6NDM3OjMwOjQxNl8xNXx8MTUwfHwyNzA6OCw1Mjk6OCw1NzY6OCw1OTo4",
+  "code": "CJR1.QWxjaGVteXwxNTB8MzAwfEF8V0FSUklPUnxldXx8NzgzNzoxNTAtMTYxLDcyNTY6MTYyLTE3NCwxMjQ0NjQ3OjE3NS0xOTQsNzI1OToxOTUtMjI5LDExNDYwOjIzMC0yNDksMTc1NTE6MjUwLTI1OSwxMTQ2MDoyNjAtMjY0LDE3NTU0OjI2NS0yOTl8MTM0MjM6Y3wxNzk3MDAwMDAwfHx8MTk5OTQwMHw3MzA6Nzg6ODI6NDA6NzhfMjBfOTRfMjA7MzM1Njo5NjoxMDE6NTA6OTZfMjVfMTE1XzI1OzMzNTc6MjMyOjI0NDo2MDoyMzJfMzBfMjc4XzMwOzMzNjk6OTQ6OTk6NDA6OTRfMjA7MzM3MTo2OjY6NjA6Nl8zMDszMzcyOjUxOjU0OjcwOjUxXzM1OzM4MjA6MzIwOjMzNjo3MDozMjBfMzVfMzg0XzM1OzYwNDg6MzQ4OjM2NToyMDozNDhfMTA7NjA1Mjo5MDI6OTQ3OjYwOjkwMl8zMDs2MzU5OjI0OjI1OjUwOjI0XzI1XzI5XzI1OzYzNzE6NTc6NjA6MzA6NTdfMTU7ODgzNjozMjE6MzM3OjQwOjMyMV8yMF8zODVfMjA7ODgzODoyMTg6MjI5OjYwOjIxOF8zMF8yNjJfMzA7ODkyNTo2MjY6NjU3OjIwOjYyNl8xMDs5MTU0OjkwNDo5NDk6NzA6OTA0XzM1OzEzNDIyOjUyOjU1OjUwOjUyXzI1XzYyXzI1OzEzNDIzOjM5ODo0MTg6NjA6Mzk4XzMwOzEzNDQ1OjE1NDU6MTYyMjo3MDoxNTQ1XzM1OzI0NzI0MTo0MTY6NDM3OjMwOjQxNl8xNXx8MTUwfHw1Mjk6OCw1NzY6OA",
   "now": 1797172800,
   "route": {
    "crafted": [
@@ -1786,12 +1786,12 @@
   }
  },
  "Blacksmithing 1-300": {
-  "code": "CJR1.QmxhY2tzbWl0aGluZ3wxfDMwMHxBfFdBUlJJT1J8ZXV8fDI2NjA6MS0yOCwzMzIwOjI5LTY3LDMzMjQ6NjgtODIsMjY2Njo4My05NSwyNzQyOjk2LTEzOSwzMzMxOjE0MC0xNDksOTk4NToxNTAtMTU0LDE1OTcyOjE1NS0xNTksNzIyMzoxNjAtMTc0LDk5MTY6MTc1LTIyNCwxNjY0MDoyMjUtMjM0LDEwMDAxOjIzNS0yNDYsMTAwMTM6MjQ3LTI0OSwxOTY2OToyNTAtMjU2LDE2OTcxOjI1Ny0yNjksMTMxNzk2NDoyNzAtMjc3LDE2OTcxOjI3OC0yODgsMTY2NTc6Mjg5LTI5OXwxMjY0NDpiLDM0NzA6YywzNDc4OmIsMzQ4NjpiLDc5NjY6YnwxNzk3MDAwMDAwfHx8MTk5OTQwMHwxMjA2OjEyMDY6MTI2Njo0MDoxMjA2XzIwOzEyMTA6NzYwOjc5ODo4MDo3NjBfNDBfOTEyXzQwOzIzMTk6NjA6NjM6NDA6NjBfMjBfNzJfMjA7MjMyMDoxNDoxNTo1MDoxNF8yNTsyODM1OjQxOjQzOjIwOjQxXzEwXzQ5XzEwOzI4NDA6NTA6NTM6NzA6NTBfMzVfNjBfMzU7Mjg0MToxOTE6MjAxOjgwOjE5MV80MF8yMjlfNDA7Mjg0MjozNDI6MzU5OjIwOjM0Ml8xMF80MTBfMTA7Mjg1MDozNDA4OjM1Nzg6MzA6MzQwOF8xNTsyODU3OjYwMTo2MzE6MzA6NjAxXzE1OzI4NjI6MjE6MjI6ODA6MjFfNDA7Mjg4MDoxMjY6MTMyOjUwOjEyNl8yNTszNDY2OjI1MDE6MjYyNjozMDoyNTAxXzE1OzM0NzA6MzU6Mzc6NzA6MzVfMzU7MzQ3Mzo5MjA6OTY2OjMwOjkyMF8xNTszNDc4OjU4OjYxOjgwOjU4XzQwOzM0ODI6Mjc4NjoyOTI1OjUwOjI3ODZfMjU7MzQ4NjozMzY6MzUzOjIwOjMzNl8xMF80MDNfMTA7Mzg1OToxODk6MTk4OjQwOjE4OV8yMF8yMjdfMjA7Mzg2MDoxMjEwOjEyNzE6NTA6MTIxMF8yNV8xNDUyXzI1OzQyMzQ6NDg0OjUwODo4MDo0ODRfNDA7NDMwNDo5MDQ6OTQ5OjgwOjkwNF80MF8xMDg1XzQwOzYwMzc6Mzc4NzozOTc2OjUwOjM3ODdfMjU7NjA0MDozOTg1OjQxODQ6ODA6Mzk4NV80MDs3MDY3OjEyMTc6MTI3ODo2MDoxMjE3XzMwOzc5MDk6MzAwOTozMTU5OjgwOjMwMDlfNDA7NzkxMDoxNTAxMDoxNTc2MToyMDoxNTAxMF8xMF8xODAxMl8xMDs3OTQ1OjUxOTE4OjU0NTE0OjIwOjUxOTE4XzEwOzc5NDc6NzQ3MjM6Nzg0NTk6NDA6NzQ3MjNfMjA7Nzk1Njo0NjM4OjQ4NzA6NjA6NDYzOF8zMDs3OTYzOjE2ODU4OjE3NzAxOjYwOjE2ODU4XzMwOzc5NjY6NjE2OjY0NzoyMDo2MTZfMTBfNzM5XzEwOzc5NzE6MzAyMTozMTcyOjcwOjMwMjFfMzU7ODE3MDoxNTIwOjE1OTY6MzA6MTUyMF8xNV8xODI0XzE1OzExMzcxOjE4MjE6MTkxMjo1MDoxODIxXzI1XzIxODVfMjU7MTIyNTk6MjQyMjU6MjU0MzY6NDA6MjQyMjVfMjA7MTIzNTk6MTgwOToxODk5OjYwOjE4MDlfMzBfMjE3MV8zMDsxMjM2MDoxNTAxMDoxNTc2MTo3MDoxNTAxMF8zNTsxMjM2MToyMTAxMToyMjA2Mjo4MDoyMTAxMV80MDsxMjM2NTo3NjU6ODAzOjUwOjc2NV8yNTsxMjQyNjozNjIxMjozODAyMzozMDozNjIxMl8xNTsxMjY0MzoyNjg6MjgxOjMwOjI2OF8xNTsxMjY0NDo2NDQ6Njc2OjQwOjY0NF8yMF83NzNfMjA7MTI3NzU6MTE5ODcyOjEyNTg2NjoyMDoxMTk4NzJfMTA7MTU4NzI6MTg5NzoxOTkyOjUwOjE4OTdfMjU7Mjg1MjgxOjc4NTg5OjgyNTE4OjUwOjc4NTg5XzI1fHw3NQ",
+  "code": "CJR1.QmxhY2tzbWl0aGluZ3wxfDMwMHxBfFdBUlJJT1J8ZXV8fDI2NjA6MS0yOCwzMzIwOjI5LTY3LDMzMjQ6NjgtODIsMjY2Njo4My05NSwyNzQyOjk2LTEzOSwzMzMxOjE0MC0xNDksOTk4NToxNTAtMTU0LDE1OTcyOjE1NS0xNTksNzIyMzoxNjAtMTc0LDk5MTY6MTc1LTIyNCwxNjY0MDoyMjUtMjM0LDEwMDAxOjIzNS0yNDQsMTAwMTM6MjQ1LTI0OSwxOTY2OToyNTAtMjU2LDE2OTcxOjI1Ny0yNjksMTMxNzk2NDoyNzAtMjc3LDE2OTcxOjI3OC0yOTEsMTY3MzA6MjkyLTI5OXwxMjY0NDpiLDM0NzA6YywzNDc4OmIsMzQ4NjpiLDc5NjY6YnwxNzk3MDAwMDAwfHx8MTk5OTQwMHwxMjA2OjEyMDY6MTI2Njo0MDoxMjA2XzIwOzEyMTA6NzYwOjc5ODo4MDo3NjBfNDBfOTEyXzQwOzIzMTk6NjA6NjM6NDA6NjBfMjBfNzJfMjA7MjMyMDoxNDoxNTo1MDoxNF8yNTsyODM1OjQxOjQzOjIwOjQxXzEwXzQ5XzEwOzI4NDA6NTA6NTM6NzA6NTBfMzVfNjBfMzU7Mjg0MToxOTE6MjAxOjgwOjE5MV80MF8yMjlfNDA7Mjg0MjozNDI6MzU5OjIwOjM0Ml8xMF80MTBfMTA7Mjg1MDozNDA4OjM1Nzg6MzA6MzQwOF8xNTsyODU3OjYwMTo2MzE6MzA6NjAxXzE1OzI4NjI6MjE6MjI6ODA6MjFfNDA7Mjg4MDoxMjY6MTMyOjUwOjEyNl8yNTszNDY2OjI1MDE6MjYyNjozMDoyNTAxXzE1OzM0NzA6MzU6Mzc6NzA6MzVfMzU7MzQ3Mzo5MjA6OTY2OjMwOjkyMF8xNTszNDc4OjU4OjYxOjgwOjU4XzQwOzM0ODI6Mjc4NjoyOTI1OjUwOjI3ODZfMjU7MzQ4NjozMzY6MzUzOjIwOjMzNl8xMF80MDNfMTA7Mzg1OToxODk6MTk4OjQwOjE4OV8yMF8yMjdfMjA7Mzg2MDoxMjEwOjEyNzE6NTA6MTIxMF8yNV8xNDUyXzI1OzQyMzQ6NDg0OjUwODo4MDo0ODRfNDA7NDMwNDo5MDQ6OTQ5OjgwOjkwNF80MF8xMDg1XzQwOzYwMzc6Mzc4NzozOTc2OjUwOjM3ODdfMjVfNDU0NF8yNTs2MDQwOjM5ODU6NDE4NDo4MDozOTg1XzQwOzcwNjc6MTIxNzoxMjc4OjYwOjEyMTdfMzA7NzkxMDoxNTAxMDoxNTc2MToyMDoxNTAxMF8xMF8xODAxMl8xMDs3OTQ1OjUxOTE4OjU0NTE0OjIwOjUxOTE4XzEwOzc5NDc6NzQ3MjM6Nzg0NTk6NDA6NzQ3MjNfMjA7Nzk1Njo0NjM4OjQ4NzA6NjA6NDYzOF8zMDs3OTYzOjE2ODU4OjE3NzAxOjYwOjE2ODU4XzMwOzc5NjY6NjE2OjY0NzoyMDo2MTZfMTBfNzM5XzEwOzc5NzE6MzAyMTozMTcyOjcwOjMwMjFfMzU7ODE3MDoxNTIwOjE1OTY6MzA6MTUyMF8xNV8xODI0XzE1OzExMzcxOjE4MjE6MTkxMjo1MDoxODIxXzI1XzIxODVfMjU7MTIyNTk6MjQyMjU6MjU0MzY6NDA6MjQyMjVfMjA7MTIzNTk6MTgwOToxODk5OjYwOjE4MDlfMzBfMjE3MV8zMDsxMjM2MDoxNTAxMDoxNTc2MTo3MDoxNTAxMF8zNTsxMjM2MToyMTAxMToyMjA2Mjo4MDoyMTAxMV80MDsxMjM2NTo3NjU6ODAzOjUwOjc2NV8yNTsxMjQyOTo1Mzc5ODo1NjQ4ODo2MDo1Mzc5OF8zMDsxMjY0MzoyNjg6MjgxOjMwOjI2OF8xNTsxMjY0NDo2NDQ6Njc2OjQwOjY0NF8yMF83NzNfMjA7MTI3NzU6MTE5ODcyOjEyNTg2NjoyMDoxMTk4NzJfMTA7MTU4NzI6MTg5NzoxOTkyOjUwOjE4OTdfMjU7Mjg1MjgxOjc4NTg5OjgyNTE4OjUwOjc4NTg5XzI1fHw3NQ",
   "now": 1797172800,
   "route": {
    "crafted": {},
-   "fees": 213380,
-   "net": 3232459,
+   "fees": 256800,
+   "net": 3268112,
    "ranks": [
     {
      "cap": 150,
@@ -1813,24 +1813,32 @@
     }
    ],
    "reached": 300,
-   "reagentCost": 5770329,
-   "resale": 2751268,
+   "reagentCost": 5888090,
+   "resale": 2876796,
    "shopping": [
     {
      "itemID": 12359,
      "name": "Thorium Bar",
-     "quantity": 1550,
+     "quantity": 1592,
      "source": "ah",
-     "total": 2948991,
-     "unit": 1903
+     "total": 3028348,
+     "unit": 1902
+    },
+    {
+     "itemID": 7910,
+     "name": "Star Ruby",
+     "quantity": 26,
+     "source": "ah",
+     "total": 424786,
+     "unit": 16338
     },
     {
      "itemID": 3860,
      "name": "Mithril Bar",
-     "quantity": 388,
+     "quantity": 332,
      "source": "ah",
-     "total": 496088,
-     "unit": 1279
+     "total": 424384,
+     "unit": 1280
     },
     {
      "itemID": 3859,
@@ -1839,14 +1847,6 @@
      "source": "ah",
      "total": 408358,
      "unit": 198
-    },
-    {
-     "itemID": 7910,
-     "name": "Star Ruby",
-     "quantity": 21,
-     "source": "ah",
-     "total": 336137,
-     "unit": 16497
     },
     {
      "itemID": 12360,
@@ -1859,10 +1859,10 @@
     {
      "itemID": 8170,
      "name": "Rugged Leather",
-     "quantity": 156,
+     "quantity": 186,
      "source": "ah",
-     "total": 250114,
-     "unit": 1611
+     "total": 298136,
+     "unit": 1608
     },
     {
      "itemID": 12361,
@@ -1883,10 +1883,18 @@
     {
      "itemID": 12644,
      "name": "Dense Grinding Stone",
-     "quantity": 167,
+     "quantity": 197,
      "source": "ah",
-     "total": 113679,
-     "unit": 684
+     "total": 134019,
+     "unit": 683
+    },
+    {
+     "itemID": 6037,
+     "name": "Truesilver Bar",
+     "quantity": 30,
+     "source": "ah",
+     "total": 117395,
+     "unit": 3913
     },
     {
      "itemID": 2841,
@@ -1897,14 +1905,6 @@
      "unit": 203
     },
     {
-     "itemID": 1210,
-     "name": "Shadowgem",
-     "quantity": 88,
-     "source": "ah",
-     "total": 73255,
-     "unit": 833
-    },
-    {
      "itemID": 11371,
      "name": "Dark Iron Bar",
      "quantity": 36,
@@ -1913,36 +1913,28 @@
      "unit": 1930
     },
     {
-     "itemID": 6037,
-     "name": "Truesilver Bar",
-     "quantity": 18,
+     "itemID": 1210,
+     "name": "Shadowgem",
+     "quantity": 68,
      "source": "ah",
-     "total": 68166,
-     "unit": 3787
+     "total": 55733,
+     "unit": 821
     },
     {
      "itemID": 7971,
      "name": "Black Pearl",
-     "quantity": 22,
+     "quantity": 17,
      "source": "ah",
-     "total": 66453,
+     "total": 50509,
      "unit": 3021
     },
     {
      "itemID": 4304,
      "name": "Thick Leather",
-     "quantity": 50,
+     "quantity": 44,
      "source": "ah",
-     "total": 47004,
-     "unit": 940
-    },
-    {
-     "itemID": 7909,
-     "name": "Aquamarine",
-     "quantity": 15,
-     "source": "ah",
-     "total": 43256,
-     "unit": 3009
+     "total": 39891,
+     "unit": 918
     },
     {
      "itemID": 3466,
@@ -1963,10 +1955,10 @@
     {
      "itemID": 7966,
      "name": "Solid Grinding Stone",
-     "quantity": 25,
+     "quantity": 22,
      "source": "ah",
-     "total": 16783,
-     "unit": 671
+     "total": 14662,
+     "unit": 675
     },
     {
      "itemID": 2840,
@@ -2179,26 +2171,26 @@
      "total": 21730
     },
     {
-     "crafts": 22,
+     "crafts": 17,
      "fee": 15000,
      "from": 235,
      "id": 10001,
      "learn": "trainer",
      "name": "Big Black Mace",
      "output": 7945,
-     "to": 247,
-     "total": 280060
+     "to": 245,
+     "total": 219055
     },
     {
-     "crafts": 3,
+     "crafts": 5,
      "fee": 10000,
-     "from": 247,
+     "from": 245,
      "id": 10013,
      "learn": "vendor",
      "name": "Ebon Shiv",
      "output": 7947,
      "to": 250,
-     "total": 147757
+     "total": 242494
     },
     {
      "crafts": 11,
@@ -2234,32 +2226,32 @@
      "total": 162990
     },
     {
-     "crafts": 13,
+     "crafts": 18,
      "fee": 0,
      "from": 278,
      "id": 16971,
      "name": "Huge Thorium Battleaxe",
      "output": 12775,
-     "to": 289,
-     "total": 645359
+     "to": 292,
+     "total": 893574
     },
     {
-     "crafts": 15,
-     "fee": 75980,
-     "from": 289,
-     "id": 16657,
+     "crafts": 8,
+     "fee": 119400,
+     "from": 292,
+     "id": 16730,
      "learn": "quest",
-     "name": "Imperial Plate Boots",
-     "output": 12426,
+     "name": "Imperial Plate Leggings",
+     "output": 12429,
      "to": 300,
-     "total": 1165443
+     "total": 919150
     }
    ],
    "toolsCost": 18
   }
  },
  "Blacksmithing 1-300 con Minería": {
-  "code": "CJR1.QmxhY2tzbWl0aGluZ3wxfDMwMHxBfFdBUlJJT1J8ZXV8fDEyNDUyODc6MS0xMiwyNjYwOjEzLTI1LDMzMjA6MjYtNjQsMzMyNDo2NS03OSwyNjY4OjgwLTk0LDI3NDI6OTUtMTM5LDMzMzE6MTQwLTE0OSwzMzMzOjE1MC0xNTksNzIyMzoxNjAtMTc0LDk5MTY6MTc1LTIyNCwxNjY0MDoyMjUtMjM0LDEwMDAxOjIzNS0yNDksMTk2Njk6MjUwLTI1NCwxNjk3MToyNTUtMjk5fDEyMzU5OmMsMTI2NDQ6YiwyODQwOmMsMjg0MTpjLDI4NDI6YywzNDcwOmIsMzQ3ODpiLDM0ODY6YiwzNTc2OmMsMzg1OTpiLDM4NjA6Yyw3OTY2OmJ8MTc5NzAwMDAwMHwyNjU3LDI2NTgsMjY1OSwzMzA0LDEwMDk3LDE2MTUzfHwxOTk5NDAwfDEyMTA6NzYwOjc5ODo4MDo3NjBfNDBfOTEyXzQwOzIzMTk6NjA6NjM6NDA6NjBfMjBfNzJfMjA7MjMyMDoxNDoxNTo1MDoxNF8yNTsyNzcwOjMwOjMyOjcwOjMwXzM1XzM2XzM1OzI3NzE6OTY6MTAxOjgwOjk2XzQwXzExNV80MDsyNzc1OjI1MDoyNjM6NTA6MjUwXzI1XzMwMF8yNTsyODM1OjQxOjQzOjIwOjQxXzEwXzQ5XzEwOzI4NDA6NTA6NTM6NzA6NTBfMzU7Mjg0MToxOTE6MjAxOjgwOjE5MV80MDsyODQyOjM0MjozNTk6MjA6MzQyXzEwOzI4NTA6MzQwODozNTc4OjMwOjM0MDhfMTU7Mjg2MjoyMToyMjo4MDoyMV80MDsyODY1OjE3NDY6MTgzMzo0MDoxNzQ2XzIwOzI4ODA6MTI2OjEzMjo1MDoxMjZfMjU7MzQ3MDozNTozNzo3MDozNV8zNTszNDczOjkyMDo5NjY6MzA6OTIwXzE1OzM0Nzg6NTg6NjE6ODA6NThfNDBfNzBfNDA7MzQ4MjoyNzg2OjI5MjU6NTA6Mjc4Nl8yNTszNDgzOjI5Mjg6MzA3NDo2MDoyOTI4XzMwOzM0ODY6MzM2OjM1MzoyMDozMzZfMTBfNDAzXzEwOzM1NzY6MTMxOjEzODo4MDoxMzFfNDA7Mzg1ODo3NTg6Nzk2OjMwOjc1OF8xNV85MTBfMTU7Mzg1OToxODk6MTk4OjQwOjE4OV8yMF8yMjdfMjA7Mzg2MDoxMjEwOjEyNzE6NTA6MTIxMF8yNTs0MzA0OjkwNDo5NDk6ODA6OTA0XzQwXzEwODVfNDA7NjA0MDozOTg1OjQxODQ6ODA6Mzk4NV80MDs2MjE3OjE1NjoxNjQ6MzA6MTU2XzE1Ozc5NDU6NTE5MTg6NTQ1MTQ6MjA6NTE5MThfMTA7Nzk2MzoxNjg1ODoxNzcwMTo2MDoxNjg1OF8zMDs3OTY2OjYxNjo2NDc6MjA6NjE2XzEwXzczOV8xMDs3OTcxOjMwMjE6MzE3Mjo3MDozMDIxXzM1OzgxNzA6MTUyMDoxNTk2OjMwOjE1MjBfMTVfMTgyNF8xNTsxMDYyMDo3NzA6ODA5OjMwOjc3MF8xNV85MjRfMTU7MTIzNTk6MTgwOToxODk5OjYwOjE4MDlfMzA7MTIzNjA6MTUwMTA6MTU3NjE6NzA6MTUwMTBfMzU7MTIzNjU6NzY1OjgwMzo1MDo3NjVfMjU7MTI2NDM6MjY4OjI4MTozMDoyNjhfMTU7MTI2NDQ6NjQ0OjY3Njo0MDo2NDRfMjBfNzczXzIwOzEyNzc1OjExOTg3MjoxMjU4NjY6MjA6MTE5ODcyXzEwOzE1ODcyOjE4OTc6MTk5Mjo1MDoxODk3XzI1fHw3NQ",
+  "code": "CJR1.QmxhY2tzbWl0aGluZ3wxfDMwMHxBfFdBUlJJT1J8ZXV8fDEyNDUyODc6MS0xMiwyNjYwOjEzLTI1LDMzMjA6MjYtNjQsMzMyNDo2NS03OSwyNjY4OjgwLTk0LDI3NDI6OTUtMTM5LDMzMzE6MTQwLTE0OSwzMzMzOjE1MC0xNTksNzIyMzoxNjAtMTc0LDk5MTY6MTc1LTIyMSwxMDAwMToyMjItMjI0LDE2NjQwOjIyNS0yMzMsMTAwMDE6MjM0LTI0MiwxNjY0NzoyNDMtMjQ5LDE5NjY5OjI1MC0yNTQsMTY5NzE6MjU1LTI5MywxNjczMDoyOTQtMjk5fDEyMzU5OmMsMTI2NDQ6YiwyODQwOmMsMjg0MTpjLDI4NDI6YywzNDcwOmIsMzQ3ODpiLDM0ODY6YiwzNTc2OmMsMzg1OTpiLDM4NjA6Yyw3OTY2OmJ8MTc5NzAwMDAwMHwyNjU3LDI2NTgsMjY1OSwzMzA0LDEwMDk3LDE2MTUzfHwxOTk5NDAwfDEyMTA6NzYwOjc5ODo4MDo3NjBfNDBfOTEyXzQwOzIzMTk6NjA6NjM6NDA6NjBfMjBfNzJfMjA7MjMyMDoxNDoxNTo1MDoxNF8yNTsyNzcwOjMwOjMyOjcwOjMwXzM1XzM2XzM1OzI3NzE6OTY6MTAxOjgwOjk2XzQwXzExNV80MDsyNzc1OjI1MDoyNjM6NTA6MjUwXzI1XzMwMF8yNTsyODM1OjQxOjQzOjIwOjQxXzEwXzQ5XzEwOzI4NDA6NTA6NTM6NzA6NTBfMzU7Mjg0MToxOTE6MjAxOjgwOjE5MV80MDsyODQyOjM0MjozNTk6MjA6MzQyXzEwOzI4NTA6MzQwODozNTc4OjMwOjM0MDhfMTU7Mjg2MjoyMToyMjo4MDoyMV80MDsyODY1OjE3NDY6MTgzMzo0MDoxNzQ2XzIwOzI4ODA6MTI2OjEzMjo1MDoxMjZfMjU7MzQ3MDozNTozNzo3MDozNV8zNTszNDczOjkyMDo5NjY6MzA6OTIwXzE1OzM0Nzg6NTg6NjE6ODA6NThfNDBfNzBfNDA7MzQ4MjoyNzg2OjI5MjU6NTA6Mjc4Nl8yNTszNDgzOjI5Mjg6MzA3NDo2MDoyOTI4XzMwOzM0ODY6MzM2OjM1MzoyMDozMzZfMTBfNDAzXzEwOzM1NzY6MTMxOjEzODo4MDoxMzFfNDA7Mzg1ODo3NTg6Nzk2OjMwOjc1OF8xNV85MTBfMTU7Mzg1OToxODk6MTk4OjQwOjE4OV8yMF8yMjdfMjA7Mzg2MDoxMjEwOjEyNzE6NTA6MTIxMF8yNTs0MzA0OjkwNDo5NDk6ODA6OTA0XzQwOzYwNDA6Mzk4NTo0MTg0OjgwOjM5ODVfNDA7NjIxNzoxNTY6MTY0OjMwOjE1Nl8xNTs3OTA5OjMwMDk6MzE1OTo4MDozMDA5XzQwOzc5MTA6MTUwMTA6MTU3NjE6MjA6MTUwMTBfMTBfMTgwMTJfMTA7Nzk0NTo1MTkxODo1NDUxNDoyMDo1MTkxOF8xMDs3OTYzOjE2ODU4OjE3NzAxOjYwOjE2ODU4XzMwOzc5NjY6NjE2OjY0NzoyMDo2MTZfMTBfNzM5XzEwOzc5NzE6MzAyMTozMTcyOjcwOjMwMjFfMzU7ODE3MDoxNTIwOjE1OTY6MzA6MTUyMF8xNV8xODI0XzE1OzEwNjIwOjc3MDo4MDk6MzA6NzcwXzE1XzkyNF8xNTsxMjM1OToxODA5OjE4OTk6NjA6MTgwOV8zMF8yMTcxXzMwOzEyMzYwOjE1MDEwOjE1NzYxOjcwOjE1MDEwXzM1OzEyMzY1Ojc2NTo4MDM6NTA6NzY1XzI1OzEyNDI0OjE2NjIzOjE3NDU0OjgwOjE2NjIzXzQwOzEyNDI5OjUzNzk4OjU2NDg4OjYwOjUzNzk4XzMwOzEyNjQzOjI2ODoyODE6MzA6MjY4XzE1OzEyNjQ0OjY0NDo2NzY6NDA6NjQ0XzIwXzc3M18yMDsxMjc3NToxMTk4NzI6MTI1ODY2OjIwOjExOTg3Ml8xMDsxNTg3MjoxODk3OjE5OTI6NTA6MTg5N18yNXx8NzU",
   "now": 1797172800,
   "route": {
    "crafted": [
@@ -2300,26 +2292,26 @@
      "total": 36
     },
     {
-     "from": 235,
+     "from": 222,
      "have": 0,
      "itemID": 3860,
      "name": "Mithril Bar",
-     "quantity": 526,
+     "quantity": 265,
      "recipe": 10097,
-     "total": 528
+     "total": 272
     },
     {
-     "from": 255,
+     "from": 243,
      "have": 0,
      "itemID": 12359,
      "name": "Thorium Bar",
-     "quantity": 2533,
+     "quantity": 2215,
      "recipe": 16153,
-     "total": 2560
+     "total": 2218
     }
    ],
-   "fees": 115750,
-   "net": 589291,
+   "fees": 177350,
+   "net": 990218,
    "ranks": [
     {
      "cap": 150,
@@ -2341,72 +2333,56 @@
     }
    ],
    "reached": 300,
-   "reagentCost": 4416029,
-   "resale": 3942506,
+   "reagentCost": 3607273,
+   "resale": 2794423,
    "shopping": [
     {
      "itemID": 10620,
      "name": "Thorium Ore",
-     "quantity": 2560,
+     "quantity": 2218,
      "source": "ah",
-     "total": 2071889,
-     "unit": 809
+     "total": 1794760,
+     "unit": 810
     },
     {
      "itemID": 8170,
      "name": "Rugged Leather",
-     "quantity": 384,
+     "quantity": 312,
      "source": "ah",
-     "total": 614998,
-     "unit": 1602
-    },
-    {
-     "itemID": 3858,
-     "name": "Mithril Ore",
-     "quantity": 528,
-     "source": "ah",
-     "total": 421243,
-     "unit": 798
+     "total": 499294,
+     "unit": 1603
     },
     {
      "itemID": 3859,
      "name": "Steel Bar",
-     "quantity": 2011,
+     "quantity": 1275,
      "source": "ah",
-     "total": 398458,
+     "total": 252664,
      "unit": 198
+    },
+    {
+     "itemID": 3858,
+     "name": "Mithril Ore",
+     "quantity": 272,
+     "source": "ah",
+     "total": 217570,
+     "unit": 800
     },
     {
      "itemID": 12644,
      "name": "Dense Grinding Stone",
-     "quantity": 391,
+     "quantity": 277,
      "source": "ah",
-     "total": 265190,
-     "unit": 679
+     "total": 188468,
+     "unit": 681
     },
     {
-     "itemID": 3486,
-     "name": "Heavy Grinding Stone",
-     "quantity": 393,
+     "itemID": 7910,
+     "name": "Star Ruby",
+     "quantity": 12,
      "source": "ah",
-     "total": 138776,
-     "unit": 354
-    },
-    {
-     "itemID": 1210,
-     "name": "Shadowgem",
-     "quantity": 132,
-     "source": "ah",
-     "total": 107930,
-     "unit": 821
-    },
-    {
-     "itemID": 7971,
-     "name": "Black Pearl",
-     "quantity": 33,
-     "source": "ah",
-     "total": 99271,
-     "unit": 3021
+     "total": 186124,
+     "unit": 15510
     },
     {
      "itemID": 12360,
@@ -2417,12 +2393,28 @@
      "unit": 15010
     },
     {
-     "itemID": 4304,
-     "name": "Thick Leather",
-     "quantity": 66,
+     "itemID": 3486,
+     "name": "Heavy Grinding Stone",
+     "quantity": 255,
      "source": "ah",
-     "total": 64067,
-     "unit": 975
+     "total": 90239,
+     "unit": 354
+    },
+    {
+     "itemID": 1210,
+     "name": "Shadowgem",
+     "quantity": 68,
+     "source": "ah",
+     "total": 55128,
+     "unit": 820
+    },
+    {
+     "itemID": 7971,
+     "name": "Black Pearl",
+     "quantity": 17,
+     "source": "ah",
+     "total": 50009,
+     "unit": 3021
     },
     {
      "itemID": 2771,
@@ -2433,12 +2425,20 @@
      "unit": 102
     },
     {
-     "itemID": 7966,
-     "name": "Solid Grinding Stone",
-     "quantity": 33,
+     "itemID": 4304,
+     "name": "Thick Leather",
+     "quantity": 34,
      "source": "ah",
-     "total": 21871,
-     "unit": 666
+     "total": 29929,
+     "unit": 904
+    },
+    {
+     "itemID": 7909,
+     "name": "Aquamarine",
+     "quantity": 7,
+     "source": "ah",
+     "total": 21063,
+     "unit": 3009
     },
     {
      "itemID": 2880,
@@ -2457,12 +2457,12 @@
      "unit": 32
     },
     {
-     "itemID": 12365,
-     "name": "Dense Stone",
+     "itemID": 7966,
+     "name": "Solid Grinding Stone",
      "quantity": 17,
      "source": "ah",
-     "total": 12559,
-     "unit": 765
+     "total": 11003,
+     "unit": 665
     },
     {
      "itemID": 2775,
@@ -2471,6 +2471,14 @@
      "source": "ah",
      "total": 9513,
      "unit": 264
+    },
+    {
+     "itemID": 12365,
+     "name": "Dense Stone",
+     "quantity": 12,
+     "source": "ah",
+     "total": 8734,
+     "unit": 765
     },
     {
      "itemID": 2319,
@@ -2612,37 +2620,58 @@
      "total": 7445
     },
     {
-     "crafts": 121,
+     "crafts": 75,
      "fee": 2500,
      "from": 175,
      "id": 9916,
      "learn": "trainer",
      "name": "Steel Breastplate",
      "output": 7963,
-     "to": 225,
-     "total": -165448
+     "to": 222,
+     "total": -101600
     },
     {
-     "crafts": 17,
+     "crafts": 3,
+     "fee": 15000,
+     "from": 222,
+     "id": 10001,
+     "learn": "trainer",
+     "name": "Big Black Mace",
+     "output": 7945,
+     "to": 225,
+     "total": 27930
+    },
+    {
+     "crafts": 12,
      "fee": 10000,
      "from": 225,
      "id": 16640,
      "learn": "trainer",
      "name": "Dense Weightstone",
      "output": 12643,
-     "to": 235,
-     "total": 21730
+     "to": 234,
+     "total": 18280
     },
     {
-     "crafts": 33,
-     "fee": 15000,
-     "from": 235,
+     "crafts": 14,
+     "fee": 0,
+     "from": 234,
      "id": 10001,
-     "learn": "trainer",
      "name": "Big Black Mace",
      "output": 7945,
+     "to": 243,
+     "total": 59969
+    },
+    {
+     "crafts": 7,
+     "fee": 15400,
+     "from": 243,
+     "id": 16647,
+     "learn": "quest",
+     "name": "Imperial Plate Belt",
+     "output": 12424,
      "to": 250,
-     "total": 160215
+     "total": 192770
     },
     {
      "crafts": 7,
@@ -2656,15 +2685,26 @@
      "total": 110828
     },
     {
-     "crafts": 64,
+     "crafts": 45,
      "fee": 20000,
      "from": 255,
      "id": 16971,
      "learn": "vendor",
      "name": "Huge Thorium Battleaxe",
      "output": 12775,
+     "to": 294,
+     "total": 293445
+    },
+    {
+     "crafts": 6,
+     "fee": 46200,
+     "from": 294,
+     "id": 16730,
+     "learn": "quest",
+     "name": "Imperial Plate Leggings",
+     "output": 12429,
      "to": 300,
-     "total": 411732
+     "total": 338362
     }
    ],
    "toolsCost": 18
@@ -3109,12 +3149,12 @@
   }
  },
  "Blacksmithing 150-300 AH neutral": {
-  "code": "CJR1.QmxhY2tzbWl0aGluZ3wxNTB8MzAwfEF8V0FSUklPUnxldXx8OTk4NToxNTAtMTU0LDE1OTcyOjE1NS0xNTksNzIyMzoxNjAtMTc0LDk5MTY6MTc1LTIyNCwxNjY0MDoyMjUtMjM0LDEwMDAxOjIzNS0yNDYsMTAwMTM6MjQ3LTI0OSwxOTY2OToyNTAtMjU2LDE2OTcxOjI1Ny0yNjksMTMxNzk2NDoyNzAtMjc3LDE2OTcxOjI3OC0yODgsMTY2NTc6Mjg5LTI5OXwxMjY0NDpiLDM0Nzg6YiwzNDg2OmIsNzk2NjpifDE3OTcwMDAwMDB8fHwxOTk5NDAwfDEyMDY6MTIwNjoxMjY2OjQwOjEyMDZfMjA7MTIxMDo3NjA6Nzk4OjgwOjc2MF80MF85MTJfNDA7MjMxOTo2MDo2Mzo0MDo2MF8yMDsyODQxOjE5MToyMDE6ODA6MTkxXzQwXzIyOV80MDszNDY2OjI1MDE6MjYyNjozMDoyNTAxXzE1OzM0ODY6MzM2OjM1MzoyMDozMzZfMTBfNDAzXzEwOzM4NTk6MTg5OjE5ODo0MDoxODlfMjBfMjI3XzIwOzM4NjA6MTIxMDoxMjcxOjUwOjEyMTBfMjVfMTQ1Ml8yNTs0MjM0OjQ4NDo1MDg6ODA6NDg0XzQwOzQzMDQ6OTA0Ojk0OTo4MDo5MDRfNDBfMTA4NV80MDs2MDM3OjM3ODc6Mzk3Njo1MDozNzg3XzI1OzYwNDA6Mzk4NTo0MTg0OjgwOjM5ODVfNDA7NzA2NzoxMjE3OjEyNzg6NjA6MTIxN18zMDs3OTA5OjMwMDk6MzE1OTo4MDozMDA5XzQwOzc5MTA6MTUwMTA6MTU3NjE6MjA6MTUwMTBfMTBfMTgwMTJfMTA7Nzk0NTo1MTkxODo1NDUxNDoyMDo1MTkxOF8xMDs3OTQ3Ojc0NzIzOjc4NDU5OjQwOjc0NzIzXzIwOzc5NTY6NDYzODo0ODcwOjYwOjQ2MzhfMzA7Nzk2MzoxNjg1ODoxNzcwMTo2MDoxNjg1OF8zMDs3OTY2OjYxNjo2NDc6MjA6NjE2XzEwXzczOV8xMDs3OTcxOjMwMjE6MzE3Mjo3MDozMDIxXzM1OzgxNzA6MTUyMDoxNTk2OjMwOjE1MjBfMTVfMTgyNF8xNTsxMTM3MToxODIxOjE5MTI6NTA6MTgyMV8yNV8yMTg1XzI1OzEyMjU5OjI0MjI1OjI1NDM2OjQwOjI0MjI1XzIwOzEyMzU5OjE4MDk6MTg5OTo2MDoxODA5XzMwXzIxNzFfMzA7MTIzNjA6MTUwMTA6MTU3NjE6NzA6MTUwMTBfMzU7MTIzNjE6MjEwMTE6MjIwNjI6ODA6MjEwMTFfNDA7MTIzNjU6NzY1OjgwMzo1MDo3NjVfMjU7MTI0MjY6MzYyMTI6MzgwMjM6MzA6MzYyMTJfMTU7MTI2NDM6MjY4OjI4MTozMDoyNjhfMTU7MTI2NDQ6NjQ0OjY3Njo0MDo2NDRfMjBfNzczXzIwOzEyNzc1OjExOTg3MjoxMjU4NjY6MjA6MTE5ODcyXzEwOzE1ODcyOjE4OTc6MTk5Mjo1MDoxODk3XzI1OzI4NTI4MTo3ODU4OTo4MjUxODo1MDo3ODU4OV8yNXx8MTUwfG4",
+  "code": "CJR1.QmxhY2tzbWl0aGluZ3wxNTB8MzAwfEF8V0FSUklPUnxldXx8OTk4NToxNTAtMTU0LDE1OTcyOjE1NS0xNTksNzIyMzoxNjAtMTc0LDk5MTY6MTc1LTIyNCwxNjY0MDoyMjUtMjM0LDEwMDAxOjIzNS0yNDQsMTAwMTM6MjQ1LTI0OSwxOTY2OToyNTAtMjU2LDE2OTcxOjI1Ny0yNjksMTMxNzk2NDoyNzAtMjc3LDE2OTcxOjI3OC0yODgsMTY2NTc6Mjg5LTI5OXwxMjY0NDpiLDM0Nzg6YiwzNDg2OmIsNzk2NjpifDE3OTcwMDAwMDB8fHwxOTk5NDAwfDEyMDY6MTIwNjoxMjY2OjQwOjEyMDZfMjA7MTIxMDo3NjA6Nzk4OjgwOjc2MF80MF85MTJfNDA7MjMxOTo2MDo2Mzo0MDo2MF8yMDsyODQxOjE5MToyMDE6ODA6MTkxXzQwXzIyOV80MDszNDY2OjI1MDE6MjYyNjozMDoyNTAxXzE1OzM0ODY6MzM2OjM1MzoyMDozMzZfMTBfNDAzXzEwOzM4NTk6MTg5OjE5ODo0MDoxODlfMjBfMjI3XzIwOzM4NjA6MTIxMDoxMjcxOjUwOjEyMTBfMjVfMTQ1Ml8yNTs0MjM0OjQ4NDo1MDg6ODA6NDg0XzQwOzQzMDQ6OTA0Ojk0OTo4MDo5MDRfNDBfMTA4NV80MDs2MDM3OjM3ODc6Mzk3Njo1MDozNzg3XzI1XzQ1NDRfMjU7NjA0MDozOTg1OjQxODQ6ODA6Mzk4NV80MDs3MDY3OjEyMTc6MTI3ODo2MDoxMjE3XzMwOzc5MDk6MzAwOTozMTU5OjgwOjMwMDlfNDA7NzkxMDoxNTAxMDoxNTc2MToyMDoxNTAxMF8xMF8xODAxMl8xMDs3OTQ1OjUxOTE4OjU0NTE0OjIwOjUxOTE4XzEwOzc5NDc6NzQ3MjM6Nzg0NTk6NDA6NzQ3MjNfMjA7Nzk1Njo0NjM4OjQ4NzA6NjA6NDYzOF8zMDs3OTYzOjE2ODU4OjE3NzAxOjYwOjE2ODU4XzMwOzc5NjY6NjE2OjY0NzoyMDo2MTZfMTBfNzM5XzEwOzc5NzE6MzAyMTozMTcyOjcwOjMwMjFfMzU7ODE3MDoxNTIwOjE1OTY6MzA6MTUyMF8xNV8xODI0XzE1OzExMzcxOjE4MjE6MTkxMjo1MDoxODIxXzI1XzIxODVfMjU7MTIyNTk6MjQyMjU6MjU0MzY6NDA6MjQyMjVfMjA7MTIzNTk6MTgwOToxODk5OjYwOjE4MDlfMzBfMjE3MV8zMDsxMjM2MDoxNTAxMDoxNTc2MTo3MDoxNTAxMF8zNTsxMjM2MToyMTAxMToyMjA2Mjo4MDoyMTAxMV80MDsxMjM2NTo3NjU6ODAzOjUwOjc2NV8yNTsxMjQyNjozNjIxMjozODAyMzozMDozNjIxMl8xNTsxMjY0MzoyNjg6MjgxOjMwOjI2OF8xNTsxMjY0NDo2NDQ6Njc2OjQwOjY0NF8yMF83NzNfMjA7MTI3NzU6MTE5ODcyOjEyNTg2NjoyMDoxMTk4NzJfMTA7MTU4NzI6MTg5NzoxOTkyOjUwOjE4OTdfMjU7Mjg1MjgxOjc4NTg5OjgyNTE4OjUwOjc4NTg5XzI1fHwxNTB8bg",
   "now": 1797172800,
   "route": {
    "crafted": {},
    "fees": 211730,
-   "net": 3185093,
+   "net": 3221959,
    "ranks": [
     {
      "cap": 225,
@@ -3130,8 +3170,8 @@
     }
    ],
    "reached": 300,
-   "reagentCost": 5645946,
-   "resale": 2672601,
+   "reagentCost": 5646141,
+   "resale": 2635930,
    "shopping": [
     {
      "itemID": 12359,
@@ -3144,10 +3184,10 @@
     {
      "itemID": 3860,
      "name": "Mithril Bar",
-     "quantity": 388,
+     "quantity": 332,
      "source": "ah",
-     "total": 496088,
-     "unit": 1279
+     "total": 424384,
+     "unit": 1280
     },
     {
      "itemID": 3859,
@@ -3160,10 +3200,10 @@
     {
      "itemID": 7910,
      "name": "Star Ruby",
-     "quantity": 21,
+     "quantity": 25,
      "source": "ah",
-     "total": 336137,
-     "unit": 16497
+     "total": 399181,
+     "unit": 16376
     },
     {
      "itemID": 12360,
@@ -3198,1074 +3238,20 @@
      "unit": 354
     },
     {
-     "itemID": 12644,
-     "name": "Dense Grinding Stone",
-     "quantity": 167,
-     "source": "ah",
-     "total": 113679,
-     "unit": 684
-    },
-    {
-     "itemID": 1210,
-     "name": "Shadowgem",
-     "quantity": 88,
-     "source": "ah",
-     "total": 73255,
-     "unit": 833
-    },
-    {
-     "itemID": 11371,
-     "name": "Dark Iron Bar",
-     "quantity": 36,
-     "source": "ah",
-     "total": 68832,
-     "unit": 1930
-    },
-    {
      "itemID": 6037,
      "name": "Truesilver Bar",
-     "quantity": 18,
-     "source": "ah",
-     "total": 68166,
-     "unit": 3787
-    },
-    {
-     "itemID": 7971,
-     "name": "Black Pearl",
-     "quantity": 22,
-     "source": "ah",
-     "total": 66453,
-     "unit": 3021
-    },
-    {
-     "itemID": 4304,
-     "name": "Thick Leather",
-     "quantity": 50,
-     "source": "ah",
-     "total": 47004,
-     "unit": 940
-    },
-    {
-     "itemID": 7909,
-     "name": "Aquamarine",
-     "quantity": 15,
-     "source": "ah",
-     "total": 43256,
-     "unit": 3009
-    },
-    {
-     "itemID": 3466,
-     "name": "Strong Flux",
-     "quantity": 15,
-     "source": "vendor",
-     "total": 30000,
-     "unit": 2000
-    },
-    {
-     "itemID": 7966,
-     "name": "Solid Grinding Stone",
-     "quantity": 25,
-     "source": "ah",
-     "total": 16783,
-     "unit": 671
-    },
-    {
-     "itemID": 12365,
-     "name": "Dense Stone",
-     "quantity": 17,
-     "source": "ah",
-     "total": 12559,
-     "unit": 765
-    },
-    {
-     "itemID": 2841,
-     "name": "Bronze Bar",
-     "quantity": 40,
-     "source": "ah",
-     "total": 7640,
-     "unit": 191
-    },
-    {
-     "itemID": 7067,
-     "name": "Elemental Earth",
-     "quantity": 5,
-     "source": "ah",
-     "total": 6085,
-     "unit": 1217
-    },
-    {
-     "itemID": 1206,
-     "name": "Moss Agate",
-     "quantity": 5,
-     "source": "ah",
-     "total": 6030,
-     "unit": 1206
-    },
-    {
-     "itemID": 4234,
-     "name": "Heavy Leather",
-     "quantity": 5,
-     "source": "ah",
-     "total": 2420,
-     "unit": 484
-    },
-    {
-     "itemID": 2319,
-     "name": "Medium Leather",
-     "quantity": 5,
-     "source": "ah",
-     "total": 300,
-     "unit": 60
-    },
-    {
-     "itemID": 5956,
-     "name": "Blacksmith Hammer",
-     "quantity": 1,
-     "source": "vendor",
-     "total": 18,
-     "unit": 18
-    }
-   ],
-   "steps": [
-    {
-     "crafts": 5,
-     "fee": 250,
-     "from": 150,
-     "id": 9985,
-     "learn": "trainer",
-     "name": "Bronze Warhammer",
-     "output": 7956,
-     "to": 155,
-     "total": 10470
-    },
-    {
-     "crafts": 5,
-     "fee": 7500,
-     "from": 155,
-     "id": 15972,
-     "learn": "trainer",
-     "name": "Glinting Steel Dagger",
-     "output": 12259,
-     "to": 160,
-     "total": 11975
-    },
-    {
-     "crafts": 15,
-     "fee": 1000,
-     "from": 160,
-     "id": 7223,
-     "learn": "trainer",
-     "name": "Golden Scale Bracers",
-     "output": 6040,
-     "to": 175,
-     "total": 7045
-    },
-    {
-     "crafts": 121,
-     "fee": 2500,
-     "from": 175,
-     "id": 9916,
-     "learn": "trainer",
-     "name": "Steel Breastplate",
-     "output": 7963,
-     "to": 225,
-     "total": -165448
-    },
-    {
-     "crafts": 17,
-     "fee": 10000,
-     "from": 225,
-     "id": 16640,
-     "learn": "trainer",
-     "name": "Dense Weightstone",
-     "output": 12643,
-     "to": 235,
-     "total": 21730
-    },
-    {
-     "crafts": 22,
-     "fee": 15000,
-     "from": 235,
-     "id": 10001,
-     "learn": "trainer",
-     "name": "Big Black Mace",
-     "output": 7945,
-     "to": 247,
-     "total": 280060
-    },
-    {
-     "crafts": 3,
-     "fee": 10000,
-     "from": 247,
-     "id": 10013,
-     "learn": "vendor",
-     "name": "Ebon Shiv",
-     "output": 7947,
-     "to": 250,
-     "total": 147757
-    },
-    {
-     "crafts": 11,
-     "fee": 10000,
-     "from": 250,
-     "id": 19669,
-     "learn": "trainer",
-     "name": "Arcanite Skeleton Key",
-     "output": 15872,
-     "to": 257,
-     "total": 168444
-    },
-    {
-     "crafts": 13,
-     "fee": 20000,
-     "from": 257,
-     "id": 16971,
-     "learn": "vendor",
-     "name": "Huge Thorium Battleaxe",
-     "output": 12775,
-     "to": 270,
-     "total": 674750
-    },
-    {
-     "crafts": 9,
-     "fee": 5000,
-     "from": 270,
-     "id": 1317964,
-     "learn": "vendor",
-     "name": "Arcanite Blacksmith Hammer",
-     "output": 285281,
-     "to": 278,
-     "total": 162990
-    },
-    {
-     "crafts": 13,
-     "fee": 0,
-     "from": 278,
-     "id": 16971,
-     "name": "Huge Thorium Battleaxe",
-     "output": 12775,
-     "to": 289,
-     "total": 645359
-    },
-    {
-     "crafts": 15,
-     "fee": 75980,
-     "from": 289,
-     "id": 16657,
-     "learn": "quest",
-     "name": "Imperial Plate Boots",
-     "output": 12426,
-     "to": 300,
-     "total": 1165443
-    }
-   ],
-   "toolsCost": 18
-  }
- },
- "Blacksmithing 150-300 con Oficial": {
-  "code": "CJR1.QmxhY2tzbWl0aGluZ3wxNTB8MzAwfEF8V0FSUklPUnxldXx8OTk4NToxNTAtMTU0LDE1OTcyOjE1NS0xNTksNzIyMzoxNjAtMTc0LDk5MTY6MTc1LTIyNCwxNjY0MDoyMjUtMjM0LDEwMDAxOjIzNS0yNDYsMTAwMTM6MjQ3LTI0OSwxOTY2OToyNTAtMjU2LDE2OTcxOjI1Ny0yNjksMTMxNzk2NDoyNzAtMjc3LDE2OTcxOjI3OC0yODgsMTY2NTc6Mjg5LTI5OXwxMjY0NDpiLDM0Nzg6YiwzNDg2OmIsNzk2NjpifDE3OTcwMDAwMDB8fHwxOTk5NDAwfDEyMDY6MTIwNjoxMjY2OjQwOjEyMDZfMjA7MTIxMDo3NjA6Nzk4OjgwOjc2MF80MF85MTJfNDA7MjMxOTo2MDo2Mzo0MDo2MF8yMDsyODQxOjE5MToyMDE6ODA6MTkxXzQwXzIyOV80MDszNDY2OjI1MDE6MjYyNjozMDoyNTAxXzE1OzM0ODY6MzM2OjM1MzoyMDozMzZfMTBfNDAzXzEwOzM4NTk6MTg5OjE5ODo0MDoxODlfMjBfMjI3XzIwOzM4NjA6MTIxMDoxMjcxOjUwOjEyMTBfMjVfMTQ1Ml8yNTs0MjM0OjQ4NDo1MDg6ODA6NDg0XzQwOzQzMDQ6OTA0Ojk0OTo4MDo5MDRfNDBfMTA4NV80MDs2MDM3OjM3ODc6Mzk3Njo1MDozNzg3XzI1OzYwNDA6Mzk4NTo0MTg0OjgwOjM5ODVfNDA7NzA2NzoxMjE3OjEyNzg6NjA6MTIxN18zMDs3OTA5OjMwMDk6MzE1OTo4MDozMDA5XzQwOzc5MTA6MTUwMTA6MTU3NjE6MjA6MTUwMTBfMTBfMTgwMTJfMTA7Nzk0NTo1MTkxODo1NDUxNDoyMDo1MTkxOF8xMDs3OTQ3Ojc0NzIzOjc4NDU5OjQwOjc0NzIzXzIwOzc5NTY6NDYzODo0ODcwOjYwOjQ2MzhfMzA7Nzk2MzoxNjg1ODoxNzcwMTo2MDoxNjg1OF8zMDs3OTY2OjYxNjo2NDc6MjA6NjE2XzEwXzczOV8xMDs3OTcxOjMwMjE6MzE3Mjo3MDozMDIxXzM1OzgxNzA6MTUyMDoxNTk2OjMwOjE1MjBfMTVfMTgyNF8xNTsxMTM3MToxODIxOjE5MTI6NTA6MTgyMV8yNV8yMTg1XzI1OzEyMjU5OjI0MjI1OjI1NDM2OjQwOjI0MjI1XzIwOzEyMzU5OjE4MDk6MTg5OTo2MDoxODA5XzMwXzIxNzFfMzA7MTIzNjA6MTUwMTA6MTU3NjE6NzA6MTUwMTBfMzU7MTIzNjE6MjEwMTE6MjIwNjI6ODA6MjEwMTFfNDA7MTIzNjU6NzY1OjgwMzo1MDo3NjVfMjU7MTI0MjY6MzYyMTI6MzgwMjM6MzA6MzYyMTJfMTU7MTI2NDM6MjY4OjI4MTozMDoyNjhfMTU7MTI2NDQ6NjQ0OjY3Njo0MDo2NDRfMjBfNzczXzIwOzEyNzc1OjExOTg3MjoxMjU4NjY6MjA6MTE5ODcyXzEwOzE1ODcyOjE4OTc6MTk5Mjo1MDoxODk3XzI1OzI4NTI4MTo3ODU4OTo4MjUxODo1MDo3ODU4OV8yNXx8MTUw",
-  "now": 1797172800,
-  "route": {
-   "crafted": {},
-   "fees": 211730,
-   "net": 3185093,
-   "ranks": [
-    {
-     "cap": 225,
-     "fee": 4500,
-     "level": 20,
-     "skill": 150
-    },
-    {
-     "cap": 300,
-     "fee": 50000,
-     "level": 35,
-     "skill": 200
-    }
-   ],
-   "reached": 300,
-   "reagentCost": 5645946,
-   "resale": 2672601,
-   "shopping": [
-    {
-     "itemID": 12359,
-     "name": "Thorium Bar",
-     "quantity": 1550,
-     "source": "ah",
-     "total": 2948991,
-     "unit": 1903
-    },
-    {
-     "itemID": 3860,
-     "name": "Mithril Bar",
-     "quantity": 388,
-     "source": "ah",
-     "total": 496088,
-     "unit": 1279
-    },
-    {
-     "itemID": 3859,
-     "name": "Steel Bar",
-     "quantity": 2061,
-     "source": "ah",
-     "total": 408358,
-     "unit": 198
-    },
-    {
-     "itemID": 7910,
-     "name": "Star Ruby",
-     "quantity": 21,
-     "source": "ah",
-     "total": 336137,
-     "unit": 16497
-    },
-    {
-     "itemID": 12360,
-     "name": "Arcanite Bar",
-     "quantity": 20,
-     "source": "ah",
-     "total": 298294,
-     "unit": 15010
-    },
-    {
-     "itemID": 8170,
-     "name": "Rugged Leather",
-     "quantity": 156,
-     "source": "ah",
-     "total": 250114,
-     "unit": 1611
-    },
-    {
-     "itemID": 12361,
-     "name": "Blue Sapphire",
-     "quantity": 9,
-     "source": "ah",
-     "total": 187348,
-     "unit": 21011
-    },
-    {
-     "itemID": 3486,
-     "name": "Heavy Grinding Stone",
-     "quantity": 393,
-     "source": "ah",
-     "total": 138776,
-     "unit": 354
-    },
-    {
-     "itemID": 12644,
-     "name": "Dense Grinding Stone",
-     "quantity": 167,
-     "source": "ah",
-     "total": 113679,
-     "unit": 684
-    },
-    {
-     "itemID": 1210,
-     "name": "Shadowgem",
-     "quantity": 88,
-     "source": "ah",
-     "total": 73255,
-     "unit": 833
-    },
-    {
-     "itemID": 11371,
-     "name": "Dark Iron Bar",
-     "quantity": 36,
-     "source": "ah",
-     "total": 68832,
-     "unit": 1930
-    },
-    {
-     "itemID": 6037,
-     "name": "Truesilver Bar",
-     "quantity": 18,
-     "source": "ah",
-     "total": 68166,
-     "unit": 3787
-    },
-    {
-     "itemID": 7971,
-     "name": "Black Pearl",
-     "quantity": 22,
-     "source": "ah",
-     "total": 66453,
-     "unit": 3021
-    },
-    {
-     "itemID": 4304,
-     "name": "Thick Leather",
-     "quantity": 50,
-     "source": "ah",
-     "total": 47004,
-     "unit": 940
-    },
-    {
-     "itemID": 7909,
-     "name": "Aquamarine",
-     "quantity": 15,
-     "source": "ah",
-     "total": 43256,
-     "unit": 3009
-    },
-    {
-     "itemID": 3466,
-     "name": "Strong Flux",
-     "quantity": 15,
-     "source": "vendor",
-     "total": 30000,
-     "unit": 2000
-    },
-    {
-     "itemID": 7966,
-     "name": "Solid Grinding Stone",
-     "quantity": 25,
-     "source": "ah",
-     "total": 16783,
-     "unit": 671
-    },
-    {
-     "itemID": 12365,
-     "name": "Dense Stone",
-     "quantity": 17,
-     "source": "ah",
-     "total": 12559,
-     "unit": 765
-    },
-    {
-     "itemID": 2841,
-     "name": "Bronze Bar",
-     "quantity": 40,
-     "source": "ah",
-     "total": 7640,
-     "unit": 191
-    },
-    {
-     "itemID": 7067,
-     "name": "Elemental Earth",
-     "quantity": 5,
-     "source": "ah",
-     "total": 6085,
-     "unit": 1217
-    },
-    {
-     "itemID": 1206,
-     "name": "Moss Agate",
-     "quantity": 5,
-     "source": "ah",
-     "total": 6030,
-     "unit": 1206
-    },
-    {
-     "itemID": 4234,
-     "name": "Heavy Leather",
-     "quantity": 5,
-     "source": "ah",
-     "total": 2420,
-     "unit": 484
-    },
-    {
-     "itemID": 2319,
-     "name": "Medium Leather",
-     "quantity": 5,
-     "source": "ah",
-     "total": 300,
-     "unit": 60
-    },
-    {
-     "itemID": 5956,
-     "name": "Blacksmith Hammer",
-     "quantity": 1,
-     "source": "vendor",
-     "total": 18,
-     "unit": 18
-    }
-   ],
-   "steps": [
-    {
-     "crafts": 5,
-     "fee": 250,
-     "from": 150,
-     "id": 9985,
-     "learn": "trainer",
-     "name": "Bronze Warhammer",
-     "output": 7956,
-     "to": 155,
-     "total": 10470
-    },
-    {
-     "crafts": 5,
-     "fee": 7500,
-     "from": 155,
-     "id": 15972,
-     "learn": "trainer",
-     "name": "Glinting Steel Dagger",
-     "output": 12259,
-     "to": 160,
-     "total": 11975
-    },
-    {
-     "crafts": 15,
-     "fee": 1000,
-     "from": 160,
-     "id": 7223,
-     "learn": "trainer",
-     "name": "Golden Scale Bracers",
-     "output": 6040,
-     "to": 175,
-     "total": 7045
-    },
-    {
-     "crafts": 121,
-     "fee": 2500,
-     "from": 175,
-     "id": 9916,
-     "learn": "trainer",
-     "name": "Steel Breastplate",
-     "output": 7963,
-     "to": 225,
-     "total": -165448
-    },
-    {
-     "crafts": 17,
-     "fee": 10000,
-     "from": 225,
-     "id": 16640,
-     "learn": "trainer",
-     "name": "Dense Weightstone",
-     "output": 12643,
-     "to": 235,
-     "total": 21730
-    },
-    {
-     "crafts": 22,
-     "fee": 15000,
-     "from": 235,
-     "id": 10001,
-     "learn": "trainer",
-     "name": "Big Black Mace",
-     "output": 7945,
-     "to": 247,
-     "total": 280060
-    },
-    {
-     "crafts": 3,
-     "fee": 10000,
-     "from": 247,
-     "id": 10013,
-     "learn": "vendor",
-     "name": "Ebon Shiv",
-     "output": 7947,
-     "to": 250,
-     "total": 147757
-    },
-    {
-     "crafts": 11,
-     "fee": 10000,
-     "from": 250,
-     "id": 19669,
-     "learn": "trainer",
-     "name": "Arcanite Skeleton Key",
-     "output": 15872,
-     "to": 257,
-     "total": 168444
-    },
-    {
-     "crafts": 13,
-     "fee": 20000,
-     "from": 257,
-     "id": 16971,
-     "learn": "vendor",
-     "name": "Huge Thorium Battleaxe",
-     "output": 12775,
-     "to": 270,
-     "total": 674750
-    },
-    {
-     "crafts": 9,
-     "fee": 5000,
-     "from": 270,
-     "id": 1317964,
-     "learn": "vendor",
-     "name": "Arcanite Blacksmith Hammer",
-     "output": 285281,
-     "to": 278,
-     "total": 162990
-    },
-    {
-     "crafts": 13,
-     "fee": 0,
-     "from": 278,
-     "id": 16971,
-     "name": "Huge Thorium Battleaxe",
-     "output": 12775,
-     "to": 289,
-     "total": 645359
-    },
-    {
-     "crafts": 15,
-     "fee": 75980,
-     "from": 289,
-     "id": 16657,
-     "learn": "quest",
-     "name": "Imperial Plate Boots",
-     "output": 12426,
-     "to": 300,
-     "total": 1165443
-    }
-   ],
-   "toolsCost": 18
-  }
- },
- "Blacksmithing 150-300 exaltado": {
-  "code": "CJR1.QmxhY2tzbWl0aGluZ3wxNTB8MzAwfEF8V0FSUklPUnxldXx8OTk4NToxNTAtMTU0LDE1OTcyOjE1NS0xNTksNzIyMzoxNjAtMTc0LDk5MTY6MTc1LTIyNCwxNjY0MDoyMjUtMjM0LDEwMDAxOjIzNS0yNDYsMTAwMTM6MjQ3LTI0OSwxOTY2OToyNTAtMjU2LDE2OTcxOjI1Ny0yNjksMTMxNzk2NDoyNzAtMjc3LDE2OTcxOjI3OC0yODgsMTY2NTc6Mjg5LTI5OXwxMjY0NDpiLDM0Nzg6YiwzNDg2OmIsNzk2NjpifDE3OTcwMDAwMDB8fHwxOTk5NDAwfDEyMDY6MTIwNjoxMjY2OjQwOjEyMDZfMjA7MTIxMDo3NjA6Nzk4OjgwOjc2MF80MF85MTJfNDA7MjMxOTo2MDo2Mzo0MDo2MF8yMDsyODQxOjE5MToyMDE6ODA6MTkxXzQwXzIyOV80MDszNDY2OjI1MDE6MjYyNjozMDoyNTAxXzE1OzM0ODY6MzM2OjM1MzoyMDozMzZfMTBfNDAzXzEwOzM4NTk6MTg5OjE5ODo0MDoxODlfMjBfMjI3XzIwOzM4NjA6MTIxMDoxMjcxOjUwOjEyMTBfMjVfMTQ1Ml8yNTs0MjM0OjQ4NDo1MDg6ODA6NDg0XzQwOzQzMDQ6OTA0Ojk0OTo4MDo5MDRfNDBfMTA4NV80MDs2MDM3OjM3ODc6Mzk3Njo1MDozNzg3XzI1OzYwNDA6Mzk4NTo0MTg0OjgwOjM5ODVfNDA7NzA2NzoxMjE3OjEyNzg6NjA6MTIxN18zMDs3OTA5OjMwMDk6MzE1OTo4MDozMDA5XzQwOzc5MTA6MTUwMTA6MTU3NjE6MjA6MTUwMTBfMTBfMTgwMTJfMTA7Nzk0NTo1MTkxODo1NDUxNDoyMDo1MTkxOF8xMDs3OTQ3Ojc0NzIzOjc4NDU5OjQwOjc0NzIzXzIwOzc5NTY6NDYzODo0ODcwOjYwOjQ2MzhfMzA7Nzk2MzoxNjg1ODoxNzcwMTo2MDoxNjg1OF8zMDs3OTY2OjYxNjo2NDc6MjA6NjE2XzEwXzczOV8xMDs3OTcxOjMwMjE6MzE3Mjo3MDozMDIxXzM1OzgxNzA6MTUyMDoxNTk2OjMwOjE1MjBfMTVfMTgyNF8xNTsxMTM3MToxODIxOjE5MTI6NTA6MTgyMV8yNV8yMTg1XzI1OzEyMjU5OjI0MjI1OjI1NDM2OjQwOjI0MjI1XzIwOzEyMzU5OjE4MDk6MTg5OTo2MDoxODA5XzMwXzIxNzFfMzA7MTIzNjA6MTUwMTA6MTU3NjE6NzA6MTUwMTBfMzU7MTIzNjE6MjEwMTE6MjIwNjI6ODA6MjEwMTFfNDA7MTIzNjU6NzY1OjgwMzo1MDo3NjVfMjU7MTI0MjY6MzYyMTI6MzgwMjM6MzA6MzYyMTJfMTU7MTI2NDM6MjY4OjI4MTozMDoyNjhfMTU7MTI2NDQ6NjQ0OjY3Njo0MDo2NDRfMjBfNzczXzIwOzEyNzc1OjExOTg3MjoxMjU4NjY6MjA6MTE5ODcyXzEwOzE1ODcyOjE4OTc6MTk5Mjo1MDoxODk3XzI1OzI4NTI4MTo3ODU4OTo4MjUxODo1MDo3ODU4OV8yNXx8MTUwfHwyNzA6OCwyNzQwOjgsMjc1ODo4LDI3ODc6OCw1Mjk6OCw1NzY6OCw1OTo4LDYwOTo4LDc0OTo4",
-  "now": 1797172800,
-  "route": {
-   "crafted": {},
-   "fees": 211730,
-   "net": 3185093,
-   "ranks": [
-    {
-     "cap": 225,
-     "fee": 4500,
-     "level": 20,
-     "skill": 150
-    },
-    {
-     "cap": 300,
-     "fee": 50000,
-     "level": 35,
-     "skill": 200
-    }
-   ],
-   "reached": 300,
-   "reagentCost": 5645946,
-   "resale": 2672601,
-   "shopping": [
-    {
-     "itemID": 12359,
-     "name": "Thorium Bar",
-     "quantity": 1550,
-     "source": "ah",
-     "total": 2948991,
-     "unit": 1903
-    },
-    {
-     "itemID": 3860,
-     "name": "Mithril Bar",
-     "quantity": 388,
-     "source": "ah",
-     "total": 496088,
-     "unit": 1279
-    },
-    {
-     "itemID": 3859,
-     "name": "Steel Bar",
-     "quantity": 2061,
-     "source": "ah",
-     "total": 408358,
-     "unit": 198
-    },
-    {
-     "itemID": 7910,
-     "name": "Star Ruby",
-     "quantity": 21,
-     "source": "ah",
-     "total": 336137,
-     "unit": 16497
-    },
-    {
-     "itemID": 12360,
-     "name": "Arcanite Bar",
-     "quantity": 20,
-     "source": "ah",
-     "total": 298294,
-     "unit": 15010
-    },
-    {
-     "itemID": 8170,
-     "name": "Rugged Leather",
-     "quantity": 156,
-     "source": "ah",
-     "total": 250114,
-     "unit": 1611
-    },
-    {
-     "itemID": 12361,
-     "name": "Blue Sapphire",
-     "quantity": 9,
-     "source": "ah",
-     "total": 187348,
-     "unit": 21011
-    },
-    {
-     "itemID": 3486,
-     "name": "Heavy Grinding Stone",
-     "quantity": 393,
-     "source": "ah",
-     "total": 138776,
-     "unit": 354
-    },
-    {
-     "itemID": 12644,
-     "name": "Dense Grinding Stone",
-     "quantity": 167,
-     "source": "ah",
-     "total": 113679,
-     "unit": 684
-    },
-    {
-     "itemID": 1210,
-     "name": "Shadowgem",
-     "quantity": 88,
-     "source": "ah",
-     "total": 73255,
-     "unit": 833
-    },
-    {
-     "itemID": 11371,
-     "name": "Dark Iron Bar",
-     "quantity": 36,
-     "source": "ah",
-     "total": 68832,
-     "unit": 1930
-    },
-    {
-     "itemID": 6037,
-     "name": "Truesilver Bar",
-     "quantity": 18,
-     "source": "ah",
-     "total": 68166,
-     "unit": 3787
-    },
-    {
-     "itemID": 7971,
-     "name": "Black Pearl",
-     "quantity": 22,
-     "source": "ah",
-     "total": 66453,
-     "unit": 3021
-    },
-    {
-     "itemID": 4304,
-     "name": "Thick Leather",
-     "quantity": 50,
-     "source": "ah",
-     "total": 47004,
-     "unit": 940
-    },
-    {
-     "itemID": 7909,
-     "name": "Aquamarine",
-     "quantity": 15,
-     "source": "ah",
-     "total": 43256,
-     "unit": 3009
-    },
-    {
-     "itemID": 3466,
-     "name": "Strong Flux",
-     "quantity": 15,
-     "source": "vendor",
-     "total": 30000,
-     "unit": 2000
-    },
-    {
-     "itemID": 7966,
-     "name": "Solid Grinding Stone",
-     "quantity": 25,
-     "source": "ah",
-     "total": 16783,
-     "unit": 671
-    },
-    {
-     "itemID": 12365,
-     "name": "Dense Stone",
-     "quantity": 17,
-     "source": "ah",
-     "total": 12559,
-     "unit": 765
-    },
-    {
-     "itemID": 2841,
-     "name": "Bronze Bar",
-     "quantity": 40,
-     "source": "ah",
-     "total": 7640,
-     "unit": 191
-    },
-    {
-     "itemID": 7067,
-     "name": "Elemental Earth",
-     "quantity": 5,
-     "source": "ah",
-     "total": 6085,
-     "unit": 1217
-    },
-    {
-     "itemID": 1206,
-     "name": "Moss Agate",
-     "quantity": 5,
-     "source": "ah",
-     "total": 6030,
-     "unit": 1206
-    },
-    {
-     "itemID": 4234,
-     "name": "Heavy Leather",
-     "quantity": 5,
-     "source": "ah",
-     "total": 2420,
-     "unit": 484
-    },
-    {
-     "itemID": 2319,
-     "name": "Medium Leather",
-     "quantity": 5,
-     "source": "ah",
-     "total": 300,
-     "unit": 60
-    },
-    {
-     "itemID": 5956,
-     "name": "Blacksmith Hammer",
-     "quantity": 1,
-     "source": "vendor",
-     "total": 18,
-     "unit": 18
-    }
-   ],
-   "steps": [
-    {
-     "crafts": 5,
-     "fee": 250,
-     "from": 150,
-     "id": 9985,
-     "learn": "trainer",
-     "name": "Bronze Warhammer",
-     "output": 7956,
-     "to": 155,
-     "total": 10470
-    },
-    {
-     "crafts": 5,
-     "fee": 7500,
-     "from": 155,
-     "id": 15972,
-     "learn": "trainer",
-     "name": "Glinting Steel Dagger",
-     "output": 12259,
-     "to": 160,
-     "total": 11975
-    },
-    {
-     "crafts": 15,
-     "fee": 1000,
-     "from": 160,
-     "id": 7223,
-     "learn": "trainer",
-     "name": "Golden Scale Bracers",
-     "output": 6040,
-     "to": 175,
-     "total": 7045
-    },
-    {
-     "crafts": 121,
-     "fee": 2500,
-     "from": 175,
-     "id": 9916,
-     "learn": "trainer",
-     "name": "Steel Breastplate",
-     "output": 7963,
-     "to": 225,
-     "total": -165448
-    },
-    {
-     "crafts": 17,
-     "fee": 10000,
-     "from": 225,
-     "id": 16640,
-     "learn": "trainer",
-     "name": "Dense Weightstone",
-     "output": 12643,
-     "to": 235,
-     "total": 21730
-    },
-    {
-     "crafts": 22,
-     "fee": 15000,
-     "from": 235,
-     "id": 10001,
-     "learn": "trainer",
-     "name": "Big Black Mace",
-     "output": 7945,
-     "to": 247,
-     "total": 280060
-    },
-    {
-     "crafts": 3,
-     "fee": 10000,
-     "from": 247,
-     "id": 10013,
-     "learn": "vendor",
-     "name": "Ebon Shiv",
-     "output": 7947,
-     "to": 250,
-     "total": 147757
-    },
-    {
-     "crafts": 11,
-     "fee": 10000,
-     "from": 250,
-     "id": 19669,
-     "learn": "trainer",
-     "name": "Arcanite Skeleton Key",
-     "output": 15872,
-     "to": 257,
-     "total": 168444
-    },
-    {
-     "crafts": 13,
-     "fee": 20000,
-     "from": 257,
-     "id": 16971,
-     "learn": "vendor",
-     "name": "Huge Thorium Battleaxe",
-     "output": 12775,
-     "to": 270,
-     "total": 674750
-    },
-    {
-     "crafts": 9,
-     "fee": 5000,
-     "from": 270,
-     "id": 1317964,
-     "learn": "vendor",
-     "name": "Arcanite Blacksmith Hammer",
-     "output": 285281,
-     "to": 278,
-     "total": 162990
-    },
-    {
-     "crafts": 13,
-     "fee": 0,
-     "from": 278,
-     "id": 16971,
-     "name": "Huge Thorium Battleaxe",
-     "output": 12775,
-     "to": 289,
-     "total": 645359
-    },
-    {
-     "crafts": 15,
-     "fee": 75980,
-     "from": 289,
-     "id": 16657,
-     "learn": "quest",
-     "name": "Imperial Plate Boots",
-     "output": 12426,
-     "to": 300,
-     "total": 1165443
-    }
-   ],
-   "toolsCost": 18
-  }
- },
- "Blacksmithing 150-300 misiones hechas": {
-  "code": "CJR1.QmxhY2tzbWl0aGluZ3wxNTB8MzAwfEF8V0FSUklPUnxldXx8OTk4NToxNTAtMTU0LDE1OTcyOjE1NS0xNTksNzIyMzoxNjAtMTc0LDk5MTY6MTc1LTIyNCwxNjY0MDoyMjUtMjM0LDEwMDAxOjIzNS0yNDQsMTY2NDk6MjQ1LTI0OSwxOTY2OToyNTAtMjU2LDE2NjQ5OjI1Ny0yNjUsMTY5NzE6MjY2LTI2OSwxMzE3OTY0OjI3MC0yNzcsMTY5NzE6Mjc4LTI4OCwxNjY1NzoyODktMjk1LDE2NzMwOjI5Ni0yOTl8MTI2NDQ6YiwzNDc4OmIsMzQ4NjpiLDc5NjY6YnwxNzk3MDAwMDAwfHx8MTk5OTQwMHwxMjA2OjEyMDY6MTI2Njo0MDoxMjA2XzIwOzEyMTA6NzYwOjc5ODo4MDo3NjBfNDBfOTEyXzQwOzIzMTk6NjA6NjM6NDA6NjBfMjA7Mjg0MToxOTE6MjAxOjgwOjE5MV80MF8yMjlfNDA7MzQ2NjoyNTAxOjI2MjY6MzA6MjUwMV8xNTszNDg2OjMzNjozNTM6MjA6MzM2XzEwXzQwM18xMDszODU5OjE4OToxOTg6NDA6MTg5XzIwXzIyN18yMDszODYwOjEyMTA6MTI3MTo1MDoxMjEwXzI1XzE0NTJfMjU7NDIzNDo0ODQ6NTA4OjgwOjQ4NF80MDs0MzA0OjkwNDo5NDk6ODA6OTA0XzQwOzYwNDA6Mzk4NTo0MTg0OjgwOjM5ODVfNDA7NzA2NzoxMjE3OjEyNzg6NjA6MTIxN18zMDs3OTA5OjMwMDk6MzE1OTo4MDozMDA5XzQwOzc5MTA6MTUwMTA6MTU3NjE6MjA6MTUwMTBfMTBfMTgwMTJfMTA7Nzk0NTo1MTkxODo1NDUxNDoyMDo1MTkxOF8xMDs3OTU2OjQ2Mzg6NDg3MDo2MDo0NjM4XzMwOzc5NjM6MTY4NTg6MTc3MDE6NjA6MTY4NThfMzA7Nzk2Njo2MTY6NjQ3OjIwOjYxNl8xMF83MzlfMTA7Nzk3MTozMDIxOjMxNzI6NzA6MzAyMV8zNTs4MTcwOjE1MjA6MTU5NjozMDoxNTIwXzE1XzE4MjRfMTU7MTEzNzE6MTgyMToxOTEyOjUwOjE4MjFfMjVfMjE4NV8yNTsxMjI1OToyNDIyNToyNTQzNjo0MDoyNDIyNV8yMDsxMjM1OToxODA5OjE4OTk6NjA6MTgwOV8zMF8yMTcxXzMwOzEyMzYwOjE1MDEwOjE1NzYxOjcwOjE1MDEwXzM1OzEyMzYxOjIxMDExOjIyMDYyOjgwOjIxMDExXzQwOzEyMzY1Ojc2NTo4MDM6NTA6NzY1XzI1OzEyNDI1OjE4MTU3OjE5MDY1OjIwOjE4MTU3XzEwOzEyNDI2OjM2MjEyOjM4MDIzOjMwOjM2MjEyXzE1OzEyNDI5OjUzNzk4OjU2NDg4OjYwOjUzNzk4XzMwOzEyNjQzOjI2ODoyODE6MzA6MjY4XzE1OzEyNjQ0OjY0NDo2NzY6NDA6NjQ0XzIwXzc3M18yMDsxMjc3NToxMTk4NzI6MTI1ODY2OjIwOjExOTg3Ml8xMDsxNTg3MjoxODk3OjE5OTI6NTA6MTg5N18yNTsyODUyODE6Nzg1ODk6ODI1MTg6NTA6Nzg1ODlfMjV8fDE1MHx8fDE1NzgsMTYxOCwyNzU2LDI3NTgsMjc2MSwyNzYyLDI3NjMsNTEyNCw1MTI3LDUzMDUsNTMwNiw1MzA3LDc2MDQsNzY0OSw3NjUwLDc2NTEsNzY1Myw3NjU0LDc2NTUsNzY1Niw3NjU3LDc2NTgsNzY1OSw4ODY5LDk1MjE3",
-  "now": 1797172800,
-  "route": {
-   "crafted": {},
-   "fees": 125750,
-   "net": 3005818,
-   "ranks": [
-    {
-     "cap": 225,
-     "fee": 4500,
-     "level": 20,
-     "skill": 150
-    },
-    {
-     "cap": 300,
-     "fee": 50000,
-     "level": 35,
-     "skill": 200
-    }
-   ],
-   "reached": 300,
-   "reagentCost": 5103853,
-   "resale": 2223803,
-   "shopping": [
-    {
-     "itemID": 12359,
-     "name": "Thorium Bar",
-     "quantity": 1408,
-     "source": "ah",
-     "total": 2678576,
-     "unit": 1903
-    },
-    {
-     "itemID": 7910,
-     "name": "Star Ruby",
      "quantity": 30,
      "source": "ah",
-     "total": 486625,
-     "unit": 16262
-    },
-    {
-     "itemID": 3859,
-     "name": "Steel Bar",
-     "quantity": 2061,
-     "source": "ah",
-     "total": 408358,
-     "unit": 198
-    },
-    {
-     "itemID": 3860,
-     "name": "Mithril Bar",
-     "quantity": 272,
-     "source": "ah",
-     "total": 348132,
-     "unit": 1282
-    },
-    {
-     "itemID": 12360,
-     "name": "Arcanite Bar",
-     "quantity": 20,
-     "source": "ah",
-     "total": 298294,
-     "unit": 15010
-    },
-    {
-     "itemID": 12361,
-     "name": "Blue Sapphire",
-     "quantity": 9,
-     "source": "ah",
-     "total": 187348,
-     "unit": 21011
-    },
-    {
-     "itemID": 8170,
-     "name": "Rugged Leather",
-     "quantity": 102,
-     "source": "ah",
-     "total": 163930,
-     "unit": 1619
-    },
-    {
-     "itemID": 3486,
-     "name": "Heavy Grinding Stone",
-     "quantity": 393,
-     "source": "ah",
-     "total": 138776,
-     "unit": 354
+     "total": 117395,
+     "unit": 3913
     },
     {
      "itemID": 12644,
      "name": "Dense Grinding Stone",
-     "quantity": 113,
+     "quantity": 167,
      "source": "ah",
-     "total": 77175,
-     "unit": 688
+     "total": 113679,
+     "unit": 684
     },
     {
      "itemID": 11371,
@@ -4292,12 +3278,20 @@
      "unit": 3021
     },
     {
+     "itemID": 7909,
+     "name": "Aquamarine",
+     "quantity": 15,
+     "source": "ah",
+     "total": 43256,
+     "unit": 3009
+    },
+    {
      "itemID": 4304,
      "name": "Thick Leather",
-     "quantity": 34,
+     "quantity": 44,
      "source": "ah",
-     "total": 30228,
-     "unit": 904
+     "total": 39891,
+     "unit": 918
     },
     {
      "itemID": 3466,
@@ -4308,12 +3302,12 @@
      "unit": 2000
     },
     {
-     "itemID": 7909,
-     "name": "Aquamarine",
-     "quantity": 8,
+     "itemID": 7966,
+     "name": "Solid Grinding Stone",
+     "quantity": 22,
      "source": "ah",
-     "total": 23842,
-     "unit": 3009
+     "total": 14662,
+     "unit": 675
     },
     {
      "itemID": 12365,
@@ -4322,14 +3316,6 @@
      "source": "ah",
      "total": 12559,
      "unit": 765
-    },
-    {
-     "itemID": 7966,
-     "name": "Solid Grinding Stone",
-     "quantity": 17,
-     "source": "ah",
-     "total": 11126,
-     "unit": 665
     },
     {
      "itemID": 2841,
@@ -4449,302 +3435,14 @@
     },
     {
      "crafts": 5,
-     "fee": 0,
+     "fee": 10000,
      "from": 245,
-     "id": 16649,
-     "learn": "quest",
-     "name": "Imperial Plate Bracers",
-     "output": 12425,
-     "to": 250,
-     "total": 240190
-    },
-    {
-     "crafts": 11,
-     "fee": 10000,
-     "from": 250,
-     "id": 19669,
-     "learn": "trainer",
-     "name": "Arcanite Skeleton Key",
-     "output": 15872,
-     "to": 257,
-     "total": 168444
-    },
-    {
-     "crafts": 9,
-     "fee": 0,
-     "from": 257,
-     "id": 16649,
-     "name": "Imperial Plate Bracers",
-     "output": 12425,
-     "to": 266,
-     "total": 434522
-    },
-    {
-     "crafts": 4,
-     "fee": 20000,
-     "from": 266,
-     "id": 16971,
-     "learn": "vendor",
-     "name": "Huge Thorium Battleaxe",
-     "output": 12775,
-     "to": 270,
-     "total": 220645
-    },
-    {
-     "crafts": 9,
-     "fee": 5000,
-     "from": 270,
-     "id": 1317964,
-     "learn": "vendor",
-     "name": "Arcanite Blacksmith Hammer",
-     "output": 285281,
-     "to": 278,
-     "total": 162990
-    },
-    {
-     "crafts": 13,
-     "fee": 0,
-     "from": 278,
-     "id": 16971,
-     "name": "Huge Thorium Battleaxe",
-     "output": 12775,
-     "to": 289,
-     "total": 647233
-    },
-    {
-     "crafts": 8,
-     "fee": 0,
-     "from": 289,
-     "id": 16657,
-     "learn": "quest",
-     "name": "Imperial Plate Boots",
-     "output": 12426,
-     "to": 296,
-     "total": 583828
-    },
-    {
-     "crafts": 4,
-     "fee": 0,
-     "from": 296,
-     "id": 16730,
-     "learn": "quest",
-     "name": "Imperial Plate Leggings",
-     "output": 12429,
-     "to": 300,
-     "total": 388620
-    }
-   ],
-   "toolsCost": 18
-  }
- },
- "Blacksmithing 180-300 con recetas": {
-  "code": "CJR1.QmxhY2tzbWl0aGluZ3wxODB8MzAwfEF8V0FSUklPUnxldXx8OTkxNjoxODAtMjI0LDE2NjQwOjIyNS0yMzQsMTAwMDE6MjM1LTI0NiwxMDAxMzoyNDctMjQ5LDE5NjY5OjI1MC0yNTYsMTY5NzE6MjU3LTI2OSwxMzE3OTY0OjI3MC0yNzcsMTY5NzE6Mjc4LTI4OCwxNjY1NzoyODktMjk5fDEyNjQ0OmIsMzQ4NjpiLDc5NjY6YnwxNzk3MDAwMDAwfHx8MTk5OTQwMHwxMjEwOjc2MDo3OTg6ODA6NzYwXzQwXzkxMl80MDszNDg2OjMzNjozNTM6MjA6MzM2XzEwXzQwM18xMDszODU5OjE4OToxOTg6NDA6MTg5XzIwXzIyN18yMDszODYwOjEyMTA6MTI3MTo1MDoxMjEwXzI1XzE0NTJfMjU7NDMwNDo5MDQ6OTQ5OjgwOjkwNF80MF8xMDg1XzQwOzYwMzc6Mzc4NzozOTc2OjUwOjM3ODdfMjU7NzkwOTozMDA5OjMxNTk6ODA6MzAwOV80MDs3OTEwOjE1MDEwOjE1NzYxOjIwOjE1MDEwXzEwXzE4MDEyXzEwOzc5NDU6NTE5MTg6NTQ1MTQ6MjA6NTE5MThfMTA7Nzk0Nzo3NDcyMzo3ODQ1OTo0MDo3NDcyM18yMDs3OTYzOjE2ODU4OjE3NzAxOjYwOjE2ODU4XzMwOzc5NjY6NjE2OjY0NzoyMDo2MTZfMTBfNzM5XzEwOzc5NzE6MzAyMTozMTcyOjcwOjMwMjFfMzU7ODE3MDoxNTIwOjE1OTY6MzA6MTUyMF8xNV8xODI0XzE1OzExMzcxOjE4MjE6MTkxMjo1MDoxODIxXzI1XzIxODVfMjU7MTIzNTk6MTgwOToxODk5OjYwOjE4MDlfMzBfMjE3MV8zMDsxMjM2MDoxNTAxMDoxNTc2MTo3MDoxNTAxMF8zNTsxMjM2MToyMTAxMToyMjA2Mjo4MDoyMTAxMV80MDsxMjM2NTo3NjU6ODAzOjUwOjc2NV8yNTsxMjQyNjozNjIxMjozODAyMzozMDozNjIxMl8xNTsxMjY0MzoyNjg6MjgxOjMwOjI2OF8xNTsxMjY0NDo2NDQ6Njc2OjQwOjY0NF8yMF83NzNfMjA7MTI3NzU6MTE5ODcyOjEyNTg2NjoyMDoxMTk4NzJfMTA7MTU4NzI6MTg5NzoxOTkyOjUwOjE4OTdfMjU7Mjg1MjgxOjc4NTg5OjgyNTE4OjUwOjc4NTg5XzI1fHwyMjU",
-  "now": 1797172800,
-  "route": {
-   "crafted": {},
-   "fees": 198480,
-   "net": 3158777,
-   "ranks": [
-    {
-     "cap": 300,
-     "fee": 50000,
-     "level": 35,
-     "skill": 200
-    }
-   ],
-   "reached": 300,
-   "reagentCost": 5537000,
-   "resale": 2576721,
-   "shopping": [
-    {
-     "itemID": 12359,
-     "name": "Thorium Bar",
-     "quantity": 1550,
-     "source": "ah",
-     "total": 2948991,
-     "unit": 1903
-    },
-    {
-     "itemID": 3860,
-     "name": "Mithril Bar",
-     "quantity": 388,
-     "source": "ah",
-     "total": 496088,
-     "unit": 1279
-    },
-    {
-     "itemID": 3859,
-     "name": "Steel Bar",
-     "quantity": 1856,
-     "source": "ah",
-     "total": 367768,
-     "unit": 198
-    },
-    {
-     "itemID": 7910,
-     "name": "Star Ruby",
-     "quantity": 21,
-     "source": "ah",
-     "total": 336137,
-     "unit": 16497
-    },
-    {
-     "itemID": 12360,
-     "name": "Arcanite Bar",
-     "quantity": 20,
-     "source": "ah",
-     "total": 298294,
-     "unit": 15010
-    },
-    {
-     "itemID": 8170,
-     "name": "Rugged Leather",
-     "quantity": 156,
-     "source": "ah",
-     "total": 250114,
-     "unit": 1611
-    },
-    {
-     "itemID": 12361,
-     "name": "Blue Sapphire",
-     "quantity": 9,
-     "source": "ah",
-     "total": 187348,
-     "unit": 21011
-    },
-    {
-     "itemID": 3486,
-     "name": "Heavy Grinding Stone",
-     "quantity": 348,
-     "source": "ah",
-     "total": 122891,
-     "unit": 354
-    },
-    {
-     "itemID": 12644,
-     "name": "Dense Grinding Stone",
-     "quantity": 167,
-     "source": "ah",
-     "total": 113679,
-     "unit": 684
-    },
-    {
-     "itemID": 1210,
-     "name": "Shadowgem",
-     "quantity": 88,
-     "source": "ah",
-     "total": 73255,
-     "unit": 833
-    },
-    {
-     "itemID": 11371,
-     "name": "Dark Iron Bar",
-     "quantity": 36,
-     "source": "ah",
-     "total": 68832,
-     "unit": 1930
-    },
-    {
-     "itemID": 6037,
-     "name": "Truesilver Bar",
-     "quantity": 18,
-     "source": "ah",
-     "total": 68166,
-     "unit": 3787
-    },
-    {
-     "itemID": 7971,
-     "name": "Black Pearl",
-     "quantity": 22,
-     "source": "ah",
-     "total": 66453,
-     "unit": 3021
-    },
-    {
-     "itemID": 4304,
-     "name": "Thick Leather",
-     "quantity": 50,
-     "source": "ah",
-     "total": 47004,
-     "unit": 940
-    },
-    {
-     "itemID": 7909,
-     "name": "Aquamarine",
-     "quantity": 15,
-     "source": "ah",
-     "total": 43256,
-     "unit": 3009
-    },
-    {
-     "itemID": 7966,
-     "name": "Solid Grinding Stone",
-     "quantity": 25,
-     "source": "ah",
-     "total": 16783,
-     "unit": 671
-    },
-    {
-     "itemID": 12365,
-     "name": "Dense Stone",
-     "quantity": 17,
-     "source": "ah",
-     "total": 12559,
-     "unit": 765
-    },
-    {
-     "itemID": 5956,
-     "name": "Blacksmith Hammer",
-     "quantity": 1,
-     "source": "vendor",
-     "total": 18,
-     "unit": 18
-    }
-   ],
-   "steps": [
-    {
-     "crafts": 116,
-     "fee": 2500,
-     "from": 180,
-     "id": 9916,
-     "learn": "trainer",
-     "name": "Steel Breastplate",
-     "output": 7963,
-     "to": 225,
-     "total": -157774
-    },
-    {
-     "crafts": 17,
-     "fee": 10000,
-     "from": 225,
-     "id": 16640,
-     "learn": "trainer",
-     "name": "Dense Weightstone",
-     "output": 12643,
-     "to": 235,
-     "total": 21730
-    },
-    {
-     "crafts": 22,
-     "fee": 15000,
-     "from": 235,
-     "id": 10001,
-     "learn": "trainer",
-     "name": "Big Black Mace",
-     "output": 7945,
-     "to": 247,
-     "total": 280060
-    },
-    {
-     "crafts": 3,
-     "fee": 10000,
-     "from": 247,
      "id": 10013,
      "learn": "vendor",
      "name": "Ebon Shiv",
      "output": 7947,
      "to": 250,
-     "total": 147757
+     "total": 242494
     },
     {
      "crafts": 11,
@@ -4798,19 +3496,1353 @@
      "name": "Imperial Plate Boots",
      "output": 12426,
      "to": 300,
-     "total": 1165443
+     "total": 1168578
+    }
+   ],
+   "toolsCost": 18
+  }
+ },
+ "Blacksmithing 150-300 con Oficial": {
+  "code": "CJR1.QmxhY2tzbWl0aGluZ3wxNTB8MzAwfEF8V0FSUklPUnxldXx8OTk4NToxNTAtMTU0LDE1OTcyOjE1NS0xNTksNzIyMzoxNjAtMTc0LDk5MTY6MTc1LTIyNCwxNjY0MDoyMjUtMjM0LDEwMDAxOjIzNS0yNDQsMTAwMTM6MjQ1LTI0OSwxOTY2OToyNTAtMjU2LDE2OTcxOjI1Ny0yNjksMTMxNzk2NDoyNzAtMjc3LDE2OTcxOjI3OC0yODgsMTY2NTc6Mjg5LTI5OXwxMjY0NDpiLDM0Nzg6YiwzNDg2OmIsNzk2NjpifDE3OTcwMDAwMDB8fHwxOTk5NDAwfDEyMDY6MTIwNjoxMjY2OjQwOjEyMDZfMjA7MTIxMDo3NjA6Nzk4OjgwOjc2MF80MF85MTJfNDA7MjMxOTo2MDo2Mzo0MDo2MF8yMDsyODQxOjE5MToyMDE6ODA6MTkxXzQwXzIyOV80MDszNDY2OjI1MDE6MjYyNjozMDoyNTAxXzE1OzM0ODY6MzM2OjM1MzoyMDozMzZfMTBfNDAzXzEwOzM4NTk6MTg5OjE5ODo0MDoxODlfMjBfMjI3XzIwOzM4NjA6MTIxMDoxMjcxOjUwOjEyMTBfMjVfMTQ1Ml8yNTs0MjM0OjQ4NDo1MDg6ODA6NDg0XzQwOzQzMDQ6OTA0Ojk0OTo4MDo5MDRfNDBfMTA4NV80MDs2MDM3OjM3ODc6Mzk3Njo1MDozNzg3XzI1XzQ1NDRfMjU7NjA0MDozOTg1OjQxODQ6ODA6Mzk4NV80MDs3MDY3OjEyMTc6MTI3ODo2MDoxMjE3XzMwOzc5MDk6MzAwOTozMTU5OjgwOjMwMDlfNDA7NzkxMDoxNTAxMDoxNTc2MToyMDoxNTAxMF8xMF8xODAxMl8xMDs3OTQ1OjUxOTE4OjU0NTE0OjIwOjUxOTE4XzEwOzc5NDc6NzQ3MjM6Nzg0NTk6NDA6NzQ3MjNfMjA7Nzk1Njo0NjM4OjQ4NzA6NjA6NDYzOF8zMDs3OTYzOjE2ODU4OjE3NzAxOjYwOjE2ODU4XzMwOzc5NjY6NjE2OjY0NzoyMDo2MTZfMTBfNzM5XzEwOzc5NzE6MzAyMTozMTcyOjcwOjMwMjFfMzU7ODE3MDoxNTIwOjE1OTY6MzA6MTUyMF8xNV8xODI0XzE1OzExMzcxOjE4MjE6MTkxMjo1MDoxODIxXzI1XzIxODVfMjU7MTIyNTk6MjQyMjU6MjU0MzY6NDA6MjQyMjVfMjA7MTIzNTk6MTgwOToxODk5OjYwOjE4MDlfMzBfMjE3MV8zMDsxMjM2MDoxNTAxMDoxNTc2MTo3MDoxNTAxMF8zNTsxMjM2MToyMTAxMToyMjA2Mjo4MDoyMTAxMV80MDsxMjM2NTo3NjU6ODAzOjUwOjc2NV8yNTsxMjQyNjozNjIxMjozODAyMzozMDozNjIxMl8xNTsxMjY0MzoyNjg6MjgxOjMwOjI2OF8xNTsxMjY0NDo2NDQ6Njc2OjQwOjY0NF8yMF83NzNfMjA7MTI3NzU6MTE5ODcyOjEyNTg2NjoyMDoxMTk4NzJfMTA7MTU4NzI6MTg5NzoxOTkyOjUwOjE4OTdfMjU7Mjg1MjgxOjc4NTg5OjgyNTE4OjUwOjc4NTg5XzI1fHwxNTA",
+  "now": 1797172800,
+  "route": {
+   "crafted": {},
+   "fees": 211730,
+   "net": 3221959,
+   "ranks": [
+    {
+     "cap": 225,
+     "fee": 4500,
+     "level": 20,
+     "skill": 150
+    },
+    {
+     "cap": 300,
+     "fee": 50000,
+     "level": 35,
+     "skill": 200
+    }
+   ],
+   "reached": 300,
+   "reagentCost": 5646141,
+   "resale": 2635930,
+   "shopping": [
+    {
+     "itemID": 12359,
+     "name": "Thorium Bar",
+     "quantity": 1550,
+     "source": "ah",
+     "total": 2948991,
+     "unit": 1903
+    },
+    {
+     "itemID": 3860,
+     "name": "Mithril Bar",
+     "quantity": 332,
+     "source": "ah",
+     "total": 424384,
+     "unit": 1280
+    },
+    {
+     "itemID": 3859,
+     "name": "Steel Bar",
+     "quantity": 2061,
+     "source": "ah",
+     "total": 408358,
+     "unit": 198
+    },
+    {
+     "itemID": 7910,
+     "name": "Star Ruby",
+     "quantity": 25,
+     "source": "ah",
+     "total": 399181,
+     "unit": 16376
+    },
+    {
+     "itemID": 12360,
+     "name": "Arcanite Bar",
+     "quantity": 20,
+     "source": "ah",
+     "total": 298294,
+     "unit": 15010
+    },
+    {
+     "itemID": 8170,
+     "name": "Rugged Leather",
+     "quantity": 156,
+     "source": "ah",
+     "total": 250114,
+     "unit": 1611
+    },
+    {
+     "itemID": 12361,
+     "name": "Blue Sapphire",
+     "quantity": 9,
+     "source": "ah",
+     "total": 187348,
+     "unit": 21011
+    },
+    {
+     "itemID": 3486,
+     "name": "Heavy Grinding Stone",
+     "quantity": 393,
+     "source": "ah",
+     "total": 138776,
+     "unit": 354
+    },
+    {
+     "itemID": 6037,
+     "name": "Truesilver Bar",
+     "quantity": 30,
+     "source": "ah",
+     "total": 117395,
+     "unit": 3913
+    },
+    {
+     "itemID": 12644,
+     "name": "Dense Grinding Stone",
+     "quantity": 167,
+     "source": "ah",
+     "total": 113679,
+     "unit": 684
+    },
+    {
+     "itemID": 11371,
+     "name": "Dark Iron Bar",
+     "quantity": 36,
+     "source": "ah",
+     "total": 68832,
+     "unit": 1930
+    },
+    {
+     "itemID": 1210,
+     "name": "Shadowgem",
+     "quantity": 68,
+     "source": "ah",
+     "total": 55733,
+     "unit": 821
+    },
+    {
+     "itemID": 7971,
+     "name": "Black Pearl",
+     "quantity": 17,
+     "source": "ah",
+     "total": 50509,
+     "unit": 3021
+    },
+    {
+     "itemID": 7909,
+     "name": "Aquamarine",
+     "quantity": 15,
+     "source": "ah",
+     "total": 43256,
+     "unit": 3009
+    },
+    {
+     "itemID": 4304,
+     "name": "Thick Leather",
+     "quantity": 44,
+     "source": "ah",
+     "total": 39891,
+     "unit": 918
+    },
+    {
+     "itemID": 3466,
+     "name": "Strong Flux",
+     "quantity": 15,
+     "source": "vendor",
+     "total": 30000,
+     "unit": 2000
+    },
+    {
+     "itemID": 7966,
+     "name": "Solid Grinding Stone",
+     "quantity": 22,
+     "source": "ah",
+     "total": 14662,
+     "unit": 675
+    },
+    {
+     "itemID": 12365,
+     "name": "Dense Stone",
+     "quantity": 17,
+     "source": "ah",
+     "total": 12559,
+     "unit": 765
+    },
+    {
+     "itemID": 2841,
+     "name": "Bronze Bar",
+     "quantity": 40,
+     "source": "ah",
+     "total": 7640,
+     "unit": 191
+    },
+    {
+     "itemID": 7067,
+     "name": "Elemental Earth",
+     "quantity": 5,
+     "source": "ah",
+     "total": 6085,
+     "unit": 1217
+    },
+    {
+     "itemID": 1206,
+     "name": "Moss Agate",
+     "quantity": 5,
+     "source": "ah",
+     "total": 6030,
+     "unit": 1206
+    },
+    {
+     "itemID": 4234,
+     "name": "Heavy Leather",
+     "quantity": 5,
+     "source": "ah",
+     "total": 2420,
+     "unit": 484
+    },
+    {
+     "itemID": 2319,
+     "name": "Medium Leather",
+     "quantity": 5,
+     "source": "ah",
+     "total": 300,
+     "unit": 60
+    },
+    {
+     "itemID": 5956,
+     "name": "Blacksmith Hammer",
+     "quantity": 1,
+     "source": "vendor",
+     "total": 18,
+     "unit": 18
+    }
+   ],
+   "steps": [
+    {
+     "crafts": 5,
+     "fee": 250,
+     "from": 150,
+     "id": 9985,
+     "learn": "trainer",
+     "name": "Bronze Warhammer",
+     "output": 7956,
+     "to": 155,
+     "total": 10470
+    },
+    {
+     "crafts": 5,
+     "fee": 7500,
+     "from": 155,
+     "id": 15972,
+     "learn": "trainer",
+     "name": "Glinting Steel Dagger",
+     "output": 12259,
+     "to": 160,
+     "total": 11975
+    },
+    {
+     "crafts": 15,
+     "fee": 1000,
+     "from": 160,
+     "id": 7223,
+     "learn": "trainer",
+     "name": "Golden Scale Bracers",
+     "output": 6040,
+     "to": 175,
+     "total": 7045
+    },
+    {
+     "crafts": 121,
+     "fee": 2500,
+     "from": 175,
+     "id": 9916,
+     "learn": "trainer",
+     "name": "Steel Breastplate",
+     "output": 7963,
+     "to": 225,
+     "total": -165448
+    },
+    {
+     "crafts": 17,
+     "fee": 10000,
+     "from": 225,
+     "id": 16640,
+     "learn": "trainer",
+     "name": "Dense Weightstone",
+     "output": 12643,
+     "to": 235,
+     "total": 21730
+    },
+    {
+     "crafts": 17,
+     "fee": 15000,
+     "from": 235,
+     "id": 10001,
+     "learn": "trainer",
+     "name": "Big Black Mace",
+     "output": 7945,
+     "to": 245,
+     "total": 219055
+    },
+    {
+     "crafts": 5,
+     "fee": 10000,
+     "from": 245,
+     "id": 10013,
+     "learn": "vendor",
+     "name": "Ebon Shiv",
+     "output": 7947,
+     "to": 250,
+     "total": 242494
+    },
+    {
+     "crafts": 11,
+     "fee": 10000,
+     "from": 250,
+     "id": 19669,
+     "learn": "trainer",
+     "name": "Arcanite Skeleton Key",
+     "output": 15872,
+     "to": 257,
+     "total": 168444
+    },
+    {
+     "crafts": 13,
+     "fee": 20000,
+     "from": 257,
+     "id": 16971,
+     "learn": "vendor",
+     "name": "Huge Thorium Battleaxe",
+     "output": 12775,
+     "to": 270,
+     "total": 674750
+    },
+    {
+     "crafts": 9,
+     "fee": 5000,
+     "from": 270,
+     "id": 1317964,
+     "learn": "vendor",
+     "name": "Arcanite Blacksmith Hammer",
+     "output": 285281,
+     "to": 278,
+     "total": 162990
+    },
+    {
+     "crafts": 13,
+     "fee": 0,
+     "from": 278,
+     "id": 16971,
+     "name": "Huge Thorium Battleaxe",
+     "output": 12775,
+     "to": 289,
+     "total": 645359
+    },
+    {
+     "crafts": 15,
+     "fee": 75980,
+     "from": 289,
+     "id": 16657,
+     "learn": "quest",
+     "name": "Imperial Plate Boots",
+     "output": 12426,
+     "to": 300,
+     "total": 1168578
+    }
+   ],
+   "toolsCost": 18
+  }
+ },
+ "Blacksmithing 150-300 exaltado": {
+  "code": "CJR1.QmxhY2tzbWl0aGluZ3wxNTB8MzAwfEF8V0FSUklPUnxldXx8OTk4NToxNTAtMTU0LDE1OTcyOjE1NS0xNTksNzIyMzoxNjAtMTc0LDk5MTY6MTc1LTIyNCwxNjY0MDoyMjUtMjM0LDEwMDAxOjIzNS0yNDQsMTAwMTM6MjQ1LTI0OSwxOTY2OToyNTAtMjU2LDE2OTcxOjI1Ny0yNjksMTMxNzk2NDoyNzAtMjc3LDE2OTcxOjI3OC0yODgsMTY2NTc6Mjg5LTI5OXwxMjY0NDpiLDM0Nzg6YiwzNDg2OmIsNzk2NjpifDE3OTcwMDAwMDB8fHwxOTk5NDAwfDEyMDY6MTIwNjoxMjY2OjQwOjEyMDZfMjA7MTIxMDo3NjA6Nzk4OjgwOjc2MF80MF85MTJfNDA7MjMxOTo2MDo2Mzo0MDo2MF8yMDsyODQxOjE5MToyMDE6ODA6MTkxXzQwXzIyOV80MDszNDY2OjI1MDE6MjYyNjozMDoyNTAxXzE1OzM0ODY6MzM2OjM1MzoyMDozMzZfMTBfNDAzXzEwOzM4NTk6MTg5OjE5ODo0MDoxODlfMjBfMjI3XzIwOzM4NjA6MTIxMDoxMjcxOjUwOjEyMTBfMjVfMTQ1Ml8yNTs0MjM0OjQ4NDo1MDg6ODA6NDg0XzQwOzQzMDQ6OTA0Ojk0OTo4MDo5MDRfNDBfMTA4NV80MDs2MDM3OjM3ODc6Mzk3Njo1MDozNzg3XzI1XzQ1NDRfMjU7NjA0MDozOTg1OjQxODQ6ODA6Mzk4NV80MDs3MDY3OjEyMTc6MTI3ODo2MDoxMjE3XzMwOzc5MDk6MzAwOTozMTU5OjgwOjMwMDlfNDA7NzkxMDoxNTAxMDoxNTc2MToyMDoxNTAxMF8xMF8xODAxMl8xMDs3OTQ1OjUxOTE4OjU0NTE0OjIwOjUxOTE4XzEwOzc5NDc6NzQ3MjM6Nzg0NTk6NDA6NzQ3MjNfMjA7Nzk1Njo0NjM4OjQ4NzA6NjA6NDYzOF8zMDs3OTYzOjE2ODU4OjE3NzAxOjYwOjE2ODU4XzMwOzc5NjY6NjE2OjY0NzoyMDo2MTZfMTBfNzM5XzEwOzc5NzE6MzAyMTozMTcyOjcwOjMwMjFfMzU7ODE3MDoxNTIwOjE1OTY6MzA6MTUyMF8xNV8xODI0XzE1OzExMzcxOjE4MjE6MTkxMjo1MDoxODIxXzI1XzIxODVfMjU7MTIyNTk6MjQyMjU6MjU0MzY6NDA6MjQyMjVfMjA7MTIzNTk6MTgwOToxODk5OjYwOjE4MDlfMzBfMjE3MV8zMDsxMjM2MDoxNTAxMDoxNTc2MTo3MDoxNTAxMF8zNTsxMjM2MToyMTAxMToyMjA2Mjo4MDoyMTAxMV80MDsxMjM2NTo3NjU6ODAzOjUwOjc2NV8yNTsxMjQyNjozNjIxMjozODAyMzozMDozNjIxMl8xNTsxMjY0MzoyNjg6MjgxOjMwOjI2OF8xNTsxMjY0NDo2NDQ6Njc2OjQwOjY0NF8yMF83NzNfMjA7MTI3NzU6MTE5ODcyOjEyNTg2NjoyMDoxMTk4NzJfMTA7MTU4NzI6MTg5NzoxOTkyOjUwOjE4OTdfMjU7Mjg1MjgxOjc4NTg5OjgyNTE4OjUwOjc4NTg5XzI1fHwxNTB8fDI3NDA6OCwyNzU4OjgsMjc4Nzo4LDUyOTo4LDU3Njo4LDYwOTo4",
+  "now": 1797172800,
+  "route": {
+   "crafted": {},
+   "fees": 211730,
+   "net": 3221959,
+   "ranks": [
+    {
+     "cap": 225,
+     "fee": 4500,
+     "level": 20,
+     "skill": 150
+    },
+    {
+     "cap": 300,
+     "fee": 50000,
+     "level": 35,
+     "skill": 200
+    }
+   ],
+   "reached": 300,
+   "reagentCost": 5646141,
+   "resale": 2635930,
+   "shopping": [
+    {
+     "itemID": 12359,
+     "name": "Thorium Bar",
+     "quantity": 1550,
+     "source": "ah",
+     "total": 2948991,
+     "unit": 1903
+    },
+    {
+     "itemID": 3860,
+     "name": "Mithril Bar",
+     "quantity": 332,
+     "source": "ah",
+     "total": 424384,
+     "unit": 1280
+    },
+    {
+     "itemID": 3859,
+     "name": "Steel Bar",
+     "quantity": 2061,
+     "source": "ah",
+     "total": 408358,
+     "unit": 198
+    },
+    {
+     "itemID": 7910,
+     "name": "Star Ruby",
+     "quantity": 25,
+     "source": "ah",
+     "total": 399181,
+     "unit": 16376
+    },
+    {
+     "itemID": 12360,
+     "name": "Arcanite Bar",
+     "quantity": 20,
+     "source": "ah",
+     "total": 298294,
+     "unit": 15010
+    },
+    {
+     "itemID": 8170,
+     "name": "Rugged Leather",
+     "quantity": 156,
+     "source": "ah",
+     "total": 250114,
+     "unit": 1611
+    },
+    {
+     "itemID": 12361,
+     "name": "Blue Sapphire",
+     "quantity": 9,
+     "source": "ah",
+     "total": 187348,
+     "unit": 21011
+    },
+    {
+     "itemID": 3486,
+     "name": "Heavy Grinding Stone",
+     "quantity": 393,
+     "source": "ah",
+     "total": 138776,
+     "unit": 354
+    },
+    {
+     "itemID": 6037,
+     "name": "Truesilver Bar",
+     "quantity": 30,
+     "source": "ah",
+     "total": 117395,
+     "unit": 3913
+    },
+    {
+     "itemID": 12644,
+     "name": "Dense Grinding Stone",
+     "quantity": 167,
+     "source": "ah",
+     "total": 113679,
+     "unit": 684
+    },
+    {
+     "itemID": 11371,
+     "name": "Dark Iron Bar",
+     "quantity": 36,
+     "source": "ah",
+     "total": 68832,
+     "unit": 1930
+    },
+    {
+     "itemID": 1210,
+     "name": "Shadowgem",
+     "quantity": 68,
+     "source": "ah",
+     "total": 55733,
+     "unit": 821
+    },
+    {
+     "itemID": 7971,
+     "name": "Black Pearl",
+     "quantity": 17,
+     "source": "ah",
+     "total": 50509,
+     "unit": 3021
+    },
+    {
+     "itemID": 7909,
+     "name": "Aquamarine",
+     "quantity": 15,
+     "source": "ah",
+     "total": 43256,
+     "unit": 3009
+    },
+    {
+     "itemID": 4304,
+     "name": "Thick Leather",
+     "quantity": 44,
+     "source": "ah",
+     "total": 39891,
+     "unit": 918
+    },
+    {
+     "itemID": 3466,
+     "name": "Strong Flux",
+     "quantity": 15,
+     "source": "vendor",
+     "total": 30000,
+     "unit": 2000
+    },
+    {
+     "itemID": 7966,
+     "name": "Solid Grinding Stone",
+     "quantity": 22,
+     "source": "ah",
+     "total": 14662,
+     "unit": 675
+    },
+    {
+     "itemID": 12365,
+     "name": "Dense Stone",
+     "quantity": 17,
+     "source": "ah",
+     "total": 12559,
+     "unit": 765
+    },
+    {
+     "itemID": 2841,
+     "name": "Bronze Bar",
+     "quantity": 40,
+     "source": "ah",
+     "total": 7640,
+     "unit": 191
+    },
+    {
+     "itemID": 7067,
+     "name": "Elemental Earth",
+     "quantity": 5,
+     "source": "ah",
+     "total": 6085,
+     "unit": 1217
+    },
+    {
+     "itemID": 1206,
+     "name": "Moss Agate",
+     "quantity": 5,
+     "source": "ah",
+     "total": 6030,
+     "unit": 1206
+    },
+    {
+     "itemID": 4234,
+     "name": "Heavy Leather",
+     "quantity": 5,
+     "source": "ah",
+     "total": 2420,
+     "unit": 484
+    },
+    {
+     "itemID": 2319,
+     "name": "Medium Leather",
+     "quantity": 5,
+     "source": "ah",
+     "total": 300,
+     "unit": 60
+    },
+    {
+     "itemID": 5956,
+     "name": "Blacksmith Hammer",
+     "quantity": 1,
+     "source": "vendor",
+     "total": 18,
+     "unit": 18
+    }
+   ],
+   "steps": [
+    {
+     "crafts": 5,
+     "fee": 250,
+     "from": 150,
+     "id": 9985,
+     "learn": "trainer",
+     "name": "Bronze Warhammer",
+     "output": 7956,
+     "to": 155,
+     "total": 10470
+    },
+    {
+     "crafts": 5,
+     "fee": 7500,
+     "from": 155,
+     "id": 15972,
+     "learn": "trainer",
+     "name": "Glinting Steel Dagger",
+     "output": 12259,
+     "to": 160,
+     "total": 11975
+    },
+    {
+     "crafts": 15,
+     "fee": 1000,
+     "from": 160,
+     "id": 7223,
+     "learn": "trainer",
+     "name": "Golden Scale Bracers",
+     "output": 6040,
+     "to": 175,
+     "total": 7045
+    },
+    {
+     "crafts": 121,
+     "fee": 2500,
+     "from": 175,
+     "id": 9916,
+     "learn": "trainer",
+     "name": "Steel Breastplate",
+     "output": 7963,
+     "to": 225,
+     "total": -165448
+    },
+    {
+     "crafts": 17,
+     "fee": 10000,
+     "from": 225,
+     "id": 16640,
+     "learn": "trainer",
+     "name": "Dense Weightstone",
+     "output": 12643,
+     "to": 235,
+     "total": 21730
+    },
+    {
+     "crafts": 17,
+     "fee": 15000,
+     "from": 235,
+     "id": 10001,
+     "learn": "trainer",
+     "name": "Big Black Mace",
+     "output": 7945,
+     "to": 245,
+     "total": 219055
+    },
+    {
+     "crafts": 5,
+     "fee": 10000,
+     "from": 245,
+     "id": 10013,
+     "learn": "vendor",
+     "name": "Ebon Shiv",
+     "output": 7947,
+     "to": 250,
+     "total": 242494
+    },
+    {
+     "crafts": 11,
+     "fee": 10000,
+     "from": 250,
+     "id": 19669,
+     "learn": "trainer",
+     "name": "Arcanite Skeleton Key",
+     "output": 15872,
+     "to": 257,
+     "total": 168444
+    },
+    {
+     "crafts": 13,
+     "fee": 20000,
+     "from": 257,
+     "id": 16971,
+     "learn": "vendor",
+     "name": "Huge Thorium Battleaxe",
+     "output": 12775,
+     "to": 270,
+     "total": 674750
+    },
+    {
+     "crafts": 9,
+     "fee": 5000,
+     "from": 270,
+     "id": 1317964,
+     "learn": "vendor",
+     "name": "Arcanite Blacksmith Hammer",
+     "output": 285281,
+     "to": 278,
+     "total": 162990
+    },
+    {
+     "crafts": 13,
+     "fee": 0,
+     "from": 278,
+     "id": 16971,
+     "name": "Huge Thorium Battleaxe",
+     "output": 12775,
+     "to": 289,
+     "total": 645359
+    },
+    {
+     "crafts": 15,
+     "fee": 75980,
+     "from": 289,
+     "id": 16657,
+     "learn": "quest",
+     "name": "Imperial Plate Boots",
+     "output": 12426,
+     "to": 300,
+     "total": 1168578
+    }
+   ],
+   "toolsCost": 18
+  }
+ },
+ "Blacksmithing 150-300 misiones hechas": {
+  "code": "CJR1.QmxhY2tzbWl0aGluZ3wxNTB8MzAwfEF8V0FSUklPUnxldXx8OTk4NToxNTAtMTU0LDE1OTcyOjE1NS0xNTksNzIyMzoxNjAtMTc0LDk5MTY6MTc1LTIyNCwxNjY0MDoyMjUtMjM0LDEwMDAxOjIzNS0yNDMsMTY2NDc6MjQ0LTI0OSwxOTY2OToyNTAtMjU2LDE2NjQ3OjI1Ny0yNjAsMTY5NzE6MjYxLTI2OSwxMzE3OTY0OjI3MC0yNzcsMTY5NzE6Mjc4LTI4OCwxNjY1NzoyODktMjk1LDE2NzMwOjI5Ni0yOTl8MTI2NDQ6YiwzNDc4OmIsMzQ4NjpiLDc5NjY6YnwxNzk3MDAwMDAwfHx8MTk5OTQwMHwxMjA2OjEyMDY6MTI2Njo0MDoxMjA2XzIwOzEyMTA6NzYwOjc5ODo4MDo3NjBfNDBfOTEyXzQwOzIzMTk6NjA6NjM6NDA6NjBfMjA7Mjg0MToxOTE6MjAxOjgwOjE5MV80MF8yMjlfNDA7MzQ2NjoyNTAxOjI2MjY6MzA6MjUwMV8xNTszNDg2OjMzNjozNTM6MjA6MzM2XzEwXzQwM18xMDszODU5OjE4OToxOTg6NDA6MTg5XzIwXzIyN18yMDszODYwOjEyMTA6MTI3MTo1MDoxMjEwXzI1XzE0NTJfMjU7NDIzNDo0ODQ6NTA4OjgwOjQ4NF80MDs0MzA0OjkwNDo5NDk6ODA6OTA0XzQwOzYwNDA6Mzk4NTo0MTg0OjgwOjM5ODVfNDA7NzA2NzoxMjE3OjEyNzg6NjA6MTIxN18zMDs3OTA5OjMwMDk6MzE1OTo4MDozMDA5XzQwOzc5MTA6MTUwMTA6MTU3NjE6MjA6MTUwMTBfMTBfMTgwMTJfMTA7Nzk0NTo1MTkxODo1NDUxNDoyMDo1MTkxOF8xMDs3OTU2OjQ2Mzg6NDg3MDo2MDo0NjM4XzMwOzc5NjM6MTY4NTg6MTc3MDE6NjA6MTY4NThfMzA7Nzk2Njo2MTY6NjQ3OjIwOjYxNl8xMF83MzlfMTA7Nzk3MTozMDIxOjMxNzI6NzA6MzAyMV8zNTs4MTcwOjE1MjA6MTU5NjozMDoxNTIwXzE1XzE4MjRfMTU7MTEzNzE6MTgyMToxOTEyOjUwOjE4MjFfMjVfMjE4NV8yNTsxMjI1OToyNDIyNToyNTQzNjo0MDoyNDIyNV8yMDsxMjM1OToxODA5OjE4OTk6NjA6MTgwOV8zMF8yMTcxXzMwOzEyMzYwOjE1MDEwOjE1NzYxOjcwOjE1MDEwXzM1OzEyMzYxOjIxMDExOjIyMDYyOjgwOjIxMDExXzQwOzEyMzY1Ojc2NTo4MDM6NTA6NzY1XzI1OzEyNDI0OjE2NjIzOjE3NDU0OjgwOjE2NjIzXzQwOzEyNDI2OjM2MjEyOjM4MDIzOjMwOjM2MjEyXzE1OzEyNDI5OjUzNzk4OjU2NDg4OjYwOjUzNzk4XzMwOzEyNjQzOjI2ODoyODE6MzA6MjY4XzE1OzEyNjQ0OjY0NDo2NzY6NDA6NjQ0XzIwXzc3M18yMDsxMjc3NToxMTk4NzI6MTI1ODY2OjIwOjExOTg3Ml8xMDsxNTg3MjoxODk3OjE5OTI6NTA6MTg5N18yNTsyODUyODE6Nzg1ODk6ODI1MTg6NTA6Nzg1ODlfMjV8fDE1MHx8fDE1NzgsMTYxOCwyNzU2LDI3NTgsMjc2MSwyNzYyLDI3NjMsNTEyNCw1MTI3LDUzMDUsNTMwNiw1MzA3LDc2MDQsNzY0OSw3NjUwLDc2NTEsNzY1Myw3NjU0LDc2NTUsNzY1Niw3NjU3LDc2NTgsNzY1OSw4ODY5LDk1MjE3",
+  "now": 1797172800,
+  "route": {
+   "crafted": {},
+   "fees": 125750,
+   "net": 3040579,
+   "ranks": [
+    {
+     "cap": 225,
+     "fee": 4500,
+     "level": 20,
+     "skill": 150
+    },
+    {
+     "cap": 300,
+     "fee": 50000,
+     "level": 35,
+     "skill": 200
+    }
+   ],
+   "reached": 300,
+   "reagentCost": 5274491,
+   "resale": 2359680,
+   "shopping": [
+    {
+     "itemID": 12359,
+     "name": "Thorium Bar",
+     "quantity": 1548,
+     "source": "ah",
+     "total": 2944434,
+     "unit": 1903
+    },
+    {
+     "itemID": 3859,
+     "name": "Steel Bar",
+     "quantity": 2061,
+     "source": "ah",
+     "total": 408358,
+     "unit": 198
+    },
+    {
+     "itemID": 8170,
+     "name": "Rugged Leather",
+     "quantity": 192,
+     "source": "ah",
+     "total": 307570,
+     "unit": 1608
+    },
+    {
+     "itemID": 12360,
+     "name": "Arcanite Bar",
+     "quantity": 20,
+     "source": "ah",
+     "total": 298294,
+     "unit": 15010
+    },
+    {
+     "itemID": 3860,
+     "name": "Mithril Bar",
+     "quantity": 240,
+     "source": "ah",
+     "total": 307057,
+     "unit": 1284
+    },
+    {
+     "itemID": 7910,
+     "name": "Star Ruby",
+     "quantity": 16,
+     "source": "ah",
+     "total": 256795,
+     "unit": 16127
+    },
+    {
+     "itemID": 12361,
+     "name": "Blue Sapphire",
+     "quantity": 9,
+     "source": "ah",
+     "total": 187348,
+     "unit": 21011
+    },
+    {
+     "itemID": 3486,
+     "name": "Heavy Grinding Stone",
+     "quantity": 393,
+     "source": "ah",
+     "total": 138776,
+     "unit": 354
+    },
+    {
+     "itemID": 12644,
+     "name": "Dense Grinding Stone",
+     "quantity": 143,
+     "source": "ah",
+     "total": 97455,
+     "unit": 685
+    },
+    {
+     "itemID": 11371,
+     "name": "Dark Iron Bar",
+     "quantity": 36,
+     "source": "ah",
+     "total": 68832,
+     "unit": 1930
+    },
+    {
+     "itemID": 7909,
+     "name": "Aquamarine",
+     "quantity": 18,
+     "source": "ah",
+     "total": 53932,
+     "unit": 3009
+    },
+    {
+     "itemID": 1210,
+     "name": "Shadowgem",
+     "quantity": 60,
+     "source": "ah",
+     "total": 48235,
+     "unit": 807
+    },
+    {
+     "itemID": 7971,
+     "name": "Black Pearl",
+     "quantity": 15,
+     "source": "ah",
+     "total": 43643,
+     "unit": 3021
+    },
+    {
+     "itemID": 3466,
+     "name": "Strong Flux",
+     "quantity": 15,
+     "source": "vendor",
+     "total": 30000,
+     "unit": 2000
+    },
+    {
+     "itemID": 4304,
+     "name": "Thick Leather",
+     "quantity": 30,
+     "source": "ah",
+     "total": 27023,
+     "unit": 904
+    },
+    {
+     "itemID": 12365,
+     "name": "Dense Stone",
+     "quantity": 17,
+     "source": "ah",
+     "total": 12559,
+     "unit": 765
+    },
+    {
+     "itemID": 7966,
+     "name": "Solid Grinding Stone",
+     "quantity": 15,
+     "source": "ah",
+     "total": 9446,
+     "unit": 654
+    },
+    {
+     "itemID": 2841,
+     "name": "Bronze Bar",
+     "quantity": 40,
+     "source": "ah",
+     "total": 7640,
+     "unit": 191
+    },
+    {
+     "itemID": 7067,
+     "name": "Elemental Earth",
+     "quantity": 5,
+     "source": "ah",
+     "total": 6085,
+     "unit": 1217
+    },
+    {
+     "itemID": 1206,
+     "name": "Moss Agate",
+     "quantity": 5,
+     "source": "ah",
+     "total": 6030,
+     "unit": 1206
+    },
+    {
+     "itemID": 4234,
+     "name": "Heavy Leather",
+     "quantity": 5,
+     "source": "ah",
+     "total": 2420,
+     "unit": 484
+    },
+    {
+     "itemID": 2319,
+     "name": "Medium Leather",
+     "quantity": 5,
+     "source": "ah",
+     "total": 300,
+     "unit": 60
+    },
+    {
+     "itemID": 5956,
+     "name": "Blacksmith Hammer",
+     "quantity": 1,
+     "source": "vendor",
+     "total": 18,
+     "unit": 18
+    }
+   ],
+   "steps": [
+    {
+     "crafts": 5,
+     "fee": 250,
+     "from": 150,
+     "id": 9985,
+     "learn": "trainer",
+     "name": "Bronze Warhammer",
+     "output": 7956,
+     "to": 155,
+     "total": 10470
+    },
+    {
+     "crafts": 5,
+     "fee": 7500,
+     "from": 155,
+     "id": 15972,
+     "learn": "trainer",
+     "name": "Glinting Steel Dagger",
+     "output": 12259,
+     "to": 160,
+     "total": 11975
+    },
+    {
+     "crafts": 15,
+     "fee": 1000,
+     "from": 160,
+     "id": 7223,
+     "learn": "trainer",
+     "name": "Golden Scale Bracers",
+     "output": 6040,
+     "to": 175,
+     "total": 7045
+    },
+    {
+     "crafts": 121,
+     "fee": 2500,
+     "from": 175,
+     "id": 9916,
+     "learn": "trainer",
+     "name": "Steel Breastplate",
+     "output": 7963,
+     "to": 225,
+     "total": -165448
+    },
+    {
+     "crafts": 17,
+     "fee": 10000,
+     "from": 225,
+     "id": 16640,
+     "learn": "trainer",
+     "name": "Dense Weightstone",
+     "output": 12643,
+     "to": 235,
+     "total": 21730
+    },
+    {
+     "crafts": 15,
+     "fee": 15000,
+     "from": 235,
+     "id": 10001,
+     "learn": "trainer",
+     "name": "Big Black Mace",
+     "output": 7945,
+     "to": 244,
+     "total": 194440
+    },
+    {
+     "crafts": 6,
+     "fee": 0,
+     "from": 244,
+     "id": 16647,
+     "learn": "quest",
+     "name": "Imperial Plate Belt",
+     "output": 12424,
+     "to": 250,
+     "total": 300720
+    },
+    {
+     "crafts": 11,
+     "fee": 10000,
+     "from": 250,
+     "id": 19669,
+     "learn": "trainer",
+     "name": "Arcanite Skeleton Key",
+     "output": 15872,
+     "to": 257,
+     "total": 168444
+    },
+    {
+     "crafts": 4,
+     "fee": 0,
+     "from": 257,
+     "id": 16647,
+     "name": "Imperial Plate Belt",
+     "output": 12424,
+     "to": 261,
+     "total": 195320
+    },
+    {
+     "crafts": 9,
+     "fee": 20000,
+     "from": 261,
+     "id": 16971,
+     "learn": "vendor",
+     "name": "Huge Thorium Battleaxe",
+     "output": 12775,
+     "to": 270,
+     "total": 468438
+    },
+    {
+     "crafts": 9,
+     "fee": 5000,
+     "from": 270,
+     "id": 1317964,
+     "learn": "vendor",
+     "name": "Arcanite Blacksmith Hammer",
+     "output": 285281,
+     "to": 278,
+     "total": 162990
+    },
+    {
+     "crafts": 13,
+     "fee": 0,
+     "from": 278,
+     "id": 16971,
+     "name": "Huge Thorium Battleaxe",
+     "output": 12775,
+     "to": 289,
+     "total": 645359
+    },
+    {
+     "crafts": 8,
+     "fee": 0,
+     "from": 289,
+     "id": 16657,
+     "learn": "quest",
+     "name": "Imperial Plate Boots",
+     "output": 12426,
+     "to": 296,
+     "total": 564184
+    },
+    {
+     "crafts": 4,
+     "fee": 0,
+     "from": 296,
+     "id": 16730,
+     "learn": "quest",
+     "name": "Imperial Plate Leggings",
+     "output": 12429,
+     "to": 300,
+     "total": 400394
+    }
+   ],
+   "toolsCost": 18
+  }
+ },
+ "Blacksmithing 180-300 con recetas": {
+  "code": "CJR1.QmxhY2tzbWl0aGluZ3wxODB8MzAwfEF8V0FSUklPUnxldXx8OTkxNjoxODAtMjI0LDE2NjQwOjIyNS0yMzQsMTAwMDE6MjM1LTI0NCwxMDAxMzoyNDUtMjQ5LDE5NjY5OjI1MC0yNTYsMTY5NzE6MjU3LTI2OSwxMzE3OTY0OjI3MC0yNzcsMTY5NzE6Mjc4LTI5MSwxNjczMDoyOTItMjk5fDEyNjQ0OmIsMzQ4NjpiLDc5NjY6YnwxNzk3MDAwMDAwfHx8MTk5OTQwMHwxMjEwOjc2MDo3OTg6ODA6NzYwXzQwXzkxMl80MDszNDg2OjMzNjozNTM6MjA6MzM2XzEwXzQwM18xMDszODU5OjE4OToxOTg6NDA6MTg5XzIwXzIyN18yMDszODYwOjEyMTA6MTI3MTo1MDoxMjEwXzI1XzE0NTJfMjU7NDMwNDo5MDQ6OTQ5OjgwOjkwNF80MF8xMDg1XzQwOzYwMzc6Mzc4NzozOTc2OjUwOjM3ODdfMjVfNDU0NF8yNTs3OTEwOjE1MDEwOjE1NzYxOjIwOjE1MDEwXzEwXzE4MDEyXzEwOzc5NDU6NTE5MTg6NTQ1MTQ6MjA6NTE5MThfMTA7Nzk0Nzo3NDcyMzo3ODQ1OTo0MDo3NDcyM18yMDs3OTYzOjE2ODU4OjE3NzAxOjYwOjE2ODU4XzMwOzc5NjY6NjE2OjY0NzoyMDo2MTZfMTBfNzM5XzEwOzc5NzE6MzAyMTozMTcyOjcwOjMwMjFfMzU7ODE3MDoxNTIwOjE1OTY6MzA6MTUyMF8xNV8xODI0XzE1OzExMzcxOjE4MjE6MTkxMjo1MDoxODIxXzI1XzIxODVfMjU7MTIzNTk6MTgwOToxODk5OjYwOjE4MDlfMzBfMjE3MV8zMDsxMjM2MDoxNTAxMDoxNTc2MTo3MDoxNTAxMF8zNTsxMjM2MToyMTAxMToyMjA2Mjo4MDoyMTAxMV80MDsxMjM2NTo3NjU6ODAzOjUwOjc2NV8yNTsxMjQyOTo1Mzc5ODo1NjQ4ODo2MDo1Mzc5OF8zMDsxMjY0MzoyNjg6MjgxOjMwOjI2OF8xNTsxMjY0NDo2NDQ6Njc2OjQwOjY0NF8yMF83NzNfMjA7MTI3NzU6MTE5ODcyOjEyNTg2NjoyMDoxMTk4NzJfMTA7MTU4NzI6MTg5NzoxOTkyOjUwOjE4OTdfMjU7Mjg1MjgxOjc4NTg5OjgyNTE4OjUwOjc4NTg5XzI1fHwyMjU",
+  "now": 1797172800,
+  "route": {
+   "crafted": {},
+   "fees": 241900,
+   "net": 3194430,
+   "ranks": [
+    {
+     "cap": 300,
+     "fee": 50000,
+     "level": 35,
+     "skill": 200
+    }
+   ],
+   "reached": 300,
+   "reagentCost": 5654761,
+   "resale": 2702249,
+   "shopping": [
+    {
+     "itemID": 12359,
+     "name": "Thorium Bar",
+     "quantity": 1592,
+     "source": "ah",
+     "total": 3028348,
+     "unit": 1902
+    },
+    {
+     "itemID": 7910,
+     "name": "Star Ruby",
+     "quantity": 26,
+     "source": "ah",
+     "total": 424786,
+     "unit": 16338
+    },
+    {
+     "itemID": 3860,
+     "name": "Mithril Bar",
+     "quantity": 332,
+     "source": "ah",
+     "total": 424384,
+     "unit": 1280
+    },
+    {
+     "itemID": 3859,
+     "name": "Steel Bar",
+     "quantity": 1856,
+     "source": "ah",
+     "total": 367768,
+     "unit": 198
+    },
+    {
+     "itemID": 12360,
+     "name": "Arcanite Bar",
+     "quantity": 20,
+     "source": "ah",
+     "total": 298294,
+     "unit": 15010
+    },
+    {
+     "itemID": 8170,
+     "name": "Rugged Leather",
+     "quantity": 186,
+     "source": "ah",
+     "total": 298136,
+     "unit": 1608
+    },
+    {
+     "itemID": 12361,
+     "name": "Blue Sapphire",
+     "quantity": 9,
+     "source": "ah",
+     "total": 187348,
+     "unit": 21011
+    },
+    {
+     "itemID": 12644,
+     "name": "Dense Grinding Stone",
+     "quantity": 197,
+     "source": "ah",
+     "total": 134019,
+     "unit": 683
+    },
+    {
+     "itemID": 3486,
+     "name": "Heavy Grinding Stone",
+     "quantity": 348,
+     "source": "ah",
+     "total": 122891,
+     "unit": 354
+    },
+    {
+     "itemID": 6037,
+     "name": "Truesilver Bar",
+     "quantity": 30,
+     "source": "ah",
+     "total": 117395,
+     "unit": 3913
+    },
+    {
+     "itemID": 11371,
+     "name": "Dark Iron Bar",
+     "quantity": 36,
+     "source": "ah",
+     "total": 68832,
+     "unit": 1930
+    },
+    {
+     "itemID": 1210,
+     "name": "Shadowgem",
+     "quantity": 68,
+     "source": "ah",
+     "total": 55733,
+     "unit": 821
+    },
+    {
+     "itemID": 7971,
+     "name": "Black Pearl",
+     "quantity": 17,
+     "source": "ah",
+     "total": 50509,
+     "unit": 3021
+    },
+    {
+     "itemID": 4304,
+     "name": "Thick Leather",
+     "quantity": 44,
+     "source": "ah",
+     "total": 39891,
+     "unit": 918
+    },
+    {
+     "itemID": 7966,
+     "name": "Solid Grinding Stone",
+     "quantity": 22,
+     "source": "ah",
+     "total": 14662,
+     "unit": 675
+    },
+    {
+     "itemID": 12365,
+     "name": "Dense Stone",
+     "quantity": 17,
+     "source": "ah",
+     "total": 12559,
+     "unit": 765
+    },
+    {
+     "itemID": 5956,
+     "name": "Blacksmith Hammer",
+     "quantity": 1,
+     "source": "vendor",
+     "total": 18,
+     "unit": 18
+    }
+   ],
+   "steps": [
+    {
+     "crafts": 116,
+     "fee": 2500,
+     "from": 180,
+     "id": 9916,
+     "learn": "trainer",
+     "name": "Steel Breastplate",
+     "output": 7963,
+     "to": 225,
+     "total": -157774
+    },
+    {
+     "crafts": 17,
+     "fee": 10000,
+     "from": 225,
+     "id": 16640,
+     "learn": "trainer",
+     "name": "Dense Weightstone",
+     "output": 12643,
+     "to": 235,
+     "total": 21730
+    },
+    {
+     "crafts": 17,
+     "fee": 15000,
+     "from": 235,
+     "id": 10001,
+     "learn": "trainer",
+     "name": "Big Black Mace",
+     "output": 7945,
+     "to": 245,
+     "total": 219055
+    },
+    {
+     "crafts": 5,
+     "fee": 10000,
+     "from": 245,
+     "id": 10013,
+     "learn": "vendor",
+     "name": "Ebon Shiv",
+     "output": 7947,
+     "to": 250,
+     "total": 242494
+    },
+    {
+     "crafts": 11,
+     "fee": 10000,
+     "from": 250,
+     "id": 19669,
+     "learn": "trainer",
+     "name": "Arcanite Skeleton Key",
+     "output": 15872,
+     "to": 257,
+     "total": 168444
+    },
+    {
+     "crafts": 13,
+     "fee": 20000,
+     "from": 257,
+     "id": 16971,
+     "learn": "vendor",
+     "name": "Huge Thorium Battleaxe",
+     "output": 12775,
+     "to": 270,
+     "total": 674750
+    },
+    {
+     "crafts": 9,
+     "fee": 5000,
+     "from": 270,
+     "id": 1317964,
+     "learn": "vendor",
+     "name": "Arcanite Blacksmith Hammer",
+     "output": 285281,
+     "to": 278,
+     "total": 162990
+    },
+    {
+     "crafts": 18,
+     "fee": 0,
+     "from": 278,
+     "id": 16971,
+     "name": "Huge Thorium Battleaxe",
+     "output": 12775,
+     "to": 292,
+     "total": 893574
+    },
+    {
+     "crafts": 8,
+     "fee": 119400,
+     "from": 292,
+     "id": 16730,
+     "learn": "quest",
+     "name": "Imperial Plate Leggings",
+     "output": 12429,
+     "to": 300,
+     "total": 919150
     }
    ],
    "toolsCost": 18
   }
  },
  "Blacksmithing 225-300 con bolsas": {
-  "code": "CJR1.QmxhY2tzbWl0aGluZ3wyMjV8MzAwfEh8V0FSUklPUnxldXx8MTY2NDA6MjI1LTIzNCwxMDAwMToyMzUtMjQ5LDE5NjY5OjI1MC0yNTYsMTY5NzE6MjU3LTI5MSwxNjczMDoyOTItMjk5fDEyNjQ0OmIsNzk2NjpifDE3OTcwMDAwMDB8MTY2NDB8MTIxMDozMCwzODYwOjMwLDQzMDQ6MzAsNzk2NjozMCw3OTcxOjMwfDE5OTk0MDB8MTIxMDo3NjA6Nzk4OjgwOjc2MF80MF85MTJfNDA7Mzg2MDoxMjEwOjEyNzE6NTA6MTIxMF8yNV8xNDUyXzI1OzQzMDQ6OTA0Ojk0OTo4MDo5MDRfNDA7NzkxMDoxNTAxMDoxNTc2MToyMDoxNTAxMF8xMF8xODAxMl8xMDs3OTQ1OjUxOTE4OjU0NTE0OjIwOjUxOTE4XzEwOzc5NjY6NjE2OjY0NzoyMDo2MTZfMTA7Nzk3MTozMDIxOjMxNzI6NzA6MzAyMV8zNTs4MTcwOjE1MjA6MTU5NjozMDoxNTIwXzE1XzE4MjRfMTU7MTIzNTk6MTgwOToxODk5OjYwOjE4MDlfMzBfMjE3MV8zMDsxMjM2MDoxNTAxMDoxNTc2MTo3MDoxNTAxMF8zNTsxMjM2NTo3NjU6ODAzOjUwOjc2NV8yNTsxMjQyOTo1Mzc5ODo1NjQ4ODo2MDo1Mzc5OF8zMDsxMjY0MzoyNjg6MjgxOjMwOjI2OF8xNTsxMjY0NDo2NDQ6Njc2OjQwOjY0NF8yMF83NzNfMjA7MTI3NzU6MTE5ODcyOjEyNTg2NjoyMDoxMTk4NzJfMTA7MTU4NzI6MTg5NzoxOTkyOjUwOjE4OTdfMjV8MTIxMDozMCwzODYwOjMwLDQzMDQ6MzAsNzk2NjozMCw3OTcxOjMwfDIyNQ",
+  "code": "CJR1.QmxhY2tzbWl0aGluZ3wyMjV8MzAwfEh8V0FSUklPUnxldXx8MTY2NDA6MjI1LTIzNCwxMDAwMToyMzUtMjQ1LDEwMDEzOjI0Ni0yNDksMTk2Njk6MjUwLTI1NiwxNjk3MToyNTctMjkxLDE2NzMwOjI5Mi0yOTl8MTI2NDQ6Yiw3OTY2OmJ8MTc5NzAwMDAwMHwxNjY0MHwxMjEwOjMwLDM4NjA6MzAsNDMwNDozMCw3OTY2OjI0LDc5NzE6MjB8MTk5OTQwMHwxMjEwOjc2MDo3OTg6ODA6NzYwXzQwXzkxMl80MDszODYwOjEyMTA6MTI3MTo1MDoxMjEwXzI1XzE0NTJfMjU7NDMwNDo5MDQ6OTQ5OjgwOjkwNF80MDs2MDM3OjM3ODc6Mzk3Njo1MDozNzg3XzI1Ozc5MTA6MTUwMTA6MTU3NjE6MjA6MTUwMTBfMTBfMTgwMTJfMTA7Nzk0NTo1MTkxODo1NDUxNDoyMDo1MTkxOF8xMDs3OTQ3Ojc0NzIzOjc4NDU5OjQwOjc0NzIzXzIwOzc5NjY6NjE2OjY0NzoyMDo2MTZfMTA7Nzk3MTozMDIxOjMxNzI6NzA6MzAyMV8zNTs4MTcwOjE1MjA6MTU5NjozMDoxNTIwXzE1XzE4MjRfMTU7MTIzNTk6MTgwOToxODk5OjYwOjE4MDlfMzBfMjE3MV8zMDsxMjM2MDoxNTAxMDoxNTc2MTo3MDoxNTAxMF8zNTsxMjM2NTo3NjU6ODAzOjUwOjc2NV8yNTsxMjQyOTo1Mzc5ODo1NjQ4ODo2MDo1Mzc5OF8zMDsxMjY0MzoyNjg6MjgxOjMwOjI2OF8xNTsxMjY0NDo2NDQ6Njc2OjQwOjY0NF8yMF83NzNfMjA7MTI3NzU6MTE5ODcyOjEyNTg2NjoyMDoxMTk4NzJfMTA7MTU4NzI6MTg5NzoxOTkyOjUwOjE4OTdfMjV8MTIxMDozMCwzODYwOjMwLDQzMDQ6MzAsNzk2NjozMCw3OTcxOjMwfDIyNQ",
   "now": 1797172800,
   "route": {
    "crafted": {},
-   "fees": 214400,
-   "net": 3305749,
+   "fees": 224400,
+   "net": 3388416,
    "ranks": [
     {
      "cap": 300,
@@ -4820,8 +4852,8 @@
     }
    ],
    "reached": 300,
-   "reagentCost": 5378354,
-   "resale": 2287023,
+   "reagentCost": 5325806,
+   "resale": 2161808,
    "shopping": [
     {
      "itemID": 12359,
@@ -4834,10 +4866,18 @@
     {
      "itemID": 3860,
      "name": "Mithril Bar",
-     "quantity": 498,
+     "quantity": 338,
      "source": "ah",
-     "total": 635668,
-     "unit": 1277
+     "total": 432084,
+     "unit": 1280
+    },
+    {
+     "itemID": 7910,
+     "name": "Star Ruby",
+     "quantity": 24,
+     "source": "ah",
+     "total": 393264,
+     "unit": 16386
     },
     {
      "itemID": 8170,
@@ -4846,14 +4886,6 @@
      "source": "ah",
      "total": 374744,
      "unit": 1606
-    },
-    {
-     "itemID": 7910,
-     "name": "Star Ruby",
-     "quantity": 16,
-     "source": "ah",
-     "total": 258172,
-     "unit": 16136
     },
     {
      "itemID": 12644,
@@ -4872,19 +4904,27 @@
      "unit": 15010
     },
     {
+     "itemID": 6037,
+     "name": "Truesilver Bar",
+     "quantity": 24,
+     "source": "ah",
+     "total": 90888,
+     "unit": 3787
+    },
+    {
      "itemID": 1210,
      "name": "Shadowgem",
-     "quantity": 102,
+     "quantity": 50,
      "source": "ah",
-     "total": 83990,
-     "unit": 828
+     "total": 39019,
+     "unit": 782
     },
     {
      "itemID": 4304,
      "name": "Thick Leather",
-     "quantity": 36,
+     "quantity": 18,
      "source": "ah",
-     "total": 32291,
+     "total": 15764,
      "unit": 904
     },
     {
@@ -4894,22 +4934,6 @@
      "source": "ah",
      "total": 12559,
      "unit": 765
-    },
-    {
-     "itemID": 7971,
-     "name": "Black Pearl",
-     "quantity": 3,
-     "source": "ah",
-     "total": 8641,
-     "unit": 3021
-    },
-    {
-     "itemID": 7966,
-     "name": "Solid Grinding Stone",
-     "quantity": 3,
-     "source": "ah",
-     "total": 1762,
-     "unit": 616
     },
     {
      "itemID": 5956,
@@ -4933,15 +4957,26 @@
      "total": 11730
     },
     {
-     "crafts": 33,
+     "crafts": 20,
      "fee": 15000,
      "from": 235,
      "id": 10001,
      "learn": "trainer",
      "name": "Big Black Mace",
      "output": 7945,
+     "to": 246,
+     "total": 85443
+    },
+    {
+     "crafts": 4,
+     "fee": 10000,
+     "from": 246,
+     "id": 10013,
+     "learn": "vendor",
+     "name": "Ebon Shiv",
+     "output": 7947,
      "to": 250,
-     "total": 207428
+     "total": 189640
     },
     {
      "crafts": 11,
@@ -4974,7 +5009,7 @@
      "name": "Imperial Plate Leggings",
      "output": 12429,
      "to": 300,
-     "total": 902636
+     "total": 917648
     }
    ],
    "toolsCost": 18
@@ -6784,7 +6819,7 @@
   }
  },
  "Enchanting 150-300 exaltado": {
-  "code": "CJR1.RW5jaGFudGluZ3wxNTB8MzAwfEF8V0FSUklPUnxldXx8MTM2MjI6MTUwLTIwNCwxMjQ4NDk4OjIwNS0yNDksMTM5NDg6MjUwLTI5OXwxMTA4MjpiLDExMTM0OmMsMTExMzU6YiwxMTE0NTpiLDYzMzk6YnwxNzk3MDAwMDAwfHx8MTk5OTQwMHw2MzM5OjExMToxMTc6NjA6MTExXzMwOzgxNTM6MTg6MTk6NzA6MThfMzVfMjJfMzU7MTEwODI6MzU6Mzc6MzA6MzVfMTVfNDJfMTU7MTExMzQ6Mzc6Mzk6NjA6MzdfMzA7MTExMzU6Mzg6NDA6NzA6MzhfMzVfNDZfMzU7MTExNDU6Mzc5NTozOTg1OjMwOjM3OTVfMTU7MTExNzg6MzE6MzM6ODA6MzFfNDBfMzdfNDB8fDE1MHx8MjcwOjgsNTI5OjgsNTc2OjgsNTk6OCw3NDk6OA",
+  "code": "CJR1.RW5jaGFudGluZ3wxNTB8MzAwfEF8V0FSUklPUnxldXx8MTM2MjI6MTUwLTIwNCwxMjQ4NDk4OjIwNS0yNDksMTM5NDg6MjUwLTI5OXwxMTA4MjpiLDExMTM0OmMsMTExMzU6YiwxMTE0NTpiLDYzMzk6YnwxNzk3MDAwMDAwfHx8MTk5OTQwMHw2MzM5OjExMToxMTc6NjA6MTExXzMwOzgxNTM6MTg6MTk6NzA6MThfMzVfMjJfMzU7MTEwODI6MzU6Mzc6MzA6MzVfMTVfNDJfMTU7MTExMzQ6Mzc6Mzk6NjA6MzdfMzA7MTExMzU6Mzg6NDA6NzA6MzhfMzVfNDZfMzU7MTExNDU6Mzc5NTozOTg1OjMwOjM3OTVfMTU7MTExNzg6MzE6MzM6ODA6MzFfNDBfMzdfNDB8fDE1MHx8NTI5OjgsNTc2OjgsNjA5Ojg",
   "now": 1797172800,
   "route": {
    "crafted": [
@@ -9064,7 +9099,7 @@
   }
  },
  "Engineering 150-300 exaltado": {
-  "code": "CJR1.RW5naW5lZXJpbmd8MTUwfDMwMHxBfFdBUlJJT1J8ZXV8fDM5NTA6MTUwLTE2NCwzOTUzOjE2NS0xNzQsMTI1ODU6MTc1LTE5Myw4MjQzOjE5NC0yMDcsMTI1OTE6MjA4LTIxNiwxMjU5OToyMTctMjM0LDEyNjE5OjIzNS0yNDUsMTI2MjE6MjQ2LTI0OSwxOTc4ODoyNTAtMjU1LDEyNjIxOjI1Ni0yNTksMTk3OTE6MjYwLTI4NywxOTc5NToyODgtMjk5fDEwNTA1OmMsMTA1NjA6YywxMDU2MTpiLDQzNzc6Yyw0NDA0OmIsNjIxOTpjfDE3OTcwMDAwMDB8fHwxOTk5NDAwfDIzMTk6NjA6NjM6NDA6NjBfMjBfNzJfMjA7MjU5Mjo0MDo0Mjo0MDo0MF8yMF80OF8yMDsyODM4OjIxODoyMjk6NTA6MjE4XzI1XzI2Ml8yNTsyODQwOjUwOjUzOjcwOjUwXzM1OzI4NDE6MTkxOjIwMTo4MDoxOTFfNDBfMjI5XzQwOzM4NjA6MTIxMDoxMjcxOjUwOjEyMTBfMjVfMTQ1Ml8yNTs0MzA2OjQ1Njo0Nzk6MzA6NDU2XzE1XzU0N18xNTs0MzM4Ojc4ODo4Mjc6NzA6Nzg4XzM1OzQzNzc6NDc3OjUwMTo0MDo0NzdfMjA7NDM4MDoxNTMwOjE2MDc6NzA6MTUzMF8zNTs0MzgyOjE4MzI6MTkyNDoyMDoxODMyXzEwOzQ0MDQ6Nzk6ODM6MzA6NzlfMTVfOTVfMTU7NDYxMToxNjE6MTY5OjcwOjE2MV8zNTs0ODUyOjkwMjo5NDc6MzA6OTAyXzE1OzYyMTk6OTAzOjk0ODo1MDo5MDNfMjU7NzkxMjozMTI6MzI4OjQwOjMxMl8yMF8zNzRfMjA7MTA1MDU6NzU1Ojc5Mzo3MDo3NTVfMzU7MTA1MTM6Mjg6Mjk6ODA6MjhfNDA7MTA1NjA6MzAxMDozMTYxOjYwOjMwMTBfMzA7MTA1NjE6MzAxMTozMTYyOjcwOjMwMTFfMzU7MTA1NjI6MjI2MjoyMzc1OjgwOjIyNjJfNDA7MTIzNTk6MTgwOToxODk5OjYwOjE4MDlfMzBfMjE3MV8zMDsxMjM2NTo3NjU6ODAzOjUwOjc2NV8yNTsxNDA0NzoxMjQ3OjEzMDk6NzA6MTI0N18zNTsxNTk5Mjo3OTI6ODMyOjYwOjc5Ml8zMDsxNTk5NDo3NTQ0Ojc5MjE6ODA6NzU0NF80MDsxNjAwMDoxMTI1MDoxMTgxMzo3MDoxMTI1MF8zNXx8MTUwfHwyNzA6OA",
+  "code": "CJR1.RW5naW5lZXJpbmd8MTUwfDMwMHxBfFdBUlJJT1J8ZXV8fDM5NTA6MTUwLTE2NCwzOTUzOjE2NS0xNzQsMTI1ODU6MTc1LTE5Myw4MjQzOjE5NC0yMDcsMTI1OTE6MjA4LTIxNiwxMjU5OToyMTctMjM0LDEyNjE5OjIzNS0yNDUsMTI2MjE6MjQ2LTI0OSwxOTc4ODoyNTAtMjU1LDEyNjIxOjI1Ni0yNTksMTk3OTE6MjYwLTI4NywxOTc5NToyODgtMjk5fDEwNTA1OmMsMTA1NjA6YywxMDU2MTpiLDQzNzc6Yyw0NDA0OmIsNjIxOTpjfDE3OTcwMDAwMDB8fHwxOTk5NDAwfDIzMTk6NjA6NjM6NDA6NjBfMjBfNzJfMjA7MjU5Mjo0MDo0Mjo0MDo0MF8yMF80OF8yMDsyODM4OjIxODoyMjk6NTA6MjE4XzI1XzI2Ml8yNTsyODQwOjUwOjUzOjcwOjUwXzM1OzI4NDE6MTkxOjIwMTo4MDoxOTFfNDBfMjI5XzQwOzM4NjA6MTIxMDoxMjcxOjUwOjEyMTBfMjVfMTQ1Ml8yNTs0MzA2OjQ1Njo0Nzk6MzA6NDU2XzE1XzU0N18xNTs0MzM4Ojc4ODo4Mjc6NzA6Nzg4XzM1OzQzNzc6NDc3OjUwMTo0MDo0NzdfMjA7NDM4MDoxNTMwOjE2MDc6NzA6MTUzMF8zNTs0MzgyOjE4MzI6MTkyNDoyMDoxODMyXzEwOzQ0MDQ6Nzk6ODM6MzA6NzlfMTVfOTVfMTU7NDYxMToxNjE6MTY5OjcwOjE2MV8zNTs0ODUyOjkwMjo5NDc6MzA6OTAyXzE1OzYyMTk6OTAzOjk0ODo1MDo5MDNfMjU7NzkxMjozMTI6MzI4OjQwOjMxMl8yMF8zNzRfMjA7MTA1MDU6NzU1Ojc5Mzo3MDo3NTVfMzU7MTA1MTM6Mjg6Mjk6ODA6MjhfNDA7MTA1NjA6MzAxMDozMTYxOjYwOjMwMTBfMzA7MTA1NjE6MzAxMTozMTYyOjcwOjMwMTFfMzU7MTA1NjI6MjI2MjoyMzc1OjgwOjIyNjJfNDA7MTIzNTk6MTgwOToxODk5OjYwOjE4MDlfMzBfMjE3MV8zMDsxMjM2NTo3NjU6ODAzOjUwOjc2NV8yNTsxNDA0NzoxMjQ3OjEzMDk6NzA6MTI0N18zNTsxNTk5Mjo3OTI6ODMyOjYwOjc5Ml8zMDsxNTk5NDo3NTQ0Ojc5MjE6ODA6NzU0NF80MDsxNjAwMDoxMTI1MDoxMTgxMzo3MDoxMTI1MF8zNXx8MTUw",
   "now": 1797172800,
   "route": {
    "crafted": [
@@ -12095,7 +12130,7 @@
   }
  },
  "Leatherworking 150-300 exaltado": {
-  "code": "CJR1.TGVhdGhlcndvcmtpbmd8MTUwfDMwMHxBfFdBUlJJT1J8ZXV8fDkxOTY6MTUwLTE3OSw3MTU2OjE4MC0xOTQsMTA1MDc6MTk1LTIwOSwxMDU0ODoyMTAtMjM0LDE5MDQ5OjIzNS0yNjQsMjM2Mjg6MjY1LTI4NSwxOTA4ODoyODYtMjk5fDIzMTk6Yiw0MjM0OmMsNDIzNjpiLDQzMDQ6Yiw4MTcwOmJ8MTc5NzAwMDAwMHx8fDE5OTk0MDB8MjMxOTo2MDo2Mzo0MDo2MF8yMF83Ml8yMDsyMzIxOjEyNjoxMzI6NjA6MTI2XzMwOzIzMjU6MTI1MToxMzE0OjMwOjEyNTFfMTU7MzgyNDo0NzQ6NDk4OjQwOjQ3NF8yMF81NjlfMjA7NDIzNDo0ODQ6NTA4OjgwOjQ4NF80MDs0MjM2OjcxMTo3NDc6MzA6NzExXzE1Xzg1M18xNTs0MjkxOjYyNjo2NTc6MjA6NjI2XzEwOzQzMDQ6OTA0Ojk0OTo4MDo5MDRfNDBfMTA4NV80MDs1OTY2OjQxMzg6NDM0NTo0MDo0MTM4XzIwOzcwNzY6MTIyNjoxMjg3OjgwOjEyMjZfNDBfMTQ3MV80MDs3Mzc0OjExMzA0OjExODY5OjUwOjExMzA0XzI1OzgxNzA6MTUyMDoxNTk2OjMwOjE1MjBfMTVfMTgyNF8xNTs4MTc2Ojg3OTI6OTIzMjoyMDo4NzkyXzEwOzgxOTM6MjYxNjc6Mjc0NzU6NTA6MjYxNjdfMjU7MTI4MDM6MTUwMzoxNTc4OjIwOjE1MDNfMTBfMTgwNF8xMDsxNDM0MTo2MjUxOjY1NjQ6NzA6NjI1MV8zNTsxNTA4MDo1NDcyMDo1NzQ1Njo0MDo1NDcyMF8yMDsxNTA4MzoyMDY0OToyMTY4MTo3MDoyMDY0OV8zNTsxNTQwNzoxNTA3OjE1ODI6MjA6MTUwN18xMF8xODA4XzEwOzE1NDA4OjE1MDg6MTU4MzozMDoxNTA4XzE1XzE4MTBfMTU7MTkwNDM6Mzk5MTY6NDE5MTI6NTA6Mzk5MTZfMjV8fDE1MHx8MjcwOjgsMjc0MDo4LDI3NTg6OCwyNzg3OjgsNTI5OjgsNTc2OjgsNTk6OCw2MDk6OA",
+  "code": "CJR1.TGVhdGhlcndvcmtpbmd8MTUwfDMwMHxBfFdBUlJJT1J8ZXV8fDkxOTY6MTUwLTE3OSw3MTU2OjE4MC0xOTQsMTA1MDc6MTk1LTIwOSwxMDU0ODoyMTAtMjM0LDE5MDQ5OjIzNS0yNjQsMjM2Mjg6MjY1LTI4NSwxOTA4ODoyODYtMjk5fDIzMTk6Yiw0MjM0OmMsNDIzNjpiLDQzMDQ6Yiw4MTcwOmJ8MTc5NzAwMDAwMHx8fDE5OTk0MDB8MjMxOTo2MDo2Mzo0MDo2MF8yMF83Ml8yMDsyMzIxOjEyNjoxMzI6NjA6MTI2XzMwOzIzMjU6MTI1MToxMzE0OjMwOjEyNTFfMTU7MzgyNDo0NzQ6NDk4OjQwOjQ3NF8yMF81NjlfMjA7NDIzNDo0ODQ6NTA4OjgwOjQ4NF80MDs0MjM2OjcxMTo3NDc6MzA6NzExXzE1Xzg1M18xNTs0MjkxOjYyNjo2NTc6MjA6NjI2XzEwOzQzMDQ6OTA0Ojk0OTo4MDo5MDRfNDBfMTA4NV80MDs1OTY2OjQxMzg6NDM0NTo0MDo0MTM4XzIwOzcwNzY6MTIyNjoxMjg3OjgwOjEyMjZfNDBfMTQ3MV80MDs3Mzc0OjExMzA0OjExODY5OjUwOjExMzA0XzI1OzgxNzA6MTUyMDoxNTk2OjMwOjE1MjBfMTVfMTgyNF8xNTs4MTc2Ojg3OTI6OTIzMjoyMDo4NzkyXzEwOzgxOTM6MjYxNjc6Mjc0NzU6NTA6MjYxNjdfMjU7MTI4MDM6MTUwMzoxNTc4OjIwOjE1MDNfMTBfMTgwNF8xMDsxNDM0MTo2MjUxOjY1NjQ6NzA6NjI1MV8zNTsxNTA4MDo1NDcyMDo1NzQ1Njo0MDo1NDcyMF8yMDsxNTA4MzoyMDY0OToyMTY4MTo3MDoyMDY0OV8zNTsxNTQwNzoxNTA3OjE1ODI6MjA6MTUwN18xMF8xODA4XzEwOzE1NDA4OjE1MDg6MTU4MzozMDoxNTA4XzE1XzE4MTBfMTU7MTkwNDM6Mzk5MTY6NDE5MTI6NTA6Mzk5MTZfMjV8fDE1MHx8Mjc0MDo4LDI3NTg6OCwyNzg3OjgsNTI5OjgsNTc2OjgsNjA5Ojg",
   "now": 1797172800,
   "route": {
    "crafted": [
@@ -14098,7 +14133,7 @@
   }
  },
  "Tailoring 150-300 exaltado": {
-  "code": "CJR1.VGFpbG9yaW5nfDE1MHwzMDB8QXxXQVJSSU9SfGV1fHw4Nzg2OjE1MC0xNjksMTIwNDk6MTcwLTE5OSwxMjA3NDoyMDAtMjA0LDE4NDAxOjIwNS0yMTMsMTIwNzQ6MjE0LTIxOCwxODQwMjoyMTktMjM2LDE4NDE3OjIzNy0yNTEsMTI1NzQ4NzoyNTItMjc5LDEyNTc0OTI6MjgwLTI5OXwxNDA0ODpiLDQzMDU6Yiw0MzM5OmJ8MTc5NzAwMDAwMHx8fDE5OTk0MDB8MjMyMToxMjY6MTMyOjYwOjEyNl8zMDs0MjkxOjYyNjo2NTc6MjA6NjI2XzEwOzQzMDU6MTgwNToxODk1OjIwOjE4MDVfMTBfMjE2Nl8xMDs0MzM5OjM3ODk6Mzk3ODo4MDozNzg5XzQwXzQ1NDdfNDA7NjI2MDo2NDo2Nzo0MDo2NF8yMDs3MDUzOjY3MjM6NzA1OTo2MDo2NzIzXzMwOzgxNzA6MTUyMDoxNTk2OjMwOjE1MjBfMTVfMTgyNF8xNTs4MzQzOjI1MDE6MjYyNjo4MDoyNTAxXzQwOzk5OTk6MTQ1NDU6MTUyNzI6NTA6MTQ1NDVfMjU7MTAwMjc6MTY0NjQ6MTcyODc6NTA6MTY0NjRfMjU7MTM4NTY6MTUzNDI6MTYxMDk6NTA6MTUzNDJfMjU7MTM4NjM6MTk4NjQ6MjA4NTc6NTA6MTk4NjRfMjU7MTQwNDc6MTI0NzoxMzA5OjcwOjEyNDdfMzVfMTQ5Nl8zNTsxNDA0ODo2MDQ4OjYzNTA6ODA6NjA0OF80MF83MjU4XzQwOzE0MjI3Ojc1Mjc6NzkwMzo1MDo3NTI3XzI1XzkwMzJfMjU7MTQzNDE6NjI1MTo2NTY0OjcwOjYyNTFfMzU7MTQzNDI6MTIwNDI6MTI2NDQ6ODA6MTIwNDJfNDBfMTQ0NTBfNDA7MjQ5NDA5OjIzNDoyNDY6ODA6MjM0XzQwXzI4MV80MDsyNDk0MzA6NzgwOjgxOTo4MDo3ODBfNDBfOTM2XzQwOzI0OTQzMToxMTU2OjEyMTQ6MjA6MTE1Nl8xMF8xMzg3XzEwOzI1NDEyMzoyMzA4NzoyNDI0MTo0MDoyMzA4N18yMDsyNTQxMzM6NjMzOjY2NTo3MDo2MzNfMzV8fDE1MHx8MjcwOjgsMjc0MDo4LDI3NTg6OCwyNzg3OjgsNTI5OjgsNTc2OjgsNTk6OCw2MDk6OA",
+  "code": "CJR1.VGFpbG9yaW5nfDE1MHwzMDB8QXxXQVJSSU9SfGV1fHw4Nzg2OjE1MC0xNjksMTIwNDk6MTcwLTE5OSwxMjA3NDoyMDAtMjA0LDE4NDAxOjIwNS0yMTMsMTIwNzQ6MjE0LTIxOCwxODQwMjoyMTktMjM2LDE4NDE3OjIzNy0yNTEsMTI1NzQ4NzoyNTItMjc5LDEyNTc0OTI6MjgwLTI5OXwxNDA0ODpiLDQzMDU6Yiw0MzM5OmJ8MTc5NzAwMDAwMHx8fDE5OTk0MDB8MjMyMToxMjY6MTMyOjYwOjEyNl8zMDs0MjkxOjYyNjo2NTc6MjA6NjI2XzEwOzQzMDU6MTgwNToxODk1OjIwOjE4MDVfMTBfMjE2Nl8xMDs0MzM5OjM3ODk6Mzk3ODo4MDozNzg5XzQwXzQ1NDdfNDA7NjI2MDo2NDo2Nzo0MDo2NF8yMDs3MDUzOjY3MjM6NzA1OTo2MDo2NzIzXzMwOzgxNzA6MTUyMDoxNTk2OjMwOjE1MjBfMTVfMTgyNF8xNTs4MzQzOjI1MDE6MjYyNjo4MDoyNTAxXzQwOzk5OTk6MTQ1NDU6MTUyNzI6NTA6MTQ1NDVfMjU7MTAwMjc6MTY0NjQ6MTcyODc6NTA6MTY0NjRfMjU7MTM4NTY6MTUzNDI6MTYxMDk6NTA6MTUzNDJfMjU7MTM4NjM6MTk4NjQ6MjA4NTc6NTA6MTk4NjRfMjU7MTQwNDc6MTI0NzoxMzA5OjcwOjEyNDdfMzVfMTQ5Nl8zNTsxNDA0ODo2MDQ4OjYzNTA6ODA6NjA0OF80MF83MjU4XzQwOzE0MjI3Ojc1Mjc6NzkwMzo1MDo3NTI3XzI1XzkwMzJfMjU7MTQzNDE6NjI1MTo2NTY0OjcwOjYyNTFfMzU7MTQzNDI6MTIwNDI6MTI2NDQ6ODA6MTIwNDJfNDBfMTQ0NTBfNDA7MjQ5NDA5OjIzNDoyNDY6ODA6MjM0XzQwXzI4MV80MDsyNDk0MzA6NzgwOjgxOTo4MDo3ODBfNDBfOTM2XzQwOzI0OTQzMToxMTU2OjEyMTQ6MjA6MTE1Nl8xMF8xMzg3XzEwOzI1NDEyMzoyMzA4NzoyNDI0MTo0MDoyMzA4N18yMDsyNTQxMzM6NjMzOjY2NTo3MDo2MzNfMzV8fDE1MHx8Mjc0MDo4LDI3NTg6OCwyNzg3OjgsNTI5OjgsNTc2OjgsNjA5Ojg",
   "now": 1797172800,
   "route": {
    "crafted": {},

@@ -5,6 +5,9 @@ __pycache__/
 dist/
 # Informes de tools/earn_audit.py (con tus precios: no se publican)
 earn_audit_*.txt
+# Datos reales de las pruebas sense y perf (tools/make_real_fixture.py: tus SavedVariables
+# anonimizados, con tus precios y ventas): solo en tu copia
+tools/tests/real/
 # OpenSpec: las especificaciones van en su propio repo privado (openspec/ es ese repo)
 # y las skills se regeneran con `openspec init`. No se publican con el addon
 openspec/

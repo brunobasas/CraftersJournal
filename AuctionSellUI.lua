@@ -150,7 +150,10 @@ function Sell.AHQuiet()
   local f, modes = AuctionHouseFrame, AuctionHouseFrameDisplayMode
   if f and f.GetDisplayMode and modes and modes.Buy then
     local ok, m = pcall(f.GetDisplayMode, f)
-    if ok and m ~= nil and m ~= modes.Buy and m ~= modes.ItemSell and m ~= modes.CommoditiesSell then return false end
+    -- (Discord 20-12: las pestañas de Auctionator, LibAHTab, dejan la vista a nil. Antes nil
+    -- contaba como libre y se buscaba de fondo en su pestaña de vender: su botón de publicar
+    -- se apagaba y encendía. Una vista nil o de otro addon no es del juego: no se busca)
+    if ok and m ~= modes.Buy and m ~= modes.ItemSell and m ~= modes.CommoditiesSell then return false end
   end
   return (GetTime and GetTime() or 0) - lastAuto >= Sell.AUTO_GAP
 end

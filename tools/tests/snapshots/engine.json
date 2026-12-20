@@ -1,8 +1,8 @@
 {
  "Blacksmithing 1-300": {
   "crafted": {},
-  "fees": 213380,
-  "net": 3232459,
+  "fees": 256800,
+  "net": 3268112,
   "ranks": [
    {
     "cap": 150,
@@ -24,24 +24,32 @@
    }
   ],
   "reached": 300,
-  "reagentCost": 5770329,
-  "resale": 2751268,
+  "reagentCost": 5888090,
+  "resale": 2876796,
   "shopping": [
    {
     "itemID": 12359,
     "name": "Thorium Bar",
-    "quantity": 1550,
+    "quantity": 1592,
     "source": "ah",
-    "total": 2948991,
-    "unit": 1903
+    "total": 3028348,
+    "unit": 1902
+   },
+   {
+    "itemID": 7910,
+    "name": "Star Ruby",
+    "quantity": 26,
+    "source": "ah",
+    "total": 424786,
+    "unit": 16338
    },
    {
     "itemID": 3860,
     "name": "Mithril Bar",
-    "quantity": 388,
+    "quantity": 332,
     "source": "ah",
-    "total": 496088,
-    "unit": 1279
+    "total": 424384,
+    "unit": 1280
    },
    {
     "itemID": 3859,
@@ -50,14 +58,6 @@
     "source": "ah",
     "total": 408358,
     "unit": 198
-   },
-   {
-    "itemID": 7910,
-    "name": "Star Ruby",
-    "quantity": 21,
-    "source": "ah",
-    "total": 336137,
-    "unit": 16497
    },
    {
     "itemID": 12360,
@@ -70,10 +70,10 @@
    {
     "itemID": 8170,
     "name": "Rugged Leather",
-    "quantity": 156,
+    "quantity": 186,
     "source": "ah",
-    "total": 250114,
-    "unit": 1611
+    "total": 298136,
+    "unit": 1608
    },
    {
     "itemID": 12361,
@@ -94,10 +94,18 @@
    {
     "itemID": 12644,
     "name": "Dense Grinding Stone",
-    "quantity": 167,
+    "quantity": 197,
     "source": "ah",
-    "total": 113679,
-    "unit": 684
+    "total": 134019,
+    "unit": 683
+   },
+   {
+    "itemID": 6037,
+    "name": "Truesilver Bar",
+    "quantity": 30,
+    "source": "ah",
+    "total": 117395,
+    "unit": 3913
    },
    {
     "itemID": 2841,
@@ -108,14 +116,6 @@
     "unit": 203
    },
    {
-    "itemID": 1210,
-    "name": "Shadowgem",
-    "quantity": 88,
-    "source": "ah",
-    "total": 73255,
-    "unit": 833
-   },
-   {
     "itemID": 11371,
     "name": "Dark Iron Bar",
     "quantity": 36,
@@ -124,36 +124,28 @@
     "unit": 1930
    },
    {
-    "itemID": 6037,
-    "name": "Truesilver Bar",
-    "quantity": 18,
+    "itemID": 1210,
+    "name": "Shadowgem",
+    "quantity": 68,
     "source": "ah",
-    "total": 68166,
-    "unit": 3787
+    "total": 55733,
+    "unit": 821
    },
    {
     "itemID": 7971,
     "name": "Black Pearl",
-    "quantity": 22,
+    "quantity": 17,
     "source": "ah",
-    "total": 66453,
+    "total": 50509,
     "unit": 3021
    },
    {
     "itemID": 4304,
     "name": "Thick Leather",
-    "quantity": 50,
+    "quantity": 44,
     "source": "ah",
-    "total": 47004,
-    "unit": 940
-   },
-   {
-    "itemID": 7909,
-    "name": "Aquamarine",
-    "quantity": 15,
-    "source": "ah",
-    "total": 43256,
-    "unit": 3009
+    "total": 39891,
+    "unit": 918
    },
    {
     "itemID": 3466,
@@ -174,10 +166,10 @@
    {
     "itemID": 7966,
     "name": "Solid Grinding Stone",
-    "quantity": 25,
+    "quantity": 22,
     "source": "ah",
-    "total": 16783,
-    "unit": 671
+    "total": 14662,
+    "unit": 675
    },
    {
     "itemID": 2840,
@@ -390,26 +382,26 @@
     "total": 21730
    },
    {
-    "crafts": 22,
+    "crafts": 17,
     "fee": 15000,
     "from": 235,
     "id": 10001,
     "learn": "trainer",
     "name": "Big Black Mace",
     "output": 7945,
-    "to": 247,
-    "total": 280060
+    "to": 245,
+    "total": 219055
    },
    {
-    "crafts": 3,
+    "crafts": 5,
     "fee": 10000,
-    "from": 247,
+    "from": 245,
     "id": 10013,
     "learn": "vendor",
     "name": "Ebon Shiv",
     "output": 7947,
     "to": 250,
-    "total": 147757
+    "total": 242494
    },
    {
     "crafts": 11,
@@ -445,25 +437,25 @@
     "total": 162990
    },
    {
-    "crafts": 13,
+    "crafts": 18,
     "fee": 0,
     "from": 278,
     "id": 16971,
     "name": "Huge Thorium Battleaxe",
     "output": 12775,
-    "to": 289,
-    "total": 645359
+    "to": 292,
+    "total": 893574
    },
    {
-    "crafts": 15,
-    "fee": 75980,
-    "from": 289,
-    "id": 16657,
+    "crafts": 8,
+    "fee": 119400,
+    "from": 292,
+    "id": 16730,
     "learn": "quest",
-    "name": "Imperial Plate Boots",
-    "output": 12426,
+    "name": "Imperial Plate Leggings",
+    "output": 12429,
     "to": 300,
-    "total": 1165443
+    "total": 919150
    }
   ],
   "toolsCost": 18

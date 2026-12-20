@@ -28,13 +28,9 @@ local BATCH_SIZE = 8         -- recetas en el lote de hoy
 -- Con tope de inversión, el lote sigue mientras quede tope (openspec earn-more-money: con
 -- 8 recetas baratas se quedaban 200g de 250g sin usar)
 local BATCH_SIZE_BUDGET = 20
--- Lote por ventas reales (openspec earn-more-money): con historial, una línea «bien» hace
--- la parte SOLD_SHARE de lo que se vende en un día (las subastas baratas que se van, una
--- cota: también caducan o se retiran), hasta SOLD_MAX. Con 10 fijas, una línea dejaba platas
--- aunque se vendieran 200 al día
-local SOLD_SHARE = 0.25
-local SOLD_MAX = 40
-Earn.SOLD_SHARE, Earn.SOLD_MAX = SOLD_SHARE, SOLD_MAX
+-- (La 0.80.0 hacía crecer cada línea con lo que se vende al día, hasta 40: con recetas de
+-- cobres pedía 40 pociones por 20s. Vuelve a MAX_BATCH, openspec earn-gold-minimum)
+Earn.MAX_BATCH = MAX_BATCH
 local WATCH_WEIGHT = 0.5     -- "ojo" puntúa la mitad
 local OLD_SCAN = 12 * 3600   -- más viejo que esto: avisar
 
@@ -45,16 +41,18 @@ Earn.STALE_POST_MIN = 30
 
 -- Beneficio mínimo de una línea (lo que dejan todas sus fabricaciones juntas, no
 -- cada una): por debajo no compensa el viaje a la AH. Lo elige el jugador en la
--- cabecera (ES.db.earnMinProfit); por defecto, 10 platas
-Earn.MIN_LINE_STEPS = { 0, 1000, 2500, 5000, 10000, 25000, 50000, 100000, 200000 } -- 0, 10s, 25s, 50s, 1g, 2g50s, 5g, 10g, 20g
-Earn.DEFAULT_MIN_LINE = 1000
+-- cabecera (ES.db.earnMinProfit), en oro (openspec earn-gold-minimum, dos jugadores
+-- 20-12: «¿no hay los mínimos de precio de antes?»); por defecto, 50s (Bruno 20-12: con 1g
+-- casi no salía nada)
+Earn.MIN_LINE_STEPS = { 0, 100, 1000, 2500, 5000, 10000, 25000, 50000, 100000, 200000 } -- 0, 1s, 10s, 25s, 50s, 1g, 2g50s, 5g, 10g, 20g
+Earn.DEFAULT_MIN_LINE = 5000
 Earn.SMALL_CAP = 100000 -- (tope por debajo de 10g: suelo de 1s por receta)
 Earn.SMALL_MIN_LINE = 100
 Earn.POOR_GOLD = 1000000 -- (con menos de 100g encima, botones 1 · 5 · 10 · 25)
 function Earn.MinLineProfit()
   local v = ES.db and ES.db.earnMinProfit
   if type(v) == "number" and v >= 0 then return v end
-  -- Con un tope pequeño, quien busca platas (Bruno 16-12): 1s por receta; manda el %
+  -- Con un tope pequeño, quien busca platas (Bruno 16-12): 1s por receta
   local cap = Earn.Budget and Earn.Budget()
   if cap and cap < Earn.SMALL_CAP then return Earn.SMALL_MIN_LINE end
   return Earn.DEFAULT_MIN_LINE
@@ -88,64 +86,22 @@ function Earn.SetMinLineStep(i)
   return true
 end
 
--- Mínimo en porcentaje (CurseForge: «un 10% de rentabilidad: 10s por 1g, 50s por
--- 5g»): lo que deja una línea sobre lo que inviertes en ella. Lo elige el jugador con
--- el botón g / % de la cabecera:
---   ES.db.earnMinMode = "pct" (sin él, solo oro), ES.db.earnMinPct = porcentaje
--- En porcentaje sigue valiendo también el mínimo en oro (el del modo g): solo con el
--- porcentaje se llenaba de líneas de cobres, que dejan un 80% de casi nada, y de
--- materiales baratos para vender (lo que llevas no se invierte: solo tiene el de oro).
--- Ese porcentaje es también el margen de cada fabricación (MIN_MARGIN, que si no es un
--- 10% fijo): con un 5% salen las que dejan un 5%
--- (hasta un 50%, Bruno 16-12: con sus recetas el lote deja ~20% y por encima del 50% casi
--- no queda nada; escalones finos donde se usa, entre el 5 y el 30%)
-Earn.MIN_PCT_STEPS = { 0, 3, 5, 8, 10, 12, 15, 20, 25, 30, 40, 50 }
-Earn.MAX_MIN_PCT = 50
-Earn.DEFAULT_MIN_PCT = 5
-function Earn.MinMode()
-  return ES.db and ES.db.earnMinMode == "pct" and "pct" or "flat"
-end
-function Earn.SetMinMode(mode)
-  mode = mode == "pct" and "pct" or nil
-  if ES.db.earnMinMode == mode then return false end
-  ES.db.earnMinMode = mode
-  Earn:Clear()
-  return true
-end
-function Earn.MinPct()
-  local v = ES.db and ES.db.earnMinPct
-  if type(v) ~= "number" or v < 0 then return Earn.DEFAULT_MIN_PCT end
-  return math.min(v, Earn.MAX_MIN_PCT) -- (uno guardado de antes, de 75 a 200%: el 50%)
-end
-function Earn.MinPctStep()
-  local i = 1
-  for k, v in ipairs(Earn.MIN_PCT_STEPS) do if v <= Earn.MinPct() then i = k end end
-  return i
-end
-function Earn.SetMinPctStep(i)
-  local steps = Earn.MIN_PCT_STEPS
-  i = math.max(1, math.min(#steps, math.floor((i or 1) + 0.5)))
-  if ES.db.earnMinPct == steps[i] then return false end
-  ES.db.earnMinPct = steps[i]
-  Earn:Clear()
-  return true
-end
+-- (El mínimo en porcentaje, de la 0.76.0 a la 0.80.4, salió en la 0.80.5: con recetas de
+-- cobres, un 80% de casi nada pasaba y el lote se llenaba de ellas. openspec
+-- earn-gold-minimum)
 
--- Lo que se pide a una línea en oro (en los dos modos; el porcentaje, aparte: lo pide
--- Earn.MeetsMin) y el margen de cada fabricación (fracción)
+-- Lo que se pide a una línea, en oro, y el margen de cada fabricación (fracción, fijo)
 function Earn.MinLine()
   return Earn.MinLineProfit()
 end
 function Earn.Margin()
-  return Earn.MinMode() == "pct" and Earn.MinPct() / 100 or MIN_MARGIN
+  return MIN_MARGIN
 end
 
--- El mínimo como texto: "2g 50s", "10% · 10s", "10%" (sin oro) o "" (sin mínimo)
+-- El mínimo como texto: "2g 50s" o "" (sin mínimo)
 function Earn.MinText()
-  local parts = {}
-  if Earn.MinMode() == "pct" and Earn.MinPct() > 0 then parts[1] = string.format("%d%%", Earn.MinPct()) end
-  if Earn.MinLineProfit() > 0 then parts[#parts + 1] = ES.Money(Earn.MinLineProfit()) end
-  return table.concat(parts, " · ")
+  local v = Earn.MinLineProfit()
+  return v > 0 and ES.Money(v) or ""
 end
 
 ---------------------------------------------------------------------------
@@ -248,16 +204,6 @@ local function ProfOffStamp()
   return table.concat(off, ",")
 end
 
--- Unidades que se venden al día en la AH según tu historial (Market:Stuck: subastas baratas
--- que se van al día, por las unidades de cada subasta), o nil si no se sabe
-function Earn.SoldPerDay(idea, e)
-  local s = idea.signals
-  local stuck = s and s.stuck
-  if not (stuck and stuck.known and stuck.gone and stuck.gone > 0) then return nil end
-  local perAuction = (e.listings or 0) > 0 and (e.quantity or 0) / e.listings or 1
-  return stuck.gone * math.max(1, perAuction)
-end
-
 -- Cuántas fabricar y por qué
 local function Batch(idea, e)
   if idea.sellWhere == "vendor" then
@@ -270,16 +216,6 @@ local function Batch(idea, e)
     n = math.min(MAX_BATCH, share)
     why = onSale > 0 and string.format(L["Hasta el %d%% de lo que hay a la venta (%d)."], AH_SHARE * 100, onSale)
       or L["No hay ninguno a la venta: unos pocos para probar."]
-    -- Con lo que se vende al día (unidades), una parte; nunca más del AH_SHARE de lo que hay
-    -- a la venta (lo que se va es una cota: también cuenta lo que se vuelve a anunciar)
-    local sold = Earn.SoldPerDay(idea, e)
-    if sold and onSale > 0 then
-      local bySales = math.min(SOLD_MAX, share, math.floor(sold * SOLD_SHARE / math.max(1, e.qty)))
-      if bySales > n then
-        n = bySales
-        why = string.format(L["Se venden ~%d al día en la AH: una cuarta parte."], math.floor(sold + 0.5))
-      end
-    end
   else
     n = math.min(TEST_BATCH, share)
     why = L["Alertas de mercado dudosas: unos pocos para probar."]
@@ -500,18 +436,10 @@ function Earn.LineValue(idea)
   return (idea.e.profit or 0) * math.floor((idea.have or 0) / math.max(1, idea.e.qty))
 end
 
--- ¿Llega una línea al mínimo de la cabecera? Lo que deja (LineValue), en oro; y en
--- porcentaje, además, lo que deja sobre lo que inviertes (si ya las tienes hechas, sobre
--- lo que costaron)
+-- ¿Llega una línea al mínimo de la cabecera? Lo que deja (LineValue), en oro
 function Earn.MeetsMin(idea)
   local value = Earn.LineValue(idea)
-  if value < Earn.MinLineProfit() then return false end
-  if Earn.MinMode() ~= "pct" then return true end
-  local invest = idea.lotInvest or idea.invest or 0
-  if idea.sellWhere ~= "vendor" and not (idea.crafts and idea.crafts > 0) then
-    invest = (idea.e.cost or 0) * math.floor((idea.have or 0) / math.max(1, idea.e.qty))
-  end
-  return value >= invest * Earn.MinPct() / 100 - 1e-6
+  return value >= Earn.MinLineProfit()
 end
 
 -- Todas las ideas, ordenadas por puntuación. Caché por escaneo, reputación,
@@ -1307,7 +1235,7 @@ function Earn:Ideas()
   if cache and cache.stamp == stamp and not (cache.cdNext and time() >= cache.cdNext) then return cache end
   -- profs: las encendidas (las que cuentan); allProfs: todas las tuyas (los iconos de la cabecera)
   local res = { stamp = stamp, ideas = {}, avoided = {}, vendor = {}, learnable = {}, scanTime = scan and scan.time,
-    profs = Earn.ActiveProfessions(), allProfs = Earn.MyProfessions(), known = 0, knownBy = {}, ranking = {},
+    profs = Earn.ActiveProfessions(), allProfs = Earn.MyProfessions(), known = 0, knownBy = {},
     minLine = minLine, minText = Earn.MinText(), hidden = 0, removed = 0, cdProfit = {} }
   for _, profKey in ipairs(res.profs) do
     local data = ES.Data[profKey]
@@ -1334,16 +1262,11 @@ function Earn:Ideas()
         -- En la AH, con el precio de 24 h (Earn.Pricing), no con el mínimo de ahora; si así no llega a lo del vendedor, al vendedor
         local pricing = e.cost and e.profit and Earn.Pricing(e)
         local unitProfit = pricing and pricing.profit or e.profit
-        -- (todas las sabidas, para «Tus recetas»: Earn.FinishRanking)
-        local rk = { e = e, profKey = profKey, unit = unitProfit, pricing = pricing, cooldown = cooldown or nil,
-          cdLeft = cooldown and cdLeft or nil, usable = usable }
-        res.ranking[#res.ranking + 1] = rk
         if usable and e.cost and unitProfit and unitProfit >= math.max(MIN_PROFIT, e.cost * margin) then
           local idea = { e = e, profKey = profKey, itemID = e.itemID, sellWhere = pricing and pricing.sellWhere or e.sellWhere,
             unitCost = e.cost, pricing = pricing,
             cooldown = cooldown or nil, cdUnknown = cooldown and cdLeft == nil or nil,
             cdGroup = cooldown and ES.Planner.CooldownGroup(e.recipe, e.id) or nil }
-          rk.idea = idea
           if idea.sellWhere == "ah" then
             idea.signals = ES.Market:Signals(e.itemID)
             idea.verdict = idea.signals.verdict
@@ -1508,7 +1431,6 @@ function Earn:Ideas()
     Earn.CostIdea(idea)
     if idea.crafts > 0 and Earn.MeetsMin(idea) and Earn.FastEnough(idea) then
       idea.shopping = Earn.Shopping({ idea })
-      idea.inVendor = true
       res.vendor[#res.vendor + 1] = idea
     elseif idea.crafts > 0 and Earn.MeetsMin(idea) then
       -- (no compensa el tiempo: no se cuenta en "por debajo del mínimo", que habla
@@ -1519,77 +1441,8 @@ function Earn:Ideas()
     end
   end
   table.sort(res.vendor, function(a, b) return a.profit > b.profit end)
-  Earn.FinishRanking(res)
   cache = res
   return res
-end
-
----------------------------------------------------------------------------
--- «Tus recetas, de más a menos beneficio» (openspec earn-more-money, Bruno 19-12: «en
--- Alchemy que te ordene todas las recetas de la que da más profit a la que menos»): las
--- sabidas de las profesiones encendidas que no están en el lote ni en la venta al vendedor,
--- por lo que deja una fabricación, cada una con UN motivo de por qué no está
----------------------------------------------------------------------------
--- El producto hoy por debajo de esto de lo habitual: el motivo lo dice (los frascos del
--- 19-12, a la mitad: «hoy 19g95s, suele 37g»)
-Earn.CRASH = 0.8
-
--- Por qué una receta sabida (`rk`, de res.ranking) no está en el lote
-function Earn.RankReason(rk, res)
-  local e, idea = rk.e, rk.idea
-  local Money = ES.Money
-  if not e.cost then return L["sin precio de algún material"] end
-  if not rk.unit then return L["sin precio de venta"] end
-  -- (cuánto, en la cifra de la fila)
-  if rk.unit < 0 then return L["pierde dinero"] end
-  if not idea then
-    if rk.cooldown and not rk.usable then return L["enfriamiento: solo al vendedor"] end
-    if rk.unit < MIN_PROFIT then return string.format(L["deja %s por fabricación"], Money(rk.unit)) end
-    return string.format(L["deja un %d%% (tu mínimo: %d%%)"], math.floor(rk.unit / math.max(1, e.cost) * 100),
-      math.floor(Earn.Margin() * 100 + 0.5))
-  end
-  if idea.sharedWith then
-    local other = idea.sharedWith.e
-    return string.format(L["comparte enfriamiento con %s"], ES:DataItemName(other.itemID) or other.recipe.name or "?")
-  end
-  if idea.verdict == "avoid" then return L["el mercado dice evitar"] end
-  if idea.tsmAvoid then return L["TSM: se vende poco o más barato"] end
-  if idea.shaky then return L["no aguanta con los precios habituales"] end
-  if idea.overBudget then return L["no cabe en tu tope"] end
-  if idea.sellWhere == "vendor" and (idea.crafts or 0) > 0 and Earn.MeetsMin(idea) and not Earn.FastEnough(idea) then
-    return L["al vendedor no compensa el tiempo"]
-  end
-  if not Earn.MeetsMin(idea) then return string.format(L["deja menos de tu mínimo (%s)"], Earn.MinText()) end
-  return L["no cabe en el lote"]
-end
-
--- Motivo y orden de res.ranking (al final de Earn:Ideas, con el lote ya hecho)
-function Earn.FinishRanking(res)
-  local list = {}
-  res.cooling = 0
-  for _, rk in ipairs(res.ranking) do
-    local idea = rk.idea
-    -- (las que están en enfriamiento ya salen en su sección, con la hora: aquí sobran)
-    local cooling = rk.cooldown and rk.cdLeft and rk.cdLeft > 0
-    if cooling then res.cooling = res.cooling + 1 end
-    if not cooling and not (idea and (idea.inBatch or idea.inVendor)) then
-      rk.why = Earn.RankReason(rk, res)
-      -- (en la AH, si hoy está muy por debajo de lo habitual)
-      local list24 = rk.pricing and rk.pricing.list
-      local ref = list24 and rk.pricing.sellWhere == "ah" and ES.Market:ReferencePrice(rk.e.itemID)
-      if ref and list24 < ref * Earn.CRASH then
-        rk.crash = { now = list24, usual = ref }
-        rk.why = rk.why .. ES.SEP .. string.format(L["hoy %s, suele %s"], ES.Money(list24), ES.Money(ref))
-      end
-      list[#list + 1] = rk
-    end
-  end
-  table.sort(list, function(a, b)
-    local ua, ub = a.unit or -math.huge, b.unit or -math.huge
-    if ua ~= ub then return ua > ub end
-    return (a.e.recipe.name or "") < (b.e.recipe.name or "")
-  end)
-  res.ranking = list
 end
 
 -- La receta no cabe entera en lo que queda del tope (`left`): las más fabricaciones que

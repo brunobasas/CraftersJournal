@@ -1052,10 +1052,13 @@ events:SetScript("OnEvent", function(_, event, arg1)
     -- El mínimo de Ganar dinero salió de la cabecera a Opciones (Bruno 16-12): lo que se
     -- eligió en la cabecera ya no se ve allí (un 30% olvidado dejaba el lote vacío). Una
     -- vez, vuelve al de por defecto
-    if not ES.db.earnMinInOptions then
+    -- En la 0.80.5 el mínimo vuelve a ser en oro (openspec earn-gold-minimum): el % guardado
+    -- ya no vale y todos empiezan con el de por defecto (50s por receta), una vez
+    if not ES.db.earnMinGold then
       ES.db.earnMinPct, ES.db.earnMinMode, ES.db.earnMinProfit = nil, nil, nil
-      ES.db.earnMinInOptions = true
+      ES.db.earnMinGold = true
     end
+    ES.db.earnMinInOptions = nil -- (la marca de la vez de la 0.79.0)
     ES.db.activeAH = nil -- (la última AH abierta: siempre es la de tu facción, ver RealmKey)
     ES.db.sellGear = nil -- (la opción del equipo es ahora protectGear, desactivada por defecto)
     ES.db.atrPrices = nil -- (precios de las búsquedas en Auctionator: ya no hay botón)

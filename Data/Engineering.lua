@@ -155,8 +155,6 @@ ES.Data.Engineering = {
     [19833] = { name = "Flawless Arcanite Rifle", t = { 1, 320, 330, 340 }, scroll = 16056, train = 300, sq = 2, r = { { 12360, 10 }, { 16000, 2 }, { 7078, 2 }, { 7076, 2 }, { 12800, 2 }, { 12810, 2 } }, tool = 162, tool2 = 14, out = { 16007, 1 }, oq = 3 },
     [21940] = { name = "Snowmaster 9000", t = { 1, 190, 210, 230 }, scroll = 17720, train = 190, sq = 2, r = { { 3860, 8 }, { 4389, 4 }, { 17202, 4 }, { 3829, 1 } }, tool = 162, tool2 = 14, out = { 17716, 1 }, oq = 1 },
     [22704] = { name = "Field Repair Bot 74A", t = { 1, 320, 330, 340 }, scroll = 18235, train = 300, sq = 1, r = { { 12359, 12 }, { 8170, 4 }, { 7191, 1 }, { 7067, 2 }, { 7068, 1 } }, tool = 162, tool2 = 14, out = { 18232, 1 }, oq = 1 },
-    [22793] = { name = "Biznicks 247x128 Accurascope", t = { 1, 320, 330, 340 }, scroll = 18290, train = 300, sq = 3, r = { { 17011, 2 }, { 7076, 2 }, { 16006, 4 }, { 11371, 6 }, { 16000, 1 } }, tool = 162, tool2 = 14, out = { 18283, 1 }, oq = 3 },
-    [22795] = { name = "Core Marksman Rifle", t = { 1, 320, 330, 340 }, scroll = 18292, train = 300, sq = 3, r = { { 17010, 4 }, { 17011, 2 }, { 12360, 6 }, { 16006, 2 }, { 16000, 2 } }, tool = 162, tool2 = 14, out = { 18282, 1 }, oq = 4 },
     [22797] = { name = "Force Reactive Disk", t = { 1, 320, 330, 340 }, scroll = 18291, train = 300, sq = 3, r = { { 12360, 6 }, { 16006, 2 }, { 7082, 8 }, { 12803, 12 }, { 7076, 8 } }, tool = 162, tool2 = 14, out = { 18168, 1 }, oq = 4 },
     [23066] = { name = "Red Firework", t = { 1, 150, 162, 175 }, scroll = 18647, train = 150, scrollPrice = 1800, sq = 1, r = { { 4377, 1 }, { 4234, 1 } }, out = { 9318, 3 }, oq = 1 },
     [23067] = { name = "Blue Firework", t = { 1, 150, 162, 175 }, scroll = 18649, train = 150, scrollPrice = 1800, sq = 1, r = { { 4377, 1 }, { 4234, 1 } }, out = { 9312, 3 }, oq = 1 },
@@ -175,8 +173,6 @@ ES.Data.Engineering = {
     [23486] = { name = "Dimensional Ripper - Everlook", t = { 1, 285, 295, 305 }, r = { { 3860, 10 }, { 18631, 1 }, { 7077, 4 }, { 7910, 2 }, { 10586, 1 } }, tool = 162, tool2 = 14, out = { 18984, 1 }, oq = 2 },
     [23489] = { name = "Ultrasafe Transporter - Gadgetzan", t = { 1, 285, 295, 305 }, r = { { 3860, 12 }, { 18631, 2 }, { 7075, 4 }, { 7079, 2 }, { 7909, 4 }, { 9060, 1 } }, tool = 162, tool2 = 14, out = { 18986, 1 }, oq = 2 },
     [23507] = { name = "Snake Burst Firework", t = { 1, 250, 260, 270 }, scroll = 19027, train = 250, scrollPrice = 5000, sq = 1, r = { { 15992, 2 }, { 14047, 2 }, { 8150, 1 } }, out = { 19026, 4 }, oq = 1 },
-    [24356] = { name = "Bloodvine Goggles", t = { 1, 320, 330, 340 }, scroll = 20000, train = 300, scrollPrice = 120000, rep = { 270, 6 }, sq = 1, r = { { 19726, 4 }, { 19774, 5 }, { 16006, 2 }, { 12804, 8 }, { 12810, 4 } }, tool = 15, tool2 = 14, out = { 19999, 1 }, oq = 3 },
-    [24357] = { name = "Bloodvine Lens", t = { 1, 320, 330, 340 }, scroll = 20001, train = 300, scrollPrice = 50000, rep = { 270, 5 }, sq = 1, r = { { 19726, 5 }, { 19774, 5 }, { 16006, 1 }, { 12804, 8 }, { 12810, 4 } }, tool = 15, tool2 = 14, out = { 19998, 1 }, oq = 3 },
     [26011] = { name = "Tranquil Mechanical Yeti", t = { 1, 320, 330, 340 }, r = { { 15407, 1 }, { 15994, 4 }, { 7079, 2 }, { 18631, 2 }, { 10558, 1 } }, tool = 162, tool2 = 14, out = { 21277, 1 }, oq = 1 },
     [26416] = { name = "Small Blue Rocket", t = { 1, 125, 137, 150 }, scroll = 21724, train = 125, sq = 2, r = { { 4364, 1 }, { 2319, 1 } }, out = { 21558, 5 }, oq = 1 },
     [26417] = { name = "Small Green Rocket", t = { 1, 125, 137, 150 }, scroll = 21725, train = 125, sq = 2, r = { { 4364, 1 }, { 2319, 1 } }, out = { 21559, 5 }, oq = 1 },
@@ -193,20 +189,7 @@ ES.Data.Engineering = {
     [26442] = { name = "Firework Launcher", t = { 1, 245, 255, 265 }, scroll = 21738, train = 225, sq = 2, r = { { 9060, 2 }, { 9061, 2 }, { 10560, 2 }, { 10561, 1 } }, out = { 21569, 1 }, oq = 1 },
     [26443] = { name = "Firework Cluster Launcher", t = { 1, 295, 305, 315 }, scroll = 21737, train = 275, sq = 2, r = { { 9060, 3 }, { 9061, 3 }, { 18631, 1 }, { 10561, 1 } }, out = { 21570, 1 }, oq = 1 },
     [28327] = { name = "Steam Tonk Controller", t = { 1, 295, 305, 315 }, scroll = 22729, train = 275, sq = 1, r = { { 15994, 2 }, { 10561, 1 }, { 10558, 1 } }, tool = 162, tool2 = 14, out = { 22728, 1 }, oq = 2 },
-    [424641] = { name = "Shredder Autosalvage Unit", t = { 1, 135, 140, 145 }, scroll = 210178, train = 135, sq = 2, r = { { 4382, 1 }, { 4375, 2 }, { 4234, 1 } }, tool = 162, tool2 = 14, out = { 210147, 1 }, oq = 1 },
-    [431362] = { name = "Soul Vessel", t = { 1, 205, 210, 215 }, scroll = 212230, train = 205, gone = true, sq = 3, r = { { 1210, 4 }, { 9262, 1 }, { 16583, 1 } }, tool = 14, out = { 211427, 1 }, oq = 3 },
-    [435956] = { name = "Polished Truesilver Gears", t = { 1, 200, 210, 220 }, scroll = 215429, train = 200, sq = 3, r = { { 6037, 1 }, { 213381, 5 } }, tool = 162, out = { 213383, 1 }, oq = 3 },
-    [435958] = { name = "Whirling Truesilver Gearwall", t = { 1, 225, 232, 240 }, scroll = 215153, train = 225, sq = 4, r = { { 213376, 3 }, { 213383, 5 }, { 213369, 2 }, { 10561, 2 }, { 4389, 2 }, { 3860, 15 } }, tool = 162, out = { 213390, 1 }, oq = 1 },
-    [435960] = { name = "Hyperconductive Goldwap", t = { 1, 225, 230, 235 }, scroll = 215156, train = 225, sq = 4, r = { { 213383, 3 }, { 213379, 3 }, { 213369, 1 }, { 3577, 10 } }, tool = 14, out = { 215115, 1 }, oq = 1 },
-    [435964] = { name = "High-Yield Radiation Bomb", t = { 1, 225, 230, 235 }, scroll = 215431, train = 225, sq = 4, r = { { 10505, 1 }, { 215430, 1 }, { 3860, 2 } }, tool = 162, out = { 215127, 3 }, oq = 1 },
-    [435966] = { name = "Ez-Thro Radiation Bomb", t = { 1, 225, 230, 235 }, scroll = 215432, train = 225, sq = 4, r = { { 10505, 2 }, { 215430, 1 }, { 3860, 2 } }, tool = 162, out = { 215168, 3 }, oq = 1 },
-    [461710] = { name = "Fiery Core Sharpshooter Rifle", t = { 1, 320, 330, 340 }, scroll = 228304, train = 310, sq = 1, r = { { 17010, 4 }, { 17011, 2 }, { 12360, 6 }, { 16006, 2 }, { 16000, 2 } }, tool = 162, tool2 = 14, out = { 227849, 1 }, oq = 1 },
-    [1213573] = { name = "Arcane Megabomb", t = { 1, 315, 322, 330 }, scroll = 234261, train = 305, sq = 1, r = { { 16006, 1 }, { 20725, 1 }, { 14047, 1 } }, out = { 233984, 5 }, oq = 1 },
-    [1213646] = { name = "Obsidian Blasting Powder", t = { 1, 315, 322, 330 }, scroll = 234280, train = 305, sq = 1, r = { { 22202, 2 } }, out = { 234005, 1 }, oq = 1 },
-    [1221012] = { name = "Creepy Censor Sensors", t = { 1, 275, 277, 280 }, scroll = 236872, train = 250, sq = 2, r = { { 8170, 8 }, { 12800, 2 } }, tool = 14, out = { 236871, 1 }, oq = 1 },
     [1226206] = { name = "Tinkerbox", t = { 1, 260, 270, 280 }, scroll = 250400, train = 250, sq = 1, r = { { 10561, 1 }, { 10558, 2 } }, tool = 14, tool2 = 15, out = { 238737, 1 }, oq = 1 },
-    [1226213] = { name = "Semisafe Transporter: New Avalon", t = { 1, 305, 305, 305 }, scroll = 238789, train = 300, sq = 3, r = { { 16006, 1 }, { 18631, 2 }, { 10560, 1 }, { 10561, 2 }, { 10588, 2 }, { 12811, 1 } }, tool = 14, tool2 = 15, out = { 238781, 1 }, oq = 1 },
-    [1228088] = { name = "Pop-Up Shrub", t = { 1, 255, 257, 260 }, scroll = 239222, train = 250, sq = 3, r = { { 15994, 1 }, { 10560, 1 }, { 4382, 1 } }, tool = 14, tool2 = 15, out = { 237023, 1 }, oq = 1 },
     [1230656] = { name = "Reagent Bot", t = { 1, 20, 20, 20 }, fee = 0, train = 20, r = { { 4359, 1 }, { 4361, 1 } }, out = { 279950, 1 }, oq = 1 },
     [1249634] = { name = "Sandpaper", t = { 1, 130, 142, 155 }, fee = 500, train = 120, tr = { 5174, 8736, 11017, 249235 }, r = { { 249425, 2 }, { 2996, 1 } }, out = { 249432, 1 }, oq = 2 },
     [1263034] = { name = "Repair Bot", t = { 1, 140, 140, 140 }, scroll = 273092, train = 140, sq = 2, r = { { 4375, 2 }, { 4371, 1 }, { 4234, 1 } }, tool2 = 14, out = { 279949, 1 }, oq = 1 },
@@ -308,7 +291,6 @@ ES.Data.VendorPrices[4400] = 2000
 ES.Data.VendorPrices[5956] = 18
 ES.Data.VendorPrices[6219] = 721
 ES.Data.VendorPrices[6530] = 100
-ES.Data.VendorPrices[16583] = 10000
 ES.Data.SellPrices[159] = 1
 ES.Data.SellPrices[774] = 15
 ES.Data.SellPrices[814] = 25
@@ -427,7 +409,6 @@ ES.Data.SellPrices[8153] = 5
 ES.Data.SellPrices[8170] = 500
 ES.Data.SellPrices[9060] = 1000
 ES.Data.SellPrices[9061] = 250
-ES.Data.SellPrices[9262] = 1000
 ES.Data.SellPrices[9312] = 5
 ES.Data.SellPrices[9313] = 5
 ES.Data.SellPrices[9318] = 5
@@ -490,10 +471,8 @@ ES.Data.SellPrices[12655] = 500
 ES.Data.SellPrices[12799] = 7000
 ES.Data.SellPrices[12800] = 10000
 ES.Data.SellPrices[12803] = 500
-ES.Data.SellPrices[12804] = 2000
 ES.Data.SellPrices[12808] = 1000
 ES.Data.SellPrices[12810] = 500
-ES.Data.SellPrices[12811] = 20000
 ES.Data.SellPrices[13467] = 250
 ES.Data.SellPrices[14047] = 400
 ES.Data.SellPrices[14227] = 2500
@@ -519,15 +498,10 @@ ES.Data.SellPrices[16023] = 10000
 ES.Data.SellPrices[16040] = 4000
 ES.Data.SellPrices[16203] = 1
 ES.Data.SellPrices[16204] = 1
-ES.Data.SellPrices[16583] = 2500
-ES.Data.SellPrices[17010] = 2000
-ES.Data.SellPrices[17011] = 2000
 ES.Data.SellPrices[17056] = 7
 ES.Data.SellPrices[17716] = 7500
 ES.Data.SellPrices[18168] = 56416
 ES.Data.SellPrices[18232] = 10000
-ES.Data.SellPrices[18282] = 66347
-ES.Data.SellPrices[18283] = 25000
 ES.Data.SellPrices[18587] = 2000
 ES.Data.SellPrices[18588] = 200
 ES.Data.SellPrices[18594] = 3000
@@ -542,11 +516,6 @@ ES.Data.SellPrices[18660] = 7500
 ES.Data.SellPrices[18984] = 5000
 ES.Data.SellPrices[18986] = 5000
 ES.Data.SellPrices[19026] = 250
-ES.Data.SellPrices[19726] = 500
-ES.Data.SellPrices[19774] = 5000
-ES.Data.SellPrices[19998] = 23211
-ES.Data.SellPrices[19999] = 18639
-ES.Data.SellPrices[20725] = 1
 ES.Data.SellPrices[21277] = 1250
 ES.Data.SellPrices[21557] = 6
 ES.Data.SellPrices[21558] = 6
@@ -572,11 +541,7 @@ ES.Data.SellPrices[21717] = 50
 ES.Data.SellPrices[21718] = 50
 ES.Data.SellPrices[21719] = 50
 ES.Data.SellPrices[21720] = 50
-ES.Data.SellPrices[22202] = 2500
 ES.Data.SellPrices[22728] = 5000
-ES.Data.SellPrices[213369] = 280
-ES.Data.SellPrices[213379] = 280
-ES.Data.SellPrices[215430] = 250
 ES.Data.SellPrices[248822] = 1500
 ES.Data.SellPrices[249391] = 100
 ES.Data.SellPrices[249409] = 75
@@ -772,7 +737,6 @@ ES.Data.ItemNames[8153] = "Wildvine"
 ES.Data.ItemNames[8170] = "Rugged Leather"
 ES.Data.ItemNames[9060] = "Inlaid Mithril Cylinder"
 ES.Data.ItemNames[9061] = "Goblin Rocket Fuel"
-ES.Data.ItemNames[9262] = "Black Vitriol"
 ES.Data.ItemNames[9312] = "Blue Firework"
 ES.Data.ItemNames[9313] = "Green Firework"
 ES.Data.ItemNames[9318] = "Red Firework"
@@ -836,10 +800,8 @@ ES.Data.ItemNames[12655] = "Enchanted Thorium Bar"
 ES.Data.ItemNames[12799] = "Large Opal"
 ES.Data.ItemNames[12800] = "Azerothian Diamond"
 ES.Data.ItemNames[12803] = "Living Essence"
-ES.Data.ItemNames[12804] = "Powerful Mojo"
 ES.Data.ItemNames[12808] = "Essence of Undeath"
 ES.Data.ItemNames[12810] = "Enchanted Leather"
-ES.Data.ItemNames[12811] = "Righteous Orb"
 ES.Data.ItemNames[13467] = "Icecap"
 ES.Data.ItemNames[14047] = "Runecloth"
 ES.Data.ItemNames[14227] = "Ironweb Spider Silk"
@@ -865,16 +827,11 @@ ES.Data.ItemNames[16023] = "Masterwork Target Dummy"
 ES.Data.ItemNames[16040] = "Arcane Bomb"
 ES.Data.ItemNames[16203] = "Greater Eternal Essence"
 ES.Data.ItemNames[16204] = "Illusion Dust"
-ES.Data.ItemNames[16583] = "Demonic Figurine"
-ES.Data.ItemNames[17010] = "Fiery Core"
-ES.Data.ItemNames[17011] = "Lava Core"
 ES.Data.ItemNames[17056] = "Light Feather"
 ES.Data.ItemNames[17202] = "Snowball"
 ES.Data.ItemNames[17716] = "Snowmaster 9000"
 ES.Data.ItemNames[18168] = "Force Reactive Disk"
 ES.Data.ItemNames[18232] = "Field Repair Bot 74A"
-ES.Data.ItemNames[18282] = "Core Marksman Rifle"
-ES.Data.ItemNames[18283] = "Biznicks 247x128 Accurascope"
 ES.Data.ItemNames[18587] = "Goblin Jumper Cables XL"
 ES.Data.ItemNames[18588] = "Ez-Thro Dynamite II"
 ES.Data.ItemNames[18594] = "Powerful Seaforium Charge"
@@ -889,11 +846,6 @@ ES.Data.ItemNames[18660] = "World Enlarger"
 ES.Data.ItemNames[18984] = "Dimensional Ripper - Everlook"
 ES.Data.ItemNames[18986] = "Ultrasafe Transporter: Gadgetzan"
 ES.Data.ItemNames[19026] = "Snake Burst Firework"
-ES.Data.ItemNames[19726] = "Bloodvine"
-ES.Data.ItemNames[19774] = "Souldarite"
-ES.Data.ItemNames[19998] = "Bloodvine Lens"
-ES.Data.ItemNames[19999] = "Bloodvine Goggles"
-ES.Data.ItemNames[20725] = "Nexus Crystal"
 ES.Data.ItemNames[21277] = "Tranquil Mechanical Yeti"
 ES.Data.ItemNames[21557] = "Small Red Rocket"
 ES.Data.ItemNames[21558] = "Small Blue Rocket"
@@ -921,17 +873,7 @@ ES.Data.ItemNames[21717] = "Large Purple Rocket Cluster"
 ES.Data.ItemNames[21718] = "Large Red Rocket Cluster"
 ES.Data.ItemNames[21719] = "Large White Rocket Cluster"
 ES.Data.ItemNames[21720] = "Large Yellow Rocket Cluster"
-ES.Data.ItemNames[22202] = "Small Obsidian Shard"
 ES.Data.ItemNames[22728] = "Steam Tonk Controller"
-ES.Data.ItemNames[210147] = "Shredder Autosalvage Unit"
-ES.Data.ItemNames[211427] = "Soul Vessel"
-ES.Data.ItemNames[213369] = "Faintly Glowing Leather"
-ES.Data.ItemNames[213376] = "Low-Background Truesilver Plates"
-ES.Data.ItemNames[213379] = "Hyperconductive Arcano-Filament"
-ES.Data.ItemNames[213381] = "Pile of Tarnished Gears"
-ES.Data.ItemNames[213383] = "Polished Truesilver Gears"
-ES.Data.ItemNames[215430] = "Gnomeregan Fallout"
-ES.Data.ItemNames[237023] = "Pop-Up Shrub"
 ES.Data.ItemNames[248822] = "Death Lotus"
 ES.Data.ItemNames[249391] = "Pyrite"
 ES.Data.ItemNames[249409] = "Cerulean Dye"
@@ -1058,9 +1000,7 @@ ES.Data.ItemNames[16055] = "Schematic: Arcane Bomb"
 ES.Data.ItemNames[16056] = "Schematic: Flawless Arcanite Rifle"
 ES.Data.ItemNames[17720] = "Schematic: Snowmaster 9000"
 ES.Data.ItemNames[18235] = "Schematic: Field Repair Bot 74A"
-ES.Data.ItemNames[18290] = "Schematic: Biznicks 247x128 Accurascope"
 ES.Data.ItemNames[18291] = "Schematic: Force Reactive Disk"
-ES.Data.ItemNames[18292] = "Schematic: Core Marksman Rifle"
 ES.Data.ItemNames[18647] = "Schematic: Red Firework"
 ES.Data.ItemNames[18648] = "Schematic: Green Firework"
 ES.Data.ItemNames[18649] = "Schematic: Blue Firework"
@@ -1075,8 +1015,6 @@ ES.Data.ItemNames[18657] = "Schematic: Hyper-Radiant Flame Reflector"
 ES.Data.ItemNames[18658] = "Schematic: Ultra-Flash Shadow Reflector"
 ES.Data.ItemNames[18661] = "Schematic: World Enlarger"
 ES.Data.ItemNames[19027] = "Schematic: Snake Burst Firework"
-ES.Data.ItemNames[20000] = "Schematic: Bloodvine Goggles"
-ES.Data.ItemNames[20001] = "Schematic: Bloodvine Lens"
 ES.Data.ItemNames[21724] = "Schematic: Small Blue Rocket"
 ES.Data.ItemNames[21725] = "Schematic: Small Green Rocket"
 ES.Data.ItemNames[21726] = "Schematic: Small Red Rocket"
@@ -1092,16 +1030,6 @@ ES.Data.ItemNames[21735] = "Schematic: Large Red Rocket Cluster"
 ES.Data.ItemNames[21737] = "Schematic: Cluster Launcher"
 ES.Data.ItemNames[21738] = "Schematic: Firework Launcher"
 ES.Data.ItemNames[22729] = "Schematic: Steam Tonk Controller"
-ES.Data.ItemNames[210178] = "Schematic: Shredder Autosalvage Unit"
-ES.Data.ItemNames[212230] = "Schematic: Soul Vessel"
-ES.Data.ItemNames[215153] = "Schematic: Whirling Truesilver Gearwall"
-ES.Data.ItemNames[215156] = "Schematic: Hyperconductive Goldwrap"
-ES.Data.ItemNames[215429] = "Schematic: Polished Truesilver Gears"
-ES.Data.ItemNames[215431] = "Schematic: High-Yield Radiation Bomb"
-ES.Data.ItemNames[215432] = "Schematic: Ez-Thro Radiation Bomb"
-ES.Data.ItemNames[236872] = "Schematic: Creepy Censor Sensors"
-ES.Data.ItemNames[238789] = "Schematic: Semisafe Transporter: New Avalon"
-ES.Data.ItemNames[239222] = "Schematic: Pop-Up Shrub"
 ES.Data.ItemNames[264201] = "Schematic: SAF-T Tabs"
 ES.Data.ItemNames[264202] = "Schematic: SAF-T Dynamite"
 ES.Data.ItemNames[264203] = "Schematic: SAF-T Copper Bomb"
@@ -1198,8 +1126,6 @@ ES.Data.GatheredBy[11371] = 186
 ES.Data.GatheredBy[12359] = 186
 ES.Data.GatheredBy[12365] = 186
 ES.Data.GatheredBy[13467] = 182
-ES.Data.GatheredBy[19726] = 182
-ES.Data.GatheredBy[22202] = 186
 ES.Data.GatheredBy[248822] = 182
 ES.Data.GatheredBy[249391] = 186
 ES.Data.GatheredBy[249425] = 186

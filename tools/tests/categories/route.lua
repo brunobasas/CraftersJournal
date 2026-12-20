@@ -2319,7 +2319,9 @@ end, { state = "scan" })
 -- idioma, el nombre sale de los datos, como en el juego)
 ---------------------------------------------------------------------------
 local DRAUGHT, DRAUGHT_SCROLL = 3453, 3832 -- Draught of Detect Lesser Invisibility
-local BANQUET, RAGE = 1225763, 6617 -- Grand Lobster Banquet (Carrie's Cookbook) y Rage Potion
+-- Iron Oven (Blueprint: Iron Oven; antes Grand Lobster Banquet con Carrie's Cookbook, que es
+-- de Season of Discovery y ya no está en los datos) y Rage Potion
+local OVEN, RAGE = 1263067, 6617
 
 test("pergaminos: con el addon en inglés y sin el objeto en el juego, su nombre de los datos", function()
   ES:SetLanguage("en")
@@ -2330,8 +2332,8 @@ test("pergaminos: con el addon en inglés y sin el objeto en el juego, su nombre
   expect_eq(Plain(name), plain, "nombre con su color")
   expect_eq(wait, nil, "espera al juego teniendo el nombre en los datos")
   expect_eq(ES.ScrollTeaches(draught, plain), string.format(ES.L["enseña %s"], "Draught of Detect Lesser Invisibility"), "qué receta enseña")
-  -- (sin prefijo de profesión: tal cual)
-  expect_eq(select(2, ES.ScrollName(ES.Data.Cooking.recipes[BANQUET])), "Carrie's Cookbook", "pergamino de Grand Lobster Banquet")
+  -- (con otro prefijo que el de la profesión: tal cual)
+  expect_eq(select(2, ES.ScrollName(ES.Data.Cooking.recipes[OVEN])), "Blueprint: Iron Oven", "pergamino de Iron Oven")
   -- (mismo nombre que la receta: no lo repite)
   local rage = ES.Data.Alchemy.recipes[RAGE]
   local ragePlain = select(2, ES.ScrollName(rage))
@@ -2380,7 +2382,8 @@ test("pergaminos: todos se nombran por su objeto, también los que no se llaman 
   end
   expect(#bad == 0, "%d pergaminos con otro nombre: %s", #bad, table.concat(bad, "; "):sub(1, 600))
   note("%d pergaminos no se llaman como su receta", renamed)
-  expect(renamed >= 30, "solo %d pergaminos se llaman distinto que su receta: ¿han cambiado los datos?", renamed)
+  -- (eran 30; 28 desde que salen los de Season of Discovery, spec remove-unavailable-recipes)
+  expect(renamed >= 28, "solo %d pergaminos se llaman distinto que su receta: ¿han cambiado los datos?", renamed)
 end)
 
 test("pergaminos: en español, sin el objeto en el juego, su nombre español de los datos", function()
@@ -3209,18 +3212,83 @@ test("fila de fabricar un intermedio: corta, y la X dice comprarlo hecho y cuán
   end
 end, { boot = false })
 
--- openspec green-risk-net: en verde, cada fabricación de más por mala suerte cuenta lo que
--- cuesta de verdad (materiales menos venta al vendedor) más 20s de su tiempo, nunca más
--- que los materiales. Bruno, Sastrería 291-295: Wizardweave Robe a ~3g de materiales y
--- 1g 11s neto; el recargo con los 3g hacía ganar una ruta ~6g más cara
-test("recargo de mala suerte en verde: con el coste neto y su tiempo; sin verdes, los materiales", function()
+-- openspec route-overbuy-rollback (deshace green-risk-net de la 0.79.0): en verde, cada
+-- fabricación de más por mala suerte cuenta sus materiales, como en la 0.78.0. Con el
+-- coste neto las rutas se llenaban de verdes para vender lo fabricado y sobraba de todo
+-- (un jugador desinstaló). Solo lo que la ruta gasta después (reused: Bolt of Mageweave)
+-- cuenta a su neto, para que no se deje para cuando ya está en gris
+test("recargo de mala suerte en verde: los materiales, como en la 0.78.0; lo reutilizado, a su neto", function()
   local P = ES.Planner
   local cost, value, crafts = 30000, 18900, 1 -- (3g de materiales, 1g 89s al vendedor)
-  expect_eq(P.RiskUnit(cost, value, crafts, {}), 11100 + P.RISK_CRAFT_COST, "Wizardweave Robe (neto + su tiempo)")
-  expect_eq(P.RiskUnit(cost, value, crafts, { noGreen = true }), cost, "sin verdes: los materiales, para evitarlas")
-  -- Barata que se vende casi por lo que cuesta: nunca más que los materiales
+  expect_eq(P.RiskUnit(cost, value, crafts, {}), cost, "Wizardweave Robe: sus materiales, no el neto")
+  expect_eq(P.RiskUnit(cost, value, crafts, { noGreen = true }), cost, "sin verdes: los materiales")
   expect_eq(P.RiskUnit(500, 450, 1, {}), 500, "receta barata")
+  expect_eq(P.RiskUnit(cost, 25000, 2, {}, true), 2500, "reutilizada después: lo que vale de menos, por fabricación")
+  expect_eq(P.RiskUnit(cost, cost, 1, {}, true), 0, "reutilizada y vale lo mismo: nada")
 end, { boot = false })
+
+-- openspec route-overbuy-rollback: deshacer green-risk-net no toca lo demás de la 0.79.0.
+-- Working Overtime (GitHub, joshdurham) multiplica la probabilidad de subir punto en
+-- amarillo y verde, y con él la ruta pide menos fabricaciones
+test("Working Overtime: multiplica la probabilidad en amarillo y verde y la ruta pide menos fabricaciones", function()
+  local P = ES.Planner
+  local keep = P.SKILL_BONUS
+  local t = { 1, 100, 110, 120 }
+  P.SKILL_BONUS = 0
+  local p0 = P.Chance(t, 115)
+  P.SKILL_BONUS = 0.20
+  expect_eq(P.Chance(t, 50), 1, "naranja: el 100%")
+  expect(math.abs(P.Chance(t, 115) - p0 * 1.2) < 1e-9, "verde: ×1,2 (%.3f frente a %.3f)", P.Chance(t, 115), p0)
+  expect_eq(P.Chance(t, 120), 0, "gris: nada")
+  local opts = ES:PlanOptions("Tailoring", 1, 300, nil)
+  opts.hint = nil
+  local with = P:Plan(ES.Data.Tailoring, opts)
+  P.SKILL_BONUS = 0
+  local o2 = ES:PlanOptions("Tailoring", 1, 300, nil)
+  o2.hint = nil
+  local without = P:Plan(ES.Data.Tailoring, o2)
+  P.SKILL_BONUS = keep
+  note("Sastrería 1-300: %d fabricaciones sin Working Overtime, %d con 5/5", P.TotalCrafts(without), P.TotalCrafts(with))
+  expect(P.TotalCrafts(with) < P.TotalCrafts(without), "con Working Overtime %d fabricaciones, sin él %d",
+    P.TotalCrafts(with), P.TotalCrafts(without))
+end)
+
+-- openspec route-overbuy-rollback: con materiales baratos frente al vendedor (todo el
+-- escaneo ×0,6), la 0.80.4 casi doblaba Herrería 1-300 (318g → 730g, de 19 a 73 puntos en
+-- verde) y Peletería (213g → 451g) por fabricar para vender. Con los precios de las
+-- pruebas, todo a ×0,6: la ruta de Peletería no compra más de un 80% de los materiales
+-- que con los precios de siempre (la misma ruta, un 60%; la 0.80.4, un 86%) ni hace más
+-- de un 35% más de fabricaciones (la 0.80.4: de 333 a 485)
+test("rutas 1-300 con materiales baratos: no se llenan de verdes para vender lo fabricado", function()
+  local P = ES.Planner
+  for _, prof in ipairs({ "Blacksmithing", "Leatherworking" }) do
+    local opts = ES:PlanOptions(prof, 1, 300, nil)
+    opts.hint = nil
+    local base = P:Plan(ES.Data[prof], opts)
+    local scan = ES:CurrentScan()
+    local cheap = {}
+    for id, e in pairs(scan and scan.items or {}) do
+      local c = {}
+      for k, v in pairs(e) do c[k] = v end
+      local function S(v) return v and math.max(1, math.floor(v * 0.6 + 0.5)) or nil end
+      c.minUnit, c.avgUnit, c.median = S(e.minUnit), S(e.avgUnit), S(e.median)
+      if e.ladder then
+        c.ladder = {}
+        for i, v in ipairs(e.ladder) do c.ladder[i] = (i % 2 == 1) and S(v) or v end
+      end
+      cheap[id] = c
+    end
+    local o2 = ES:PlanOptions(prof, 1, 300, nil)
+    o2.hint, o2.prices, o2.pricesTime = nil, cheap, scan and scan.time
+    local p = P:Plan(ES.Data[prof], o2)
+    local ratio = p.reagentCost / math.max(1, base.reagentCost)
+    local cb, cc = P.TotalCrafts(base), P.TotalCrafts(p)
+    note("%s, todo a ×0,6: materiales %.2fg a %.2fg (%.0f%%), fabricaciones %d a %d, verdes %d a %d", prof,
+      base.reagentCost / 10000, p.reagentCost / 10000, ratio * 100, cb, cc, P.GreenPoints(base), P.GreenPoints(p))
+    expect(ratio <= 0.80, "%s: con materiales un 40%% más baratos la ruta compra un %.0f%% de lo de siempre", prof, ratio * 100)
+    expect(cc <= cb * 1.35, "%s: con materiales baratos %d fabricaciones frente a %d", prof, cc, cb)
+  end
+end)
 
 -- Discord (JoyToxin, 13 dic 2026): «It keeps telling me to journey to Khole Jinglepocket».
 -- Khole (Smokywood Pastures, Stormwind) solo está durante el Festival de Invierno (en

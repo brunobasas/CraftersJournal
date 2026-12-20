@@ -329,6 +329,44 @@ test("recetas con reactivos nuevos de Forever: Data/*.lua lleva los de reagent_c
   note("%d recetas", n)
 end, { boot = false })
 
+-- Discord, 2026-12-20 (spec remove-unavailable-recipes): la lista de Encantamiento traía
+-- pergaminos de Season of Discovery y recetas de Ahn'Qiraj, de la Hermandad del Torio y de
+-- los Zandalari, que en Forever no se consiguen. tools/forever/unavailable_scrolls.csv los
+-- lista y gen_profession.py no los usa: ninguna receta los lleva como pergamino
+test("recetas: ningún pergamino que no se consigue en Forever (unavailable_scrolls.csv)", function()
+  local f = assert(io.open(ADDON_DIR .. "/tools/forever/unavailable_scrolls.csv", "rb"))
+  local gone, n = {}, 0
+  for line in f:lines() do
+    local item = line:match("^(%d+),")
+    if item then gone[tonumber(item)], n = true, n + 1 end
+  end
+  f:close()
+  expect(n >= 390, "unavailable_scrolls.csv: %d filas", n)
+  local bad = {}
+  Each(function(prof, id, r)
+    if r.scroll and gone[r.scroll] then
+      bad[#bad + 1] = string.format("%s %d %s: pergamino %d", prof, id, tostring(r.name), r.scroll)
+    end
+  end)
+  Report(bad, "recetas con un pergamino que no se consigue en Forever")
+  local E = ES.Data.Enchanting.recipes
+  -- Season of Discovery, AQ40, Hermandad del Torio y Zandalar: fuera
+  for _, id in ipairs({ 430409, 439156, 1231128, 25072, 23804, 25129 }) do
+    expect(not E[id], "Encantamiento %d sigue en los datos", id)
+  end
+  -- Otras profesiones: Lokhtos (Dark Iron Helm), Rin'wosho (Darksoul Breastplate), Naxxramas (Icebane)
+  expect(not ES.Data.Blacksmithing.recipes[23636], "Dark Iron Helm sigue en los datos")
+  expect(not ES.Data.Blacksmithing.recipes[24139], "Darksoul Breastplate sigue en los datos")
+  expect(not ES.Data.Blacksmithing.recipes[28242], "Icebane Breastplate sigue en los datos")
+  -- Con otro pergamino que sí existe: el de Kania (Círculo Cenarion), no la copia de SoD
+  -- (229008) que la Hermandad del Torio no vende en Forever
+  expect_eq(E[25081] and E[25081].scroll, 20732, "Greater Fire Resistance: pergamino de Kania")
+  expect_eq(E[25081] and E[25081].rep and E[25081].rep[1], 609, "Greater Fire Resistance: Círculo Cenarion")
+  -- Las de reputación que sí se venden en Forever se quedan (Timbermaw, Alba Argenta)
+  expect(E[23800] and E[23801], "Enchant Weapon - Agility (Timbermaw) y Bracer - Mana Regeneration (Alba Argenta)")
+  note("%d pergaminos fuera", n)
+end, { boot = false })
+
 -- Quién enseña cada receta en Classic (tools/cmangos/trainer_spells.csv, filas sin rank_step)
 local function ClassicTeachers()
   local f = assert(io.open(ADDON_DIR .. "/tools/cmangos/trainer_spells.csv", "rb"))
@@ -494,7 +532,8 @@ end, { boot = false })
 -- carga. Los que faltan son los que el cliente de Forever no trae (ItemSparse)
 test("los pergaminos de receta tienen su nombre en inglés", function()
   expect_eq(ES.Data.ItemNames[3832], "Recipe: Elixir of Detect Lesser Invisibility", "pergamino de Draught of Detect Lesser Invisibility")
-  expect_eq(ES.Data.ItemNames[239021], "Carrie's Cookbook", "pergamino de Grand Lobster Banquet")
+  -- (era Carrie's Cookbook, de Grand Lobster Banquet: de Season of Discovery, ya no está)
+  expect_eq(ES.Data.ItemNames[273115], "Blueprint: Iron Oven", "pergamino de Iron Oven")
   local missing, n = {}, 0
   Each(function(prof, id, r)
     if r.scroll then

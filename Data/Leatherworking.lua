@@ -216,12 +216,8 @@ ES.Data.Leatherworking = {
     [20648] = { name = "Medium Leather", t = { 1, 75, 80, 85 }, fee = 500, train = 75, tr = { 1385, 3365, 3703, 3967, 4588, 5127, 5564, 11081, 11084, 252376 }, r = { { 2318, 4 } }, out = { 2319, 1 }, oq = 1 },
     [20649] = { name = "Heavy Leather", t = { 1, 125, 130, 135 }, fee = 1000, train = 125, tr = { 3007, 4212 }, r = { { 2319, 5 } }, out = { 4234, 1 }, oq = 1 },
     [20650] = { name = "Thick Leather", t = { 1, 175, 177, 180 }, fee = 4000, train = 175, r = { { 4234, 6 } }, out = { 4304, 1 }, oq = 1 },
-    [20853] = { name = "Corehound Boots", t = { 1, 315, 325, 335 }, scroll = 17022, train = 295, rep = { 59, 5 }, spec = "Tribal", sq = 1, r = { { 17012, 20 }, { 17010, 6 }, { 17011, 2 }, { 14341, 2 } }, out = { 16982, 1 }, oq = 4 },
-    [20854] = { name = "Molten Helm", t = { 1, 320, 330, 340 }, scroll = 17023, train = 300, rep = { 59, 5 }, spec = "Elemental", sq = 1, r = { { 17012, 15 }, { 17010, 3 }, { 17011, 6 }, { 14341, 2 } }, out = { 16983, 1 }, oq = 4 },
-    [20855] = { name = "Black Dragonscale Boots", t = { 1, 320, 330, 340 }, scroll = 17025, train = 300, rep = { 59, 6 }, spec = "Dragonscale", sq = 1, r = { { 12810, 6 }, { 15416, 30 }, { 17010, 4 }, { 17011, 3 }, { 14341, 2 } }, out = { 16984, 1 }, oq = 4 },
     [21943] = { name = "Gloves of the Greatfather", t = { 1, 185, 195, 205 }, scroll = 17722, train = 165, sq = 2, r = { { 4234, 8 }, { 7067, 4 }, { 4291, 1 } }, out = { 17721, 1 }, oq = 2 },
     [22711] = { name = "Shadowskin Gloves", t = { 1, 185, 195, 205 }, scroll = 18239, train = 175, scrollPrice = 3500, sq = 1, r = { { 4304, 6 }, { 7428, 8 }, { 7971, 2 }, { 4236, 2 }, { 1210, 4 }, { 8343, 1 } }, out = { 18238, 1 }, oq = 3 },
-    [22727] = { name = "Core Armor Kit", t = { 1, 320, 330, 340 }, scroll = 18252, train = 300, sq = 3, r = { { 17012, 3 }, { 14341, 2 } }, out = { 18251, 1 }, oq = 3 },
     [22815] = { name = "Gordok Ogre Suit", t = { 1, 285, 290, 295 }, r = { { 8170, 4 }, { 14048, 2 }, { 18240, 1 }, { 14341, 1 } }, out = { 18258, 1 }, oq = 2 },
     [22921] = { name = "Girdle of Insight", t = { 1, 310, 320, 330 }, scroll = 18514, train = 290, sq = 3, r = { { 8170, 12 }, { 12804, 12 }, { 15407, 2 }, { 14341, 4 } }, station = 2264, out = { 18504, 1 }, oq = 3 },
     [22922] = { name = "Mongoose Boots", t = { 1, 310, 320, 330 }, scroll = 18515, train = 290, sq = 3, r = { { 8170, 12 }, { 7082, 6 }, { 11754, 4 }, { 15407, 2 }, { 14341, 4 } }, station = 2264, out = { 18506, 1 }, oq = 3 },
@@ -237,75 +233,11 @@ ES.Data.Leatherworking = {
     [23704] = { name = "Timbermaw Brawlers", t = { 1, 315, 325, 335 }, scroll = 19327, train = 295, scrollPrice = 40000, rep = { 576, 7 }, sq = 1, r = { { 12810, 8 }, { 12804, 6 }, { 12803, 6 }, { 15407, 2 }, { 14227, 2 } }, station = 2264, out = { 19049, 1 }, oq = 3 },
     [23705] = { name = "Dawn Treaders", t = { 1, 285, 295, 305 }, scroll = 19328, train = 265, scrollPrice = 22000, rep = { 529, 6 }, sq = 1, r = { { 8170, 30 }, { 12809, 2 }, { 7080, 4 }, { 15407, 2 }, { 14341, 2 } }, out = { 19052, 1 }, oq = 3 },
     [23706] = { name = "Golden Mantle of the Dawn", t = { 1, 315, 325, 335 }, scroll = 19329, train = 295, scrollPrice = 40000, rep = { 529, 7 }, sq = 1, r = { { 12810, 8 }, { 12803, 4 }, { 12809, 4 }, { 15407, 2 }, { 14341, 2 } }, station = 2264, out = { 19058, 1 }, oq = 3 },
-    [23707] = { name = "Lava Belt", t = { 1, 320, 330, 340 }, scroll = 19330, train = 300, rep = { 59, 6 }, sq = 1, r = { { 17011, 5 }, { 15407, 4 }, { 14227, 4 } }, station = 2264, out = { 19149, 1 }, oq = 4 },
-    [23708] = { name = "Chromatic Gauntlets", t = { 1, 320, 330, 340 }, scroll = 19331, train = 300, rep = { 59, 7 }, spec = "Dragonscale", sq = 1, r = { { 17010, 5 }, { 17011, 2 }, { 17012, 4 }, { 12607, 4 }, { 15407, 4 }, { 14227, 4 } }, out = { 19157, 1 }, oq = 4 },
-    [23709] = { name = "Corehound Belt", t = { 1, 320, 330, 340 }, scroll = 19332, train = 300, rep = { 59, 7 }, spec = "Tribal", sq = 1, r = { { 17010, 8 }, { 17012, 12 }, { 12810, 10 }, { 15407, 4 }, { 14227, 4 } }, out = { 19162, 1 }, oq = 4 },
-    [23710] = { name = "Molten Belt", t = { 1, 320, 330, 340 }, scroll = 19333, train = 300, rep = { 59, 7 }, spec = "Elemental", sq = 1, r = { { 17010, 2 }, { 17011, 7 }, { 7076, 6 }, { 15407, 4 }, { 14227, 4 } }, out = { 19163, 1 }, oq = 4 },
-    [24121] = { name = "Primal Batskin Jerkin", t = { 1, 320, 330, 340 }, scroll = 19769, train = 300, scrollPrice = 50000, rep = { 270, 7 }, sq = 1, r = { { 19767, 14 }, { 15407, 5 }, { 12803, 4 }, { 14341, 4 } }, out = { 19685, 1 }, oq = 3 },
-    [24122] = { name = "Primal Batskin Gloves", t = { 1, 320, 330, 340 }, scroll = 19770, train = 300, scrollPrice = 50000, rep = { 270, 6 }, sq = 1, r = { { 19767, 10 }, { 15407, 4 }, { 12803, 4 }, { 14341, 3 } }, out = { 19686, 1 }, oq = 3 },
-    [24123] = { name = "Primal Batskin Bracers", t = { 1, 320, 330, 340 }, scroll = 19771, train = 300, scrollPrice = 50000, rep = { 270, 5 }, sq = 1, r = { { 19767, 8 }, { 15407, 3 }, { 12803, 4 }, { 14341, 3 } }, out = { 19687, 1 }, oq = 3 },
-    [24124] = { name = "Blood Tiger Breastplate", t = { 1, 320, 330, 340 }, scroll = 19772, train = 300, scrollPrice = 50000, rep = { 270, 7 }, sq = 1, r = { { 19768, 35 }, { 19726, 2 }, { 15407, 3 }, { 14341, 3 } }, out = { 19688, 1 }, oq = 3 },
-    [24125] = { name = "Blood Tiger Shoulders", t = { 1, 320, 330, 340 }, scroll = 19773, train = 300, scrollPrice = 50000, rep = { 270, 6 }, sq = 1, r = { { 19768, 25 }, { 19726, 2 }, { 15407, 3 }, { 14341, 3 } }, out = { 19689, 1 }, oq = 3 },
     [24654] = { name = "Blue Dragonscale Leggings", t = { 1, 310, 320, 330 }, fee = 45000, train = 300, spec = "Dragonscale", tr = { 7867 }, r = { { 8170, 28 }, { 15415, 36 }, { 15407, 2 }, { 14341, 2 } }, station = 2264, out = { 20295, 1 }, oq = 3 },
     [24655] = { name = "Green Dragonscale Gauntlets", t = { 1, 275, 285, 295 }, fee = 27000, train = 280, spec = "Dragonscale", tr = { 7867 }, r = { { 8170, 20 }, { 15412, 30 }, { 15407, 1 }, { 14341, 2 } }, out = { 20296, 1 }, oq = 3 },
-    [24703] = { name = "Dreamscale Breastplate", t = { 1, 320, 330, 340 }, scroll = 20382, train = 310, gone = true, sq = 1, r = { { 12810, 12 }, { 20381, 6 }, { 12803, 4 }, { 15407, 4 }, { 14227, 6 } }, station = 2264, out = { 20380, 1 }, oq = 4 },
-    [24846] = { name = "Spitfire Bracers", t = { 1, 310, 320, 330 }, scroll = 20506, train = 300, gone = true, sq = 1, r = { { 20500, 1 }, { 20498, 20 }, { 7078, 2 } }, station = 2264, out = { 20481, 1 }, oq = 3 },
-    [24847] = { name = "Spitfire Gauntlets", t = { 1, 305, 315, 325 }, scroll = 20507, train = 295, gone = true, sq = 1, r = { { 20500, 2 }, { 20498, 30 }, { 7078, 2 }, { 15407, 1 } }, station = 2264, out = { 20480, 1 }, oq = 3 },
-    [24848] = { name = "Spitfire Breastplate", t = { 1, 310, 320, 330 }, scroll = 20508, train = 300, gone = true, sq = 1, r = { { 20500, 3 }, { 20498, 40 }, { 7078, 2 }, { 15407, 2 } }, station = 2264, out = { 20479, 1 }, oq = 3 },
-    [24849] = { name = "Sandstalker Bracers", t = { 1, 310, 320, 330 }, scroll = 20509, train = 300, gone = true, sq = 1, r = { { 20501, 1 }, { 20498, 20 }, { 18512, 2 } }, station = 2264, out = { 20476, 1 }, oq = 3 },
-    [24850] = { name = "Sandstalker Gauntlets", t = { 1, 310, 320, 330 }, scroll = 20510, train = 300, gone = true, sq = 1, r = { { 20501, 2 }, { 20498, 30 }, { 18512, 2 }, { 15407, 1 } }, station = 2264, out = { 20477, 1 }, oq = 3 },
-    [24851] = { name = "Sandstalker Breastplate", t = { 1, 310, 320, 330 }, scroll = 20511, train = 300, gone = true, sq = 1, r = { { 20501, 3 }, { 20498, 40 }, { 18512, 2 }, { 15407, 2 } }, station = 2264, out = { 20478, 1 }, oq = 3 },
     [24940] = { name = "Black Whelp Tunic", t = { 1, 100, 112, 125 }, scroll = 20576, train = 75, scrollPrice = 1400, sq = 1, r = { { 2319, 8 }, { 7286, 8 }, { 4231, 1 }, { 2321, 2 } }, out = { 20575, 1 }, oq = 2 },
     [26279] = { name = "Stormshroud Gloves", t = { 1, 310, 320, 330 }, scroll = 21548, train = 290, spec = "Elemental", sq = 3, r = { { 12810, 6 }, { 7080, 4 }, { 7082, 4 }, { 15407, 2 }, { 14227, 2 } }, station = 2264, out = { 21278, 1 }, oq = 3 },
-    [28219] = { name = "Polar Tunic", t = { 1, 320, 330, 340 }, scroll = 22692, train = 310, sq = 1, r = { { 22682, 7 }, { 12810, 16 }, { 7080, 2 }, { 15407, 4 }, { 14227, 4 } }, out = { 22661, 1 }, oq = 4 },
-    [28220] = { name = "Polar Gloves", t = { 1, 320, 330, 340 }, scroll = 22694, train = 310, sq = 1, r = { { 22682, 5 }, { 12810, 12 }, { 7080, 2 }, { 15407, 3 }, { 14227, 4 } }, out = { 22662, 1 }, oq = 4 },
-    [28221] = { name = "Polar Bracers", t = { 1, 320, 330, 340 }, scroll = 22695, train = 310, sq = 1, r = { { 22682, 4 }, { 12810, 12 }, { 7080, 2 }, { 15407, 2 }, { 14227, 4 } }, out = { 22663, 1 }, oq = 4 },
-    [28222] = { name = "Icy Scale Breastplate", t = { 1, 320, 330, 340 }, scroll = 22696, train = 310, sq = 1, r = { { 22682, 7 }, { 15408, 24 }, { 7080, 2 }, { 15407, 4 }, { 14227, 4 } }, out = { 22664, 1 }, oq = 4 },
-    [28223] = { name = "Icy Scale Gauntlets", t = { 1, 320, 330, 340 }, scroll = 22697, train = 310, sq = 1, r = { { 22682, 5 }, { 15408, 16 }, { 7080, 2 }, { 15407, 3 }, { 14227, 4 } }, out = { 22666, 1 }, oq = 4 },
-    [28224] = { name = "Icy Scale Bracers", t = { 1, 320, 330, 340 }, scroll = 22698, train = 310, sq = 1, r = { { 22682, 4 }, { 15408, 16 }, { 7080, 2 }, { 15407, 2 }, { 14227, 4 } }, out = { 22665, 1 }, oq = 4 },
-    [28472] = { name = "Bramblewood Helm", t = { 1, 320, 330, 340 }, scroll = 22771, train = 310, gone = true, sq = 1, r = { { 12810, 12 }, { 19726, 2 }, { 12803, 2 }, { 15407, 2 } }, out = { 22759, 1 }, oq = 3 },
-    [28473] = { name = "Bramblewood Boots", t = { 1, 320, 330, 340 }, scroll = 22770, train = 310, gone = true, sq = 1, r = { { 12810, 6 }, { 18512, 2 }, { 12803, 2 }, { 15407, 2 } }, out = { 22760, 1 }, oq = 3 },
-    [28474] = { name = "Bramblewood Belt", t = { 1, 320, 330, 340 }, scroll = 22769, train = 310, gone = true, sq = 1, r = { { 12810, 4 }, { 12803, 2 }, { 15407, 1 } }, out = { 22761, 1 }, oq = 3 },
-    [435819] = { name = "Faintly Glowing Leather", t = { 1, 200, 210, 220 }, scroll = 215367, train = 200, gone = true, sq = 3, r = { { 8172, 1 }, { 213370, 5 } }, out = { 213369, 1 }, oq = 3 },
-    [435904] = { name = "Glowing Gneuro-Linked Cowl", t = { 1, 225, 230, 235 }, scroll = 215152, train = 225, gone = true, sq = 4, r = { { 213379, 1 }, { 8172, 5 }, { 4291, 2 }, { 213369, 5 } }, out = { 215166, 1 }, oq = 1 },
-    [461645] = { name = "Honed Blue Dragonscale Shoulders", t = { 1, 315, 325, 335 }, scroll = 227899, train = 295, spec = "Dragonscale", sq = 3, r = { { 8170, 28 }, { 15415, 30 }, { 12810, 2 }, { 15407, 1 }, { 14341, 1 } }, out = { 227873, 1 }, oq = 1 },
-    [461649] = { name = "Living Green Dragonscale Leggings", t = { 1, 290, 300, 310 }, scroll = 227900, train = 270, spec = "Dragonscale", sq = 3, r = { { 8170, 20 }, { 15412, 25 }, { 14341, 1 } }, out = { 227877, 1 }, oq = 1 },
-    [461653] = { name = "Brilliant Chromatic Cloak", t = { 1, 320, 330, 340 }, scroll = 227910, train = 300, spec = "Dragonscale", sq = 4, r = { { 8170, 30 }, { 12607, 12 }, { 15416, 30 }, { 15414, 30 }, { 15407, 5 }, { 14341, 8 } }, out = { 227869, 1 }, oq = 1 },
-    [461655] = { name = "Hardened Black Dragonscale Breastplate", t = { 1, 310, 320, 330 }, scroll = 227902, train = 290, gone = true, spec = "Dragonscale", sq = 1, r = { { 8170, 40 }, { 15416, 60 }, { 15407, 1 }, { 14341, 2 } }, out = { 227851, 1 }, oq = 1 },
-    [461657] = { name = "Hardened Black Dragonscale Leggings", t = { 1, 320, 330, 340 }, scroll = 227903, train = 300, spec = "Dragonscale", sq = 3, r = { { 8170, 40 }, { 15416, 60 }, { 12810, 4 }, { 15407, 1 }, { 14341, 2 } }, out = { 227852, 1 }, oq = 1 },
-    [461659] = { name = "Hardened Black Dragonscale Shoulders", t = { 1, 320, 330, 340 }, scroll = 227904, train = 300, spec = "Dragonscale", sq = 3, r = { { 8170, 44 }, { 15416, 45 }, { 12810, 2 }, { 15407, 1 }, { 14341, 1 } }, out = { 227853, 1 }, oq = 1 },
-    [461661] = { name = "Masterwork Volcanic Breastplate", t = { 1, 305, 315, 325 }, scroll = 227906, train = 285, spec = "Elemental", sq = 2, r = { { 8170, 8 }, { 7078, 1 }, { 7076, 1 }, { 14341, 1 } }, out = { 227868, 1 }, oq = 1 },
-    [461663] = { name = "Masterwork Volcanic Shoulders", t = { 1, 320, 330, 340 }, scroll = 227907, train = 300, spec = "Elemental", sq = 2, r = { { 8170, 10 }, { 7078, 1 }, { 7076, 1 }, { 14341, 2 } }, out = { 227866, 1 }, oq = 1 },
-    [461665] = { name = "Masterwork Volcanic Leggings", t = { 1, 290, 300, 310 }, scroll = 227908, train = 270, spec = "Elemental", sq = 2, r = { { 8170, 6 }, { 7078, 1 }, { 7075, 1 }, { 14341, 1 } }, out = { 227867, 1 }, oq = 1 },
-    [461673] = { name = "Honed Blue Dragonscale Breastplate", t = { 1, 305, 315, 325 }, scroll = 227898, train = 285, gone = true, spec = "Dragonscale", sq = 1, r = { { 8170, 28 }, { 15415, 30 }, { 15407, 1 }, { 14341, 1 } }, out = { 227875, 1 }, oq = 1 },
-    [461677] = { name = "Living Green Dragonscale Gauntlets", t = { 1, 300, 310, 320 }, scroll = 228251, train = 270, spec = "Dragonscale", sq = 3, r = { { 8170, 20 }, { 15412, 25 }, { 14341, 1 } }, out = { 227878, 1 }, oq = 1 },
-    [461690] = { name = "Mastercrafted Shifting Cloak", t = { 1, 320, 330, 340 }, scroll = 228276, train = 300, spec = "Elemental", sq = 4, r = { { 8170, 30 }, { 7082, 12 }, { 12753, 4 }, { 12809, 8 }, { 15407, 4 }, { 14341, 8 } }, out = { 227854, 1 }, oq = 1 },
-    [461692] = { name = "Synthetic Gordok Ogre Suit", t = { 1, 285, 290, 295 }, scroll = 228115, train = 275, sq = 1, r = { { 8170, 4 }, { 14048, 2 }, { 18240, 1 }, { 14341, 1 } }, out = { 227855, 1 }, oq = 1 },
-    [461706] = { name = "Swift Flight Vambraces", t = { 1, 320, 330, 340 }, scroll = 228301, train = 300, sq = 3, r = { { 8170, 12 }, { 18512, 8 }, { 15420, 60 }, { 15407, 4 }, { 14341, 4 } }, out = { 227883, 1 }, oq = 1 },
-    [461720] = { name = "Living Green Dragonscale Breastplate", t = { 1, 280, 290, 300 }, scroll = 228309, train = 260, gone = true, spec = "Dragonscale", sq = 1, r = { { 8170, 20 }, { 15412, 25 }, { 14341, 2 } }, out = { 227879, 1 }, oq = 1 },
-    [461722] = { name = "Devilcore Gauntlets", t = { 1, 310, 320, 330 }, scroll = 228119, train = 290, spec = "Tribal", sq = 3, r = { { 8170, 30 }, { 15417, 8 }, { 14341, 1 }, { 7078, 8 } }, out = { 227848, 1 }, oq = 1 },
-    [461724] = { name = "Devilcore Leggings", t = { 1, 320, 330, 340 }, scroll = 228120, train = 300, spec = "Tribal", sq = 3, r = { { 8170, 30 }, { 15417, 20 }, { 15407, 1 }, { 14341, 1 }, { 7078, 10 } }, out = { 227847, 1 }, oq = 1 },
-    [461754] = { name = "Girdle of Arcane Insight", t = { 1, 320, 330, 340 }, scroll = 228319, train = 300, sq = 3, r = { { 8170, 12 }, { 12804, 12 }, { 15407, 2 }, { 14341, 4 } }, out = { 227882, 1 }, oq = 1 },
     [462227] = { name = "Honed Blue Dragonscale Leggings", t = { 1, 320, 330, 340 }, r = { { 8170, 28 }, { 15415, 36 }, { 15407, 2 }, { 14341, 2 } }, out = { 227874, 1 }, oq = 1 },
-    [1214303] = { name = "Dreamscale Kilt", t = { 1, 320, 330, 340 }, scroll = 234481, train = 310, sq = 1, r = { { 12810, 12 }, { 20381, 6 }, { 12803, 4 }, { 15407, 4 }, { 14227, 6 } }, out = { 234482, 1 }, oq = 1 },
-    [1224615] = { name = "Scarlet Infiltrator's Bandana", t = { 1, 285, 295, 305 }, scroll = 238306, train = 280, sq = 3, r = { { 12938, 1 }, { 12811, 2 }, { 8170, 12 } }, out = { 238272, 1 }, oq = 1 },
-    [1224616] = { name = "Scarlet Infiltrator's Shoulderpads", t = { 1, 285, 295, 305 }, scroll = 238307, train = 280, sq = 3, r = { { 12811, 1 }, { 8170, 10 } }, out = { 238273, 1 }, oq = 1 },
-    [1224617] = { name = "Scarlet Infiltrator's Vest", t = { 1, 285, 295, 305 }, scroll = 238308, train = 280, sq = 3, r = { { 12938, 1 }, { 12811, 1 }, { 8170, 12 } }, out = { 238274, 1 }, oq = 1 },
-    [1224618] = { name = "Scarlet Infiltrator's Bracers", t = { 1, 260, 282, 305 }, scroll = 238309, train = 250, sq = 3, r = { { 8170, 8 } }, out = { 238275, 1 }, oq = 1 },
-    [1224619] = { name = "Scarlet Infiltrator's Gloves", t = { 1, 270, 287, 305 }, scroll = 238310, train = 260, sq = 3, r = { { 12811, 1 }, { 8170, 10 } }, out = { 238276, 1 }, oq = 1 },
-    [1224620] = { name = "Scarlet Infiltrator's Belt", t = { 1, 260, 282, 305 }, scroll = 238311, train = 250, sq = 3, r = { { 12811, 1 }, { 8170, 10 } }, out = { 238277, 1 }, oq = 1 },
-    [1224621] = { name = "Scarlet Infiltrator's Trousers", t = { 1, 280, 292, 305 }, scroll = 238312, train = 270, sq = 3, r = { { 12938, 1 }, { 12811, 1 }, { 8170, 12 } }, out = { 238278, 1 }, oq = 1 },
-    [1224622] = { name = "Scarlet Infiltrator's Shoes", t = { 1, 270, 287, 305 }, scroll = 238313, train = 260, sq = 3, r = { { 12811, 1 }, { 8170, 10 } }, out = { 238279, 1 }, oq = 1 },
-    [1224623] = { name = "Scarlet Huntsman's Coif", t = { 1, 285, 295, 305 }, scroll = 238314, train = 280, sq = 3, r = { { 12938, 1 }, { 12811, 2 }, { 15408, 12 } }, out = { 238280, 1 }, oq = 1 },
-    [1224624] = { name = "Scarlet Huntsman's Pauldrons", t = { 1, 285, 295, 305 }, scroll = 238315, train = 280, sq = 3, r = { { 12811, 1 }, { 15408, 10 } }, out = { 238281, 1 }, oq = 1 },
-    [1224625] = { name = "Scarlet Huntsman's Chain", t = { 1, 285, 295, 305 }, scroll = 238316, train = 280, sq = 3, r = { { 12938, 1 }, { 12811, 1 }, { 15408, 12 } }, out = { 238282, 1 }, oq = 1 },
-    [1224626] = { name = "Scarlet Huntsman's Wristguards", t = { 1, 260, 282, 305 }, scroll = 238317, train = 250, sq = 3, r = { { 15408, 8 } }, out = { 238283, 1 }, oq = 1 },
-    [1224627] = { name = "Scarlet Huntsman's Handguards", t = { 1, 270, 287, 305 }, scroll = 238318, train = 260, sq = 3, r = { { 12811, 1 }, { 15408, 10 } }, out = { 238284, 1 }, oq = 1 },
-    [1224628] = { name = "Scarlet Huntsman's Clasp", t = { 1, 260, 282, 305 }, scroll = 238319, train = 250, sq = 3, r = { { 12811, 1 }, { 15408, 10 } }, out = { 238285, 1 }, oq = 1 },
-    [1224629] = { name = "Scarlet Huntsman's Legguards", t = { 1, 280, 292, 305 }, scroll = 238320, train = 270, sq = 3, r = { { 12938, 1 }, { 12811, 1 }, { 15408, 12 } }, out = { 238286, 1 }, oq = 1 },
-    [1224630] = { name = "Scarlet Huntsman's Boots", t = { 1, 270, 287, 305 }, scroll = 238321, train = 260, sq = 3, r = { { 12811, 1 }, { 15408, 10 } }, out = { 238287, 1 }, oq = 1 },
-    [1226689] = { name = "Scarlet Quiver", t = { 1, 280, 285, 290 }, scroll = 238927, train = 275, sq = 2, r = { { 12811, 1 }, { 8170, 24 }, { 15407, 2 } }, out = { 238925, 1 }, oq = 1 },
-    [1226690] = { name = "Scarlet Ammo Pouch", t = { 1, 280, 285, 290 }, scroll = 238928, train = 275, sq = 2, r = { { 12811, 1 }, { 15408, 24 }, { 15407, 2 } }, out = { 238926, 1 }, oq = 1 },
     [1229432] = { name = "Camp Tent", t = { 1, 20, 20, 20 }, fee = 0, train = 20, r = { { 2318, 5 } }, out = { 279978, 1 }, oq = 1 },
     [1254965] = { name = "Forceful Rugged Armor Kit", t = { 1, 235, 245, 255 }, scroll = 252942, train = 235, scrollPrice = 5500, sq = 2, r = { { 15564, 1 }, { 11176, 2 }, { 9206, 2 }, { 249429, 1 }, { 248824, 1 } }, out = { 252488, 1 }, oq = 2 },
     [1254966] = { name = "Mystic Rugged Armor Kit", t = { 1, 235, 245, 255 }, scroll = 252941, train = 235, sq = 2, favor = 90, favorRep = 6, r = { { 15564, 1 }, { 11176, 2 }, { 13444, 2 }, { 249429, 1 }, { 248824, 1 } }, out = { 252487, 1 }, oq = 2 },
@@ -846,7 +778,6 @@ ES.Data.SellPrices[12803] = 500
 ES.Data.SellPrices[12804] = 2000
 ES.Data.SellPrices[12809] = 10000
 ES.Data.SellPrices[12810] = 500
-ES.Data.SellPrices[12811] = 20000
 ES.Data.SellPrices[13423] = 125
 ES.Data.SellPrices[13444] = 1500
 ES.Data.SellPrices[14044] = 9503
@@ -923,15 +854,8 @@ ES.Data.SellPrices[15420] = 100
 ES.Data.SellPrices[15422] = 500
 ES.Data.SellPrices[15423] = 500
 ES.Data.SellPrices[15564] = 1000
-ES.Data.SellPrices[16982] = 24397
-ES.Data.SellPrices[16983] = 25709
-ES.Data.SellPrices[16984] = 32653
-ES.Data.SellPrices[17010] = 2000
-ES.Data.SellPrices[17011] = 2000
-ES.Data.SellPrices[17012] = 1000
 ES.Data.SellPrices[17721] = 2268
 ES.Data.SellPrices[18238] = 3321
-ES.Data.SellPrices[18251] = 5000
 ES.Data.SellPrices[18504] = 14126
 ES.Data.SellPrices[18506] = 21340
 ES.Data.SellPrices[18508] = 17194
@@ -947,45 +871,10 @@ ES.Data.SellPrices[19048] = 28061
 ES.Data.SellPrices[19049] = 15576
 ES.Data.SellPrices[19052] = 17621
 ES.Data.SellPrices[19058] = 21845
-ES.Data.SellPrices[19149] = 21248
-ES.Data.SellPrices[19157] = 31943
-ES.Data.SellPrices[19162] = 27831
-ES.Data.SellPrices[19163] = 27931
-ES.Data.SellPrices[19685] = 31644
-ES.Data.SellPrices[19686] = 15880
-ES.Data.SellPrices[19687] = 15939
-ES.Data.SellPrices[19688] = 31993
-ES.Data.SellPrices[19689] = 24082
-ES.Data.SellPrices[19726] = 500
-ES.Data.SellPrices[19767] = 2000
-ES.Data.SellPrices[19768] = 2000
 ES.Data.SellPrices[20295] = 31083
 ES.Data.SellPrices[20296] = 12590
-ES.Data.SellPrices[20380] = 57958
-ES.Data.SellPrices[20381] = 5000
-ES.Data.SellPrices[20476] = 16401
-ES.Data.SellPrices[20477] = 16898
-ES.Data.SellPrices[20478] = 33917
-ES.Data.SellPrices[20479] = 34036
-ES.Data.SellPrices[20480] = 17078
-ES.Data.SellPrices[20481] = 17139
-ES.Data.SellPrices[20498] = 1000
-ES.Data.SellPrices[20500] = 2000
-ES.Data.SellPrices[20501] = 2000
 ES.Data.SellPrices[20575] = 743
 ES.Data.SellPrices[21278] = 13212
-ES.Data.SellPrices[22661] = 89377
-ES.Data.SellPrices[22662] = 44851
-ES.Data.SellPrices[22663] = 46175
-ES.Data.SellPrices[22664] = 100642
-ES.Data.SellPrices[22665] = 50516
-ES.Data.SellPrices[22666] = 50712
-ES.Data.SellPrices[22682] = 20000
-ES.Data.SellPrices[22759] = 29190
-ES.Data.SellPrices[22760] = 29302
-ES.Data.SellPrices[22761] = 19607
-ES.Data.SellPrices[213369] = 280
-ES.Data.SellPrices[213379] = 280
 ES.Data.SellPrices[248824] = 750
 ES.Data.SellPrices[248825] = 750
 ES.Data.SellPrices[249409] = 75
@@ -1255,8 +1144,6 @@ ES.Data.ItemNames[12803] = "Living Essence"
 ES.Data.ItemNames[12804] = "Powerful Mojo"
 ES.Data.ItemNames[12809] = "Guardian Stone"
 ES.Data.ItemNames[12810] = "Enchanted Leather"
-ES.Data.ItemNames[12811] = "Righteous Orb"
-ES.Data.ItemNames[12938] = "Blood of Heroes"
 ES.Data.ItemNames[13423] = "Stonescale Oil"
 ES.Data.ItemNames[13444] = "Major Mana Potion"
 ES.Data.ItemNames[14044] = "Cindercloth Cloak"
@@ -1333,16 +1220,9 @@ ES.Data.ItemNames[15420] = "Ironfeather"
 ES.Data.ItemNames[15422] = "Frostsaber Leather"
 ES.Data.ItemNames[15423] = "Chimera Leather"
 ES.Data.ItemNames[15564] = "Rugged Armor Kit"
-ES.Data.ItemNames[16982] = "Corehound Boots"
-ES.Data.ItemNames[16983] = "Molten Helm"
-ES.Data.ItemNames[16984] = "Black Dragonscale Boots"
-ES.Data.ItemNames[17010] = "Fiery Core"
-ES.Data.ItemNames[17011] = "Lava Core"
-ES.Data.ItemNames[17012] = "Core Leather"
 ES.Data.ItemNames[17721] = "Gloves of the Greatfather"
 ES.Data.ItemNames[18238] = "Shadowskin Gloves"
 ES.Data.ItemNames[18240] = "Ogre Tannin"
-ES.Data.ItemNames[18251] = "Core Armor Kit"
 ES.Data.ItemNames[18258] = "Gordok Ogre Suit"
 ES.Data.ItemNames[18504] = "Girdle of Insight"
 ES.Data.ItemNames[18506] = "Mongoose Boots"
@@ -1359,46 +1239,10 @@ ES.Data.ItemNames[19048] = "Heavy Timbermaw Boots"
 ES.Data.ItemNames[19049] = "Timbermaw Brawlers"
 ES.Data.ItemNames[19052] = "Dawn Treaders"
 ES.Data.ItemNames[19058] = "Golden Mantle of the Dawn"
-ES.Data.ItemNames[19149] = "Lava Belt"
-ES.Data.ItemNames[19157] = "Chromatic Gauntlets"
-ES.Data.ItemNames[19162] = "Corehound Belt"
-ES.Data.ItemNames[19163] = "Molten Belt"
-ES.Data.ItemNames[19685] = "Primal Batskin Jerkin"
-ES.Data.ItemNames[19686] = "Primal Batskin Gloves"
-ES.Data.ItemNames[19687] = "Primal Batskin Bracers"
-ES.Data.ItemNames[19688] = "Blood Tiger Breastplate"
-ES.Data.ItemNames[19689] = "Blood Tiger Shoulders"
-ES.Data.ItemNames[19726] = "Bloodvine"
-ES.Data.ItemNames[19767] = "Primal Bat Leather"
-ES.Data.ItemNames[19768] = "Primal Tiger Leather"
 ES.Data.ItemNames[20295] = "Blue Dragonscale Leggings"
 ES.Data.ItemNames[20296] = "Green Dragonscale Gauntlets"
-ES.Data.ItemNames[20380] = "Dreamscale Breastplate"
-ES.Data.ItemNames[20381] = "Dreamscale"
-ES.Data.ItemNames[20476] = "Sandstalker Bracers"
-ES.Data.ItemNames[20477] = "Sandstalker Gauntlets"
-ES.Data.ItemNames[20478] = "Sandstalker Breastplate"
-ES.Data.ItemNames[20479] = "Spitfire Breastplate"
-ES.Data.ItemNames[20480] = "Spitfire Gauntlets"
-ES.Data.ItemNames[20481] = "Spitfire Bracers"
-ES.Data.ItemNames[20498] = "Silithid Chitin"
-ES.Data.ItemNames[20500] = "Light Silithid Carapace"
-ES.Data.ItemNames[20501] = "Heavy Silithid Carapace"
 ES.Data.ItemNames[20575] = "Black Whelp Tunic"
 ES.Data.ItemNames[21278] = "Stormshroud Gloves"
-ES.Data.ItemNames[22661] = "Polar Tunic"
-ES.Data.ItemNames[22662] = "Polar Gloves"
-ES.Data.ItemNames[22663] = "Polar Bracers"
-ES.Data.ItemNames[22664] = "Icy Scale Breastplate"
-ES.Data.ItemNames[22665] = "Icy Scale Bracers"
-ES.Data.ItemNames[22666] = "Icy Scale Gauntlets"
-ES.Data.ItemNames[22682] = "Frozen Rune"
-ES.Data.ItemNames[22759] = "Bramblewood Helm"
-ES.Data.ItemNames[22760] = "Bramblewood Boots"
-ES.Data.ItemNames[22761] = "Bramblewood Belt"
-ES.Data.ItemNames[213369] = "Faintly Glowing Leather"
-ES.Data.ItemNames[213370] = "Irradiated Leather Scraps"
-ES.Data.ItemNames[213379] = "Hyperconductive Arcano-Filament"
 ES.Data.ItemNames[248824] = "Fel Hide"
 ES.Data.ItemNames[248825] = "Fel Leather"
 ES.Data.ItemNames[249409] = "Cerulean Dye"
@@ -1762,12 +1606,8 @@ ES.Data.ItemNames[15776] = "Pattern: Runic Leather Armor"
 ES.Data.ItemNames[15777] = "Pattern: Runic Leather Shoulders"
 ES.Data.ItemNames[15779] = "Pattern: Frostsaber Tunic"
 ES.Data.ItemNames[15781] = "Pattern: Black Dragonscale Leggings"
-ES.Data.ItemNames[17022] = "Pattern: Corehound Boots"
-ES.Data.ItemNames[17023] = "Pattern: Molten Helm"
-ES.Data.ItemNames[17025] = "Pattern: Black Dragonscale Boots"
 ES.Data.ItemNames[17722] = "Pattern: Gloves of the Greatfather"
 ES.Data.ItemNames[18239] = "Pattern: Shadowskin Gloves"
-ES.Data.ItemNames[18252] = "Pattern: Core Armor Kit"
 ES.Data.ItemNames[18514] = "Pattern: Girdle of Insight"
 ES.Data.ItemNames[18515] = "Pattern: Mongoose Boots"
 ES.Data.ItemNames[18516] = "Pattern: Swift Flight Bracers"
@@ -1782,56 +1622,10 @@ ES.Data.ItemNames[19326] = "Pattern: Might of the Timbermaw"
 ES.Data.ItemNames[19327] = "Pattern: Timbermaw Brawlers"
 ES.Data.ItemNames[19328] = "Pattern: Dawn Treaders"
 ES.Data.ItemNames[19329] = "Pattern: Golden Mantle of the Dawn"
-ES.Data.ItemNames[19330] = "Pattern: Lava Belt"
-ES.Data.ItemNames[19331] = "Pattern: Chromatic Gauntlets"
-ES.Data.ItemNames[19332] = "Pattern: Corehound Belt"
-ES.Data.ItemNames[19333] = "Pattern: Molten Belt"
-ES.Data.ItemNames[19769] = "Pattern: Primal Batskin Jerkin"
-ES.Data.ItemNames[19770] = "Pattern: Primal Batskin Gloves"
-ES.Data.ItemNames[19771] = "Pattern: Primal Batskin Bracers"
-ES.Data.ItemNames[19772] = "Pattern: Blood Tiger Breastplate"
-ES.Data.ItemNames[19773] = "Pattern: Blood Tiger Shoulders"
 ES.Data.ItemNames[20253] = "Pattern: Warbear Harness"
 ES.Data.ItemNames[20254] = "Pattern: Warbear Woolies"
 ES.Data.ItemNames[20576] = "Pattern: Black Whelp Tunic"
 ES.Data.ItemNames[21548] = "Pattern: Stormshroud Gloves"
-ES.Data.ItemNames[215152] = "Pattern: Glowing Gneuro-Linked Cowl"
-ES.Data.ItemNames[215367] = "Pattern: Faintly Glowing Leather"
-ES.Data.ItemNames[227898] = "Pattern: Honed Blue Dragonscale Breastplate"
-ES.Data.ItemNames[227899] = "Pattern: Honed Blue Dragonscale Shoulders"
-ES.Data.ItemNames[227900] = "Pattern: Living Green Dragonscale Leggings"
-ES.Data.ItemNames[227902] = "Pattern: Hardened Black Dragonscale Breastplate"
-ES.Data.ItemNames[227903] = "Pattern: Hardened Black Dragonscale Leggings"
-ES.Data.ItemNames[227904] = "Pattern: Hardened Black Dragonscale Shoulders"
-ES.Data.ItemNames[227906] = "Pattern: Masterwork Volcanic Breastplate"
-ES.Data.ItemNames[227907] = "Pattern: Masterwork Volcanic Shoulders"
-ES.Data.ItemNames[227908] = "Pattern: Masterwork Volcanic Leggings"
-ES.Data.ItemNames[227910] = "Pattern: Brilliant Chromatic Cloak"
-ES.Data.ItemNames[228119] = "Pattern: Devilcore Gauntlets"
-ES.Data.ItemNames[228120] = "Pattern: Devilcore Leggings"
-ES.Data.ItemNames[228251] = "Pattern: Living Green Dragonscale Gauntlets"
-ES.Data.ItemNames[228276] = "Pattern: Mastercrafted Shifting Cloak"
-ES.Data.ItemNames[228301] = "Pattern: Swift Flight Vambraces"
-ES.Data.ItemNames[228309] = "Pattern: Living Green Dragonscale Breastplate"
-ES.Data.ItemNames[228319] = "Pattern: Girdle of Arcane Insight"
-ES.Data.ItemNames[238306] = "Pattern: Scarlet Infiltrator's Bandana"
-ES.Data.ItemNames[238307] = "Pattern: Scarlet Infiltrator's Shoulderpads"
-ES.Data.ItemNames[238308] = "Pattern: Scarlet Infiltrator's Vest"
-ES.Data.ItemNames[238309] = "Pattern: Scarlet Infiltrator's Bracers"
-ES.Data.ItemNames[238310] = "Pattern: Scarlet Infiltrator's Gloves"
-ES.Data.ItemNames[238311] = "Pattern: Scarlet Infiltrator's Belt"
-ES.Data.ItemNames[238312] = "Pattern: Scarlet Infiltrator's Trousers"
-ES.Data.ItemNames[238313] = "Pattern: Scarlet Infiltrator's Shoes"
-ES.Data.ItemNames[238314] = "Pattern: Scarlet Huntsman's Coif"
-ES.Data.ItemNames[238315] = "Pattern: Scarlet Huntsman's Pauldrons"
-ES.Data.ItemNames[238316] = "Pattern: Scarlet Huntsman's Chain"
-ES.Data.ItemNames[238317] = "Pattern: Scarlet Huntsman's Wristguards"
-ES.Data.ItemNames[238318] = "Pattern: Scarlet Huntsman's Handguards"
-ES.Data.ItemNames[238319] = "Pattern: Scarlet Huntsman's Clasp"
-ES.Data.ItemNames[238320] = "Pattern: Scarlet Huntsman's Legguards"
-ES.Data.ItemNames[238321] = "Pattern: Scarlet Huntsman's Boots"
-ES.Data.ItemNames[238927] = "Pattern: Scarlet Quiver"
-ES.Data.ItemNames[238928] = "Pattern: Scarlet Ammo Pouch"
 ES.Data.ItemNames[252765] = "Pattern: Brawler's Leather Belt"
 ES.Data.ItemNames[252766] = "Pattern: Trapper's Leather Belt"
 ES.Data.ItemNames[252767] = "Pattern: Defender's Leather Belt"
@@ -2138,15 +1932,6 @@ ES.Data.GatheredBy[15419] = 393
 ES.Data.GatheredBy[15420] = 393
 ES.Data.GatheredBy[15422] = 393
 ES.Data.GatheredBy[15423] = 393
-ES.Data.GatheredBy[17012] = 393
-ES.Data.GatheredBy[19726] = 182
-ES.Data.GatheredBy[19767] = 393
-ES.Data.GatheredBy[19768] = 393
-ES.Data.GatheredBy[20381] = 393
-ES.Data.GatheredBy[20498] = 393
-ES.Data.GatheredBy[20500] = 393
-ES.Data.GatheredBy[20501] = 393
-ES.Data.GatheredBy[213370] = 393
 ES.Data.GatheredBy[248824] = 393
 ES.Data.GatheredBy[248825] = 393
 ES.Data.GatheredBy[249427] = 393

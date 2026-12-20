@@ -154,6 +154,38 @@ test("salir del juego una hora: el tiempo de fuera no cuenta", function()
   expect(saved.ended - saved.started >= 720, "las horas del servidor abarcan el tiempo en marcha")
 end)
 
+test("entrar con otro personaje: la sesión del anterior se para y se guarda, sin el botín del nuevo", function()
+  -- (Bruno 12-20: lo guardado es de la cuenta y la sesión seguía con el otro personaje,
+  -- sumando su botín con la clase y el nivel del primero)
+  local name, guid = UnitName, UnitGUID
+  local ok, err = pcall(function()
+    local cur = Start()
+    local id, first = cur.id, cur.char
+    Wait(900)
+    Loot({ { LINEN, 2 } })
+    local left = NOW
+    -- (sale y entra una hora después con otro personaje)
+    FireEvent("PLAYER_LOGOUT")
+    local db = CraftersJournalDB
+    Wait(3600)
+    UnitName = function() return "Alter" end
+    UnitGUID = function(u) if u == "player" then return "Player-1-00000002" end end
+    Boot(db)
+    expect_eq(Farm.Current(), nil, "la sesión sigue con el otro personaje")
+    local saved = ES.db.farm.sessions[#ES.db.farm.sessions]
+    expect(saved and saved.id == id, "no se guardó la sesión del primero")
+    expect_eq(saved.char, first, "personaje de la sesión guardada")
+    expect_eq(saved.ended, left, "acaba cuando saliste")
+    expect_eq(Farm.Elapsed(saved), 900, "tiempo de la sesión")
+    expect(not saved.left, "se queda la marca de salida")
+    Loot({ { LINEN, 5 } })
+    expect_eq(Act(saved, TANARIS, "mobs").items[LINEN], 2, "el botín del otro personaje se suma")
+    -- (y volver con el mismo personaje sigue la misma sesión: el resto de pruebas de recargar)
+  end)
+  UnitName, UnitGUID = name, guid
+  if not ok then error(err, 0) end
+end)
+
 test("una sesión que quedó en pausa con una versión anterior sigue en marcha al entrar (remove-farm-pause)", function()
   local cur = Start()
   Wait(100)
@@ -1665,7 +1697,7 @@ test("la barra de Farmeo cabe sin solaparse: vistas, orden, nivel e iconos (farm
   expect(gap >= 6, "«Mis farmeos» y los iconos se solapan (hueco %d px)", gap)
   -- La segunda fila: los desplegables y, a la izquierda, buscar con al menos SEARCH_MIN_W
   for _, mode in ipairs({ "spots", "mine" }) do
-    local drops = W(dash.sort) + W(dash.place) + FarmUI.DROP_GAP
+    local drops = W(dash.sort)
     if mode == "spots" then drops = drops + W(dash.level) + W(dash.class) + 2 * FarmUI.DROP_GAP end
     local room = ES.UI.LIST_WIDTH - drops - 10
     expect(room >= FarmUI.SEARCH_MIN_W, "%s: buscar se queda en %d px", mode, room)
@@ -1681,7 +1713,6 @@ test("la barra de Farmeo cabe sin solaparse: vistas, orden, nivel e iconos (farm
     for _, k in ipairs({ "Guerrero", "Paladín", "Cazador", "Pícaro", "Sacerdote", "Chamán", "Mago", "Brujo", "Druida" }) do
       Fits(T(k), FarmUI.CLASS_W, 16) -- (con el icono)
     end
-    for _, k in ipairs({ "Todos los sitios", "Mundo abierto", "Mazmorras" }) do Fits(T(k), FarmUI.PLACE_W) end
   end
   -- Y el texto de las vistas cabe en su botón en todos los idiomas (unos 6,5 px por letra, con «(99)»)
   for _, lang in ipairs({ "es", "en", "de", "fr", "ru" }) do
@@ -2617,9 +2648,9 @@ test("orden por fecha en Mis farmeos: tu sesión más reciente primero, y el sel
   local dash = ES:GetMainFrame().pages.farm.dash
   dash.mine:GetScript("OnClick")(dash.mine)
   expect(dash.sort:IsShown(), "sin selector en Mis farmeos")
-  -- (farm-filters) sin Nivel ni Clase en Mis farmeos: el Sitio, pegado al orden, sin hueco
+  -- (farm-filters) sin Nivel ni Clase en Mis farmeos: buscar, pegado al orden, sin hueco
   expect(not dash.level:IsShown() and not dash.class:IsShown(), "sin nivel ni clase en Mis farmeos")
-  expect_eq(rawget(dash.place, "_points")[1][2], dash.sort, "el sitio, pegado al orden (sin selector de nivel)")
+  expect_eq(rawget(dash.search, "_points")[2][2], dash.sort, "buscar, pegado al orden (sin selector de nivel)")
   dash.spots:GetScript("OnClick")(dash.spots)
 end)
 
@@ -5483,17 +5514,25 @@ test("buscar objeto: quedan los spots donde cae, el objeto primero; sin mayúscu
   ResetFilters()
 end)
 
-test("la pestaña: clase por defecto la tuya si hay clases; el desplegable con las 9 clases, su icono y su nombre (farm-filters)", function()
+test("la pestaña: clase por defecto todas, aunque haya clases; el desplegable con las 9 clases, su icono y su nombre (farm-filters, farm-class-all)", function()
   ClassCommunity()
   ResetFilters()
   FarmUI.view.bracket = 0
   local old = CLASS
   CLASS = "ROGUE"
-  expect_eq(FarmUI.Class(), "ROGUE", "la tuya")
+  -- (farm-class-all, Bruno 12-20) sin elegir, todas: no la de tu personaje (como la web)
+  expect_eq(FarmUI.Class(), nil, "por defecto, todas aunque seas pícaro")
   OpenPage("farm")
   local dash = ES:GetMainFrame().pages.farm.dash
-  expect(dash.class:IsShown() and dash.place:IsShown() and dash.search:IsShown(), "la segunda fila")
-  expect(dash.class.text:GetText():find("Pícaro", 1, true), "dice tu clase: %s", dash.class.text:GetText())
+  expect(dash.class:IsShown() and dash.search:IsShown(), "la segunda fila")
+  expect_eq(dash.class.text:GetText(), "Todas las clases", "el botón, por defecto")
+  expect_eq(#FarmUI.Spots(), 2, "por defecto, todos")
+  -- Elegir pícaro: solo los suyos
+  for _, b in ipairs(dash.classMenu.options) do
+    if b.value == "ROGUE" then b:GetScript("OnClick")(b) end
+  end
+  expect_eq(FarmUI.Class(), "ROGUE", "elegida")
+  expect(dash.class.text:GetText():find("Pícaro", 1, true), "dice la clase: %s", dash.class.text:GetText())
   expect(dash.class.text:GetText():find("UI-CHARACTERCREATE-CLASSES", 1, true), "con su icono")
   expect_eq(#FarmUI.Spots(), 1, "solo los de pícaro")
   expect_eq(#dash.classMenu.options, 10, "todas y las 9")
@@ -5526,12 +5565,47 @@ test("la pestaña: clase por defecto la tuya si hay clases; el desplegable con l
   FarmUI.view.class = nil
   expect_eq(FarmUI.Class(), nil, "sin clases: todas")
   CLASS = old
-  for _, k in ipairs({ "Todas las clases", "Clase", "Sitio", "Mundo abierto", "Mazmorras", "Todos los sitios", "Buscar objeto…",
-    "Buscar objeto", "Escribe parte de su nombre: quedan los spots donde cae.", "Ningún spot donde caiga «%s» con estos filtros.",
+  for _, k in ipairs({ "Todas las clases", "Clase", "Buscar objeto o zona…",
+    "Buscar objeto o zona", "Escribe parte del nombre de un objeto o de una zona.", "Ningún spot con «%s» con estos filtros.",
     "Ningún spot de %s con estos filtros. Prueba con «Todas las clases».", "Ningún spot de mazmorra todavía.",
-    "Los spots que ha farmeado esa clase. Empieza en la tuya.", "En el mundo abierto o dentro de una mazmorra." }) do
+    "Los spots que ha farmeado esa clase." }) do
     for _, lang in ipairs({ "en", "de", "fr", "ru" }) do expect(ES.Locales[lang][k], "falta «%s» en %s", k, lang) end
   end
+  ResetFilters()
+end)
+
+test("pintar la pestaña lee el archivo de la comunidad una vez y cada precio una vez (farm-perf)", function()
+  -- (Bruno 12-20: «por qué hay problemas de rendimiento en el farmeo») Cada FarmData.Read comprobaba
+  -- todo el archivo y pintar la pestaña lo pedía unas 7 veces (Spots, el contador, HasClasses...)
+  ClassCommunity()
+  ResetFilters()
+  FarmUI.view.bracket = 0
+  local real = CraftersJournalCommunity
+  local reads = 0
+  CraftersJournalCommunity = setmetatable({}, { __index = function(_, k)
+    if k == "farms" then reads = reads + 1 end
+    return real[k]
+  end })
+  OpenPage("farm")
+  expect(#FarmUI.Spots() == 2, "los dos spots")
+  reads = 0
+  ES:RenderFarm()
+  local one = reads
+  reads = 0
+  ES:RenderFarm()
+  expect_eq(reads, one, "lo mismo en cada pintado")
+  expect(one > 0 and one <= 2, "una lectura por pintado (2 accesos a farms): %d", one)
+  -- Dentro de un lote, lo mismo; fuera, se vuelve a leer (las pruebas y la app cambian el archivo)
+  ES.FarmData.Batch(function()
+    expect(ES.FarmData.Read() == ES.FarmData.Read(), "en el lote, la misma lectura")
+    expect(ES.Farm.valueMemo, "en el lote, los precios recordados")
+  end)
+  expect(ES.FarmData.Read() ~= ES.FarmData.Read(), "fuera del lote, cada vez")
+  expect_eq(ES.Farm.valueMemo, nil, "fuera del lote, sin recordar precios")
+  -- Un error dentro del lote no lo deja abierto
+  expect(not pcall(ES.FarmData.Batch, function() error("x") end), "el error sale")
+  expect(ES.FarmData.Read() ~= ES.FarmData.Read() and ES.Farm.valueMemo == nil, "y el lote se cierra")
+  CraftersJournalCommunity = real
   ResetFilters()
 end)
 
@@ -5564,19 +5638,18 @@ test("tarjeta: los iconos de las clases que lo farmean y sus nombres en el toolt
   ResetFilters()
 end)
 
-test("sitio y buscar en la pestaña; el icono «Mazmorra» ya no está en las actividades (farm-filters)", function()
+test("buscar en la pestaña; «Mazmorra» no es una actividad y ya no hay desplegable «Sitio» (farm-filters, farm-no-place-dropdown)", function()
   ClassCommunity()
   ResetFilters()
   FarmUI.view.class = "all"
   OpenPage("farm")
   local dash = ES:GetMainFrame().pages.farm.dash
   for _, b in ipairs(dash.filters) do expect(b.activity ~= "dungeon", "el icono de Mazmorra sigue en las actividades") end
-  dash.placeMenu.options[3]:GetScript("OnClick")(dash.placeMenu.options[3])
-  expect_eq(FarmUI.view.place, "dungeon", "mazmorras")
-  expect_eq(dash.place.text:GetText(), "Mazmorras", "el botón")
-  expect_eq(#FarmUI.Spots(), 1, "una mazmorra")
-  dash.placeMenu.options[1]:GetScript("OnClick")(dash.placeMenu.options[1])
-  expect_eq(FarmUI.view.place, nil, "todos")
+  -- (Bruno 12-20) con el icono de Mazmorra en la fila, el desplegable «Sitio» sobraba
+  expect(dash.place == nil and dash.placeMenu == nil, "sigue el desplegable «Sitio»")
+  for _, k in ipairs({ "Sitio", "Mundo abierto", "Todos los sitios", "En el mundo abierto o dentro de una mazmorra." }) do
+    expect(not ES.Locales.en[k], "sobra la clave «%s»", k)
+  end
   -- Buscar: escribir filtra y el objeto sale con el marco dorado
   dash.search:SetText("light leather")
   dash.search:GetScript("OnTextChanged")(dash.search)
@@ -5635,5 +5708,117 @@ test("A3: un farmeo de mazmorra de la comunidad (mapID negativo) se lee (farm-fi
   expect_eq(#ES.FarmData.Read().farms, 1, "se lee")
   c.farms[1].mapID = -209.5
   expect_eq(#ES.FarmData.Read().farms, 0, "con decimales, no")
+  ResetFilters()
+end)
+
+---------------------------------------------------------------------------
+-- (Bruno 12-20) Arreglos de la pestaña: marcos que parpadeaban, dinero cortado en el visor,
+-- el icono «Mazmorra» y buscar por zona
+---------------------------------------------------------------------------
+test("los marcos de calidad no vuelven al gris si el juego olvida un objeto un momento (farm-quality-flicker)", function()
+  ResetFilters()
+  Prices()
+  Community(1)
+  local key = (TANARIS + 1) .. ":skinning"
+  OpenPage("farm")
+  local page = ES:GetMainFrame().pages.farm
+  local card = expect(Card(key), "sin tarjeta")
+  if not card then return end
+  local b = card.items[1]
+  rawset(b.border, "SetColorTexture", function(self, r, g, bl, a) rawset(self, "_color", { r, g, bl, a }) end)
+  local function Color() local t = rawget(b.border, "_color") or {} return table.concat(t, ",") end
+  local quality = select(2, ES:GetItemData(b.itemID))
+  if not expect(quality ~= nil, "el objeto de prueba no tiene calidad") then return end
+  ES:RenderFarm()
+  local before = Color()
+  expect(before ~= "" and before ~= "0.4,0.4,0.4,0.9", "con su color de calidad: %s", before)
+  -- Tras un escaneo de la AH el cliente olvida el objeto: GetItemInfo da nil un rato
+  local real = ES.GetItemData
+  ES.GetItemData = function(self, id) if id == b.itemID then return nil, nil, nil end return real(self, id) end
+  ES:RenderFarm()
+  ES.GetItemData = real
+  expect_eq(Color(), before, "el marco sigue con su color")
+  expect(not (page.pendingItemIDs and page.pendingItemIDs[b.itemID]), "no se queda esperándolo (no se repinta sin parar)")
+  expect_eq(FarmUI.ItemQuality(b.itemID), quality, "la calidad recordada")
+  ResetFilters()
+end)
+
+test("visor: el dinero por hora de «Monedas recogidas» y «Total» no se corta (farm-run-money-cut)", function()
+  ResetFilters()
+  Prices()
+  -- 1 016 023 cobre por hora: «101 oro 60 plata», lo de la captura de Bruno
+  WithSamples({ RawSample(1, 1016023, 0, { seconds = 3600, money = 1016023, items = { { LIGHT_LEATHER, 60, 60 } } }), RawSample(2, 1, 0) })
+  FarmUI.OpenDetail((TANARIS + 1) .. ":skinning")
+  OpenPage("farm")
+  local d = ES:GetMainFrame().pages.farm.detail
+  FarmUI.RunIndex(1)
+  local cols = FarmUI.RunCols(ES.UI.LIST_WIDTH - 8)
+  local function Fits(row, what)
+    local fs = row.cols[3]
+    local text = fs:GetText()
+    -- (unos 6 px por letra; cada icono de moneda, como 2 letras: GetTextWidth de wow.lua)
+    local plain = text:gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", ""):gsub("|T.-|t", "WW")
+    local w = select(2, plain:gsub("[^\128-\191]", "")) * 6
+    expect(rawget(fs, "_width") >= w, "%s: «%s» (%d px) no cabe en %d px", what, text, w, rawget(fs, "_width"))
+    expect(rawget(fs, "_width") > cols[3][2], "%s: sigue en el ancho de una cifra", what)
+  end
+  local money
+  for _, row in ipairs(d.runRows) do if row:IsShown() and row.cols[1]:GetText() == "Monedas recogidas" then money = row end end
+  if expect(money, "fila «Monedas recogidas»") then
+    Fits(money, "monedas")
+    expect_eq(money.cols[2]:GetText(), "", "sin «—» en la cantidad: ahí va el dinero")
+  end
+  local total = d.runTotals and d.runTotals[1]
+  if expect(total and total:IsShown(), "fila «Total»") then Fits(total, "total") end
+  -- Las filas de objetos siguen con su columna de cifra
+  for _, row in ipairs(d.runRows) do
+    if row:IsShown() and row.itemID then expect_eq(rawget(row.cols[3], "_width"), cols[3][2], "la cifra del objeto") end
+  end
+  FarmUI.CloseDetail()
+  ResetFilters()
+end)
+
+test("el icono «Mazmorra» en la fila de filtros: solo mazmorras, otro clic todos los sitios (farm-dungeon-icon)", function()
+  ClassCommunity()
+  ResetFilters()
+  FarmUI.view.class = "all"
+  OpenPage("farm")
+  local dash = ES:GetMainFrame().pages.farm.dash
+  local icon
+  for _, b in ipairs(dash.filters) do if b.place == "dungeon" then icon = b end end
+  if not expect(icon, "sin el icono de Mazmorra") then return end
+  expect_eq(icon.activity, nil, "no es una actividad")
+  expect_eq(dash.filters[1], icon, "a la derecha del todo")
+  ResetTooltip()
+  icon:GetScript("OnEnter")(icon)
+  local tip = table.concat(TOOLTIP, "\n") .. tostring(rawget(GameTooltip, "_text"))
+  expect(tip:find("Mazmorra", 1, true), "su nombre: %s", tip)
+  icon:GetScript("OnClick")(icon)
+  expect_eq(FarmUI.view.place, "dungeon", "solo mazmorras")
+  expect_eq(#FarmUI.Spots(), 1, "una mazmorra")
+  expect_eq(FarmUI.view.activity, nil, "las actividades, sin tocar")
+  icon:GetScript("OnClick")(icon)
+  expect_eq(FarmUI.view.place, nil, "otro clic: todos los sitios")
+  expect_eq(#FarmUI.Spots(), 2, "los dos")
+  ResetFilters()
+end)
+
+test("buscar por zona: «hyjal» deja los spots de esa zona, sin marcar objetos (farm-zone-search)", function()
+  ClassCommunity()
+  ResetFilters()
+  FarmUI.view.class = "all"
+  SetMapInfo(TANARIS + 1, "Mount Hyjal")
+  local spots = ES.FarmData.Spots({ source = "community", search = "hyjal" })
+  expect_eq(#spots, 1, "solo el de Mount Hyjal")
+  expect_eq(spots[1] and spots[1].mapID, TANARIS + 1, "ese")
+  expect_eq(spots[1] and spots[1].match, nil, "sin objetos marcados")
+  -- Las mazmorras, por su nombre (Data/Dungeons.lua)
+  local zf = ES.FarmData.Spots({ source = "community", search = "farrak" })
+  expect_eq(#zf, 1, "Zul'Farrak")
+  expect_eq(zf[1] and zf[1].mapID, -209, "la mazmorra")
+  -- Y los objetos siguen igual
+  expect_eq(#ES.FarmData.Spots({ source = "community", search = "light leather" }), 2, "por objeto, los dos")
+  expect_eq(#ES.FarmData.Spots({ source = "community", search = "zzz" }), 0, "nada")
+  MAP_INFO[TANARIS + 1] = nil
   ResetFilters()
 end)

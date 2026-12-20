@@ -42,14 +42,19 @@ ES.APP_HINT = { icon = "Interface\\Icons\\INV_Misc_Spyglass_03", top = true, tit
   image = { file = SHOTS .. "App", w = 1531, h = 1024 } }
 ES.WHATS_NEW = {
   {
+    version = "0.80.5",
+    items = {
+      { icon = "Interface\\Icons\\INV_Misc_Coin_02", top = true, title = "Ganar dinero: tu mínimo, en oro",
+        text = "Vuelve el beneficio mínimo por receta en oro, como antes (50s por defecto): ya no salen 40 pociones para ganar unas platas. Cada receta fabrica 10 como mucho, y el tope de lo que inviertes sigue igual." },
+    },
+  },
+  {
     version = "0.80.0",
     items = {
       { icon = "Interface\\Icons\\INV_Misc_Coin_02", top = true, title = "Ganar dinero, con lotes que merecen la pena",
-        text = "Cada receta del lote fabrica una parte de lo que de verdad se vende al día en tu AH, no 10 fijas, y con «Invertir como mucho» el lote sigue añadiendo recetas mientras quede oro." },
+        text = "Con «Invertir como mucho», el lote sigue añadiendo recetas mientras quede oro, y no se para en 8." },
       { icon = "Interface\\Icons\\Trade_Alchemy", title = "Tus profesiones, como filtros",
         text = "Bajo el título de Ganar dinero están los iconos de tus profesiones: un clic apaga una (en gris) y Ganar dinero deja de usarla; otro clic la vuelve a encender." },
-      { icon = "Interface\\Icons\\INV_Misc_Note_01", title = "Por qué no sale una receta",
-        text = "«Tus recetas, de más a menos beneficio» lista todas las que sabes fuera del lote con lo que deja cada una y por qué no entra: pierde dinero, no llega a tu mínimo, no aguanta con los precios de siempre… y si hoy está muy por debajo de lo habitual." },
       { icon = "Interface\\Icons\\INV_Misc_Bag_10", title = "Farmeo: los raros ya suman",
         text = "Lo que cayó pocas veces cuenta en tu oro por hora (sigue marcado como raro, con cuánto aporta), y tus sesiones guardan el precio de vendedor de cada objeto: lo gris y lo que se vende al vendedor de las mazmorras vale lo que es." },
     },

@@ -1,0 +1,402 @@
+# Pergaminos de receta que no se consiguen en WoW Forever (spec remove-unavailable-recipes).
+# Fuentes (2026-12-20): lista de recetas de cada profesiÃ³n en Wowhead Forever (dataEnv 16: si existe,
+# su estado y su fuente), pÃ¡ginas de PNJ (Lokhtos Darkbargainer y Rin'wosho the Trader no venden nada) y
+# el roadmap de Forever (sin Molten Core, Zul'Gurub, Ahn'Qiraj ni Naxxramas; Onyxia sÃ­, desde el 9-12).
+# gen_profession.py no usa estos pergaminos: una receta que solo se aprendÃ­a con uno de ellos (sin instructor
+# ni Merchant's Favor) sale de los datos; si tiene otro pergamino que sÃ­ existe, usa ese.
+item,profession,recipe,group,evidence
+234278,?,Smelt Obsidian-Infused Thorium Bar,sod,Season of Discovery: no existe en Wowhead Forever
+18257,Alchemy,Major Rejuvenation Potion,mc,"BotÃ­n de Molten Core, que no estÃ¡ en Forever"
+210709,Alchemy,Elixir of Coalesced Regret,sod,Season of Discovery: no existe en Wowhead Forever
+215163,Alchemy,Mildly Irradiated Rejuvenation Potion,sod,Season of Discovery: en el cliente pero sin confirmar en Wowhead Forever
+215433,Alchemy,Insulating Gniodine,sod,Season of Discovery: en el cliente pero sin confirmar en Wowhead Forever
+215434,Alchemy,Insulating Gniodine,sod,Season of Discovery: en el cliente pero sin confirmar en Wowhead Forever
+217399,Alchemy,Lesser Arcane Elixir,sod,Season of Discovery: no existe en Wowhead Forever
+234252,Alchemy,Flask of Unyielding Sorrow,sod,Season of Discovery: no existe en Wowhead Forever
+234253,Alchemy,Flask of Ancient Knowledge,sod,Season of Discovery: no existe en Wowhead Forever
+234255,Alchemy,Flask of the Old Gods,sod,Season of Discovery: no existe en Wowhead Forever
+234256,Alchemy,Flask of Madness,sod,Season of Discovery: no existe en Wowhead Forever
+234257,Alchemy,Elixir of the Honey Badger,sod,Season of Discovery: no existe en Wowhead Forever
+234258,Alchemy,Elixir of the Mage-Lord,sod,Season of Discovery: no existe en Wowhead Forever
+234259,Alchemy,Elixir of the Ironside,sod,Season of Discovery: no existe en Wowhead Forever
+234260,Alchemy,Elixir of Alacrity,sod,Season of Discovery: no existe en Wowhead Forever
+20761,Alchemy,Transmute: Elemental Fire,thorium,Lokhtos Darkbargainer (Hermandad del Torio): en Wowhead Forever no vende nada y el pergamino no tiene fuente
+20011,Alchemy,Mageblood Elixir,zandalar,"Rin'wosho the Trader (Tribu Zandalar, sin Zul'Gurub): en Wowhead Forever no vende nada y el pergamino no tiene fuente"
+20012,Alchemy,Greater Dreamless Sleep Potion,zandalar,"Rin'wosho the Trader (Tribu Zandalar, sin Zul'Gurub): en Wowhead Forever no vende nada y el pergamino no tiene fuente"
+20013,Alchemy,Living Action Potion,zandalar,"Rin'wosho the Trader (Tribu Zandalar, sin Zul'Gurub): en Wowhead Forever no vende nada y el pergamino no tiene fuente"
+20014,Alchemy,Major Troll's Blood Elixir,zandalar,"Rin'wosho the Trader (Tribu Zandalar, sin Zul'Gurub): en Wowhead Forever no vende nada y el pergamino no tiene fuente"
+22209,Blacksmithing,Heavy Obsidian Belt,aq,"BotÃ­n de Ahn'Qiraj (AQ20/AQ40), que no estÃ¡ en Forever"
+22214,Blacksmithing,Light Obsidian Belt,aq,"BotÃ­n de Ahn'Qiraj (AQ20/AQ40), que no estÃ¡ en Forever"
+22219,Blacksmithing,Jagged Obsidian Shield,aq,"BotÃ­n de Ahn'Qiraj (AQ20/AQ40), que no estÃ¡ en Forever"
+22220,Blacksmithing,Black Grasp of the Destroyer,aq,"BotÃ­n de Ahn'Qiraj (AQ20/AQ40), que no estÃ¡ en Forever"
+22221,Blacksmithing,Obsidian Mail Tunic,aq,"BotÃ­n de Ahn'Qiraj (AQ20/AQ40), que no estÃ¡ en Forever"
+22222,Blacksmithing,Thick Obsidian Breastplate,aq,"BotÃ­n de Ahn'Qiraj (AQ20/AQ40), que no estÃ¡ en Forever"
+22766,Blacksmithing,Ironvine Breastplate,cenarion,"CÃ­rculo Cenarion de Classic (Aendel Windspear, Vargus): en Forever venden otras recetas y el pergamino no existe en Wowhead Forever"
+22767,Blacksmithing,Ironvine Gloves,cenarion,"CÃ­rculo Cenarion de Classic (Aendel Windspear, Vargus): en Forever venden otras recetas y el pergamino no existe en Wowhead Forever"
+22768,Blacksmithing,Ironvine Belt,cenarion,"CÃ­rculo Cenarion de Classic (Aendel Windspear, Vargus): en Forever venden otras recetas y el pergamino no existe en Wowhead Forever"
+18264,Blacksmithing,Elemental Sharpening Stone,mc,"BotÃ­n de Molten Core, que no estÃ¡ en Forever"
+22703,Blacksmithing,Icebane Breastplate,naxx,"BotÃ­n de Naxxramas, que no estÃ¡ en Forever"
+22704,Blacksmithing,Icebane Gauntlets,naxx,"BotÃ­n de Naxxramas, que no estÃ¡ en Forever"
+22705,Blacksmithing,Icebane Bracers,naxx,"BotÃ­n de Naxxramas, que no estÃ¡ en Forever"
+210779,Blacksmithing,Mantle of the Second War,sod,Season of Discovery: no existe en Wowhead Forever
+211846,Blacksmithing,Blackfathom Sharpening Stone,sod,Season of Discovery: no existe en Wowhead Forever
+215155,Blacksmithing,Tempered Interference-Negating Helmet,sod,Season of Discovery: sin fuente en Wowhead Forever
+215383,Blacksmithing,Reflective Truesilver Braincage,sod,Season of Discovery: en el cliente pero sin confirmar en Wowhead Forever
+215384,Blacksmithing,Low-Background Truesilver Plates,sod,Season of Discovery: en el cliente pero sin confirmar en Wowhead Forever
+217274,Blacksmithing,Golden Scale Gauntlets,sod,Season of Discovery: no existe en Wowhead Forever
+217276,Blacksmithing,Golden Scale Boots,sod,Season of Discovery: no existe en Wowhead Forever
+217278,Blacksmithing,Golden Scale Cuirass,sod,Season of Discovery: no existe en Wowhead Forever
+217280,Blacksmithing,Golden Scale Coif,sod,Season of Discovery: no existe en Wowhead Forever
+217282,Blacksmithing,Moonsteel Broadsword,sod,Season of Discovery: no existe en Wowhead Forever
+217284,Blacksmithing,Golden Scale Shoulders,sod,Season of Discovery: no existe en Wowhead Forever
+217286,Blacksmithing,Golden Scale Leggings,sod,Season of Discovery: no existe en Wowhead Forever
+227727,Blacksmithing,Sulfuron Hammer,sod,Season of Discovery: no existe en Wowhead Forever
+227891,Blacksmithing,Dawnbringer Shoulders,sod,Season of Discovery: no existe en Wowhead Forever
+227892,Blacksmithing,Gloves of the Dawn,sod,Season of Discovery: no existe en Wowhead Forever
+227893,Blacksmithing,Girdle of the Dawn,sod,Season of Discovery: no existe en Wowhead Forever
+227901,Blacksmithing,Tempered Dark Iron Plate,sod,Season of Discovery: no existe en Wowhead Forever
+227905,Blacksmithing,Skyrider's Masterwork Stormhammer,sod,Season of Discovery: no existe en Wowhead Forever
+227909,Blacksmithing,Fiery Plate Gauntlets of the Hidden Technique,sod,Season of Discovery: no existe en Wowhead Forever
+228114,Blacksmithing,Refined Arcanite Reaper,sod,Season of Discovery: no existe en Wowhead Forever
+228117,Blacksmithing,Refined Arcanite Champion,sod,Season of Discovery: no existe en Wowhead Forever
+228118,Blacksmithing,Stronghold Gauntlets,sod,Season of Discovery: en el cliente pero sin confirmar en Wowhead Forever
+228250,Blacksmithing,Stronger-hold Gauntlets,sod,Season of Discovery: no existe en Wowhead Forever
+228305,Blacksmithing,Refined Hammer of the Titans,sod,Season of Discovery: no existe en Wowhead Forever
+228306,Blacksmithing,Desecration,sod,Season of Discovery: no existe en Wowhead Forever
+228307,Blacksmithing,Deadly Heartseeker,sod,Season of Discovery: no existe en Wowhead Forever
+228308,Blacksmithing,Tranquility,sod,Season of Discovery: no existe en Wowhead Forever
+228310,Blacksmithing,Hardened Frostguard,sod,Season of Discovery: no existe en Wowhead Forever
+228311,Blacksmithing,Finely-Enchanted Battlehammer,sod,Season of Discovery: no existe en Wowhead Forever
+228312,Blacksmithing,Invincible Mail,sod,Season of Discovery: no existe en Wowhead Forever
+228313,Blacksmithing,Tempest Gauntlets,sod,Season of Discovery: no existe en Wowhead Forever
+228314,Blacksmithing,Warcrest of the Great Chief,sod,Season of Discovery: no existe en Wowhead Forever
+228315,Blacksmithing,Sageblade of the Archmagus,sod,Season of Discovery: no existe en Wowhead Forever
+234085,Blacksmithing,Black Grasp of the Destroyer,sod,Season of Discovery: no existe en Wowhead Forever
+234220,Blacksmithing,Razorspike Headcage,sod,Season of Discovery: no existe en Wowhead Forever
+234221,Blacksmithing,Razorspike Shoulderplate,sod,Season of Discovery: no existe en Wowhead Forever
+234222,Blacksmithing,Razorspike Battleplate,sod,Season of Discovery: no existe en Wowhead Forever
+234223,Blacksmithing,Obsidian Reaver,sod,Season of Discovery: no existe en Wowhead Forever
+234224,Blacksmithing,Obsidian Champion,sod,Season of Discovery: no existe en Wowhead Forever
+234225,Blacksmithing,Obsidian Destroyer,sod,Season of Discovery: no existe en Wowhead Forever
+234226,Blacksmithing,Obsidian Stormhammer,sod,Season of Discovery: no existe en Wowhead Forever
+234227,Blacksmithing,Obsidian Sageblade,sod,Season of Discovery: no existe en Wowhead Forever
+234228,Blacksmithing,Obsidian Defender,sod,Season of Discovery: no existe en Wowhead Forever
+234279,Blacksmithing,Obsidian Grinding Stone,sod,Season of Discovery: no existe en Wowhead Forever
+234289,Blacksmithing,Ironvine Belt,sod,Season of Discovery: no existe en Wowhead Forever
+234291,Blacksmithing,Ironvine Gloves,sod,Season of Discovery: no existe en Wowhead Forever
+234293,Blacksmithing,Ironvine Breastplate,sod,Season of Discovery: no existe en Wowhead Forever
+234320,Blacksmithing,Heavy Obsidian Belt,sod,Season of Discovery: no existe en Wowhead Forever
+234322,Blacksmithing,Light Obsidian Belt,sod,Season of Discovery: no existe en Wowhead Forever
+234429,Blacksmithing,Obsidian Heartseeker,sod,Season of Discovery: no existe en Wowhead Forever
+234458,Blacksmithing,Jagged Obsidian Shield,sod,Season of Discovery: no existe en Wowhead Forever
+234461,Blacksmithing,Obsidian Mail Tunic,sod,Season of Discovery: no existe en Wowhead Forever
+234488,Blacksmithing,Dreamscale Visor,sod,Season of Discovery: no existe en Wowhead Forever
+235039,Blacksmithing,Thick Obsidian Breastplate,sod,Season of Discovery: no existe en Wowhead Forever
+238322,Blacksmithing,Scarlet Soldier's Helmet,sod,Season of Discovery: no existe en Wowhead Forever
+238323,Blacksmithing,Scarlet Soldier's Spaulders,sod,Season of Discovery: no existe en Wowhead Forever
+238324,Blacksmithing,Scarlet Soldier's Chestplate,sod,Season of Discovery: no existe en Wowhead Forever
+238325,Blacksmithing,Scarlet Soldier's Protectors,sod,Season of Discovery: no existe en Wowhead Forever
+238326,Blacksmithing,Scarlet Soldier's Grips,sod,Season of Discovery: en el cliente pero sin confirmar en Wowhead Forever
+238327,Blacksmithing,Scarlet Soldier's Waistguard,sod,Season of Discovery: en el cliente pero sin confirmar en Wowhead Forever
+238328,Blacksmithing,Scarlet Soldier's Legplates,sod,Season of Discovery: en el cliente pero sin confirmar en Wowhead Forever
+238329,Blacksmithing,Scarlet Soldier's Stompers,sod,Season of Discovery: en el cliente pero sin confirmar en Wowhead Forever
+250390,Blacksmithing,Scarlet Soldier's Grips,sod,Receta de Season of Discovery: este pergamino no existe en Wowhead Forever
+250391,Blacksmithing,Scarlet Soldier's Waistguard,sod,Receta de Season of Discovery: este pergamino no existe en Wowhead Forever
+250392,Blacksmithing,Scarlet Soldier's Legplates,sod,Receta de Season of Discovery: este pergamino no existe en Wowhead Forever
+250393,Blacksmithing,Scarlet Soldier's Stompers,sod,Receta de Season of Discovery: este pergamino no existe en Wowhead Forever
+17049,Blacksmithing,Fiery Chain Girdle,thorium,Lokhtos Darkbargainer (Hermandad del Torio): en Wowhead Forever no vende nada y el pergamino no tiene fuente
+17051,Blacksmithing,Dark Iron Bracers,thorium,Lokhtos Darkbargainer (Hermandad del Torio): en Wowhead Forever no vende nada y el pergamino no tiene fuente
+17052,Blacksmithing,Dark Iron Leggings,thorium,Lokhtos Darkbargainer (Hermandad del Torio): en Wowhead Forever no vende nada y el pergamino no tiene fuente
+17053,Blacksmithing,Fiery Chain Shoulders,thorium,Lokhtos Darkbargainer (Hermandad del Torio): en Wowhead Forever no vende nada y el pergamino no tiene fuente
+17059,Blacksmithing,Dark Iron Reaver,thorium,Lokhtos Darkbargainer (Hermandad del Torio): en Wowhead Forever no vende nada y el pergamino no tiene fuente
+17060,Blacksmithing,Dark Iron Destroyer,thorium,Lokhtos Darkbargainer (Hermandad del Torio): en Wowhead Forever no vende nada y el pergamino no tiene fuente
+19206,Blacksmithing,Dark Iron Helm,thorium,Lokhtos Darkbargainer (Hermandad del Torio): en Wowhead Forever no vende nada y el pergamino no tiene fuente
+19207,Blacksmithing,Dark Iron Gauntlets,thorium,Lokhtos Darkbargainer (Hermandad del Torio): en Wowhead Forever no vende nada y el pergamino no tiene fuente
+19208,Blacksmithing,Black Amnesty,thorium,Lokhtos Darkbargainer (Hermandad del Torio): en Wowhead Forever no vende nada y el pergamino no tiene fuente
+19209,Blacksmithing,Blackfury,thorium,Lokhtos Darkbargainer (Hermandad del Torio): en Wowhead Forever no vende nada y el pergamino no tiene fuente
+19210,Blacksmithing,Ebon Hand,thorium,Lokhtos Darkbargainer (Hermandad del Torio): en Wowhead Forever no vende nada y el pergamino no tiene fuente
+19211,Blacksmithing,Blackguard,thorium,Lokhtos Darkbargainer (Hermandad del Torio): en Wowhead Forever no vende nada y el pergamino no tiene fuente
+19212,Blacksmithing,Nightfall,thorium,Lokhtos Darkbargainer (Hermandad del Torio): en Wowhead Forever no vende nada y el pergamino no tiene fuente
+20040,Blacksmithing,Dark Iron Boots,thorium,Lokhtos Darkbargainer (Hermandad del Torio): en Wowhead Forever no vende nada y el pergamino no tiene fuente
+19776,Blacksmithing,Bloodsoul Breastplate,zandalar,"Rin'wosho the Trader (Tribu Zandalar, sin Zul'Gurub): en Wowhead Forever no vende nada y el pergamino no tiene fuente"
+19777,Blacksmithing,Bloodsoul Shoulders,zandalar,"Rin'wosho the Trader (Tribu Zandalar, sin Zul'Gurub): en Wowhead Forever no vende nada y el pergamino no tiene fuente"
+19778,Blacksmithing,Bloodsoul Gauntlets,zandalar,"Rin'wosho the Trader (Tribu Zandalar, sin Zul'Gurub): en Wowhead Forever no vende nada y el pergamino no tiene fuente"
+19779,Blacksmithing,Darksoul Breastplate,zandalar,"Rin'wosho the Trader (Tribu Zandalar, sin Zul'Gurub): en Wowhead Forever no vende nada y el pergamino no tiene fuente"
+19780,Blacksmithing,Darksoul Leggings,zandalar,"Rin'wosho the Trader (Tribu Zandalar, sin Zul'Gurub): en Wowhead Forever no vende nada y el pergamino no tiene fuente"
+19781,Blacksmithing,Darksoul Shoulders,zandalar,"Rin'wosho the Trader (Tribu Zandalar, sin Zul'Gurub): en Wowhead Forever no vende nada y el pergamino no tiene fuente"
+232437,Cooking,Darkclaw Bisque,sod,Season of Discovery: no existe en Wowhead Forever
+232443,Cooking,Smoked Redgill,sod,Season of Discovery: no existe en Wowhead Forever
+238645,Cooking,Prowler Steak,sod,Season of Discovery: en el cliente pero sin confirmar en Wowhead Forever
+238646,Cooking,Filet o' Flank,sod,Season of Discovery: en el cliente pero sin confirmar en Wowhead Forever
+238647,Cooking,Sunrise Omelette,sod,Season of Discovery: en el cliente pero sin confirmar en Wowhead Forever
+238649,Cooking,Specklefin Feast,sod,Season of Discovery: en el cliente pero sin confirmar en Wowhead Forever
+238650,Cooking,Grand Lobster Banquet,sod,Season of Discovery: en el cliente pero sin confirmar en Wowhead Forever
+239021,Cooking,Grand Lobster Banquet,sod,Season of Discovery: en el cliente pero sin confirmar en Wowhead Forever
+250394,Cooking,Prowler Steak,sod,Receta de Season of Discovery: este pergamino no existe en Wowhead Forever
+250395,Cooking,Filet o' Flank,sod,Receta de Season of Discovery: este pergamino no existe en Wowhead Forever
+250396,Cooking,Sunrise Omelette,sod,Receta de Season of Discovery: este pergamino no existe en Wowhead Forever
+250398,Cooking,Specklefin Feast,sod,Receta de Season of Discovery: este pergamino no existe en Wowhead Forever
+250399,Cooking,Grand Lobster Banquet,sod,Receta de Season of Discovery: este pergamino no existe en Wowhead Forever
+20726,Enchanting,Enchant Gloves - Threat,aq,"BotÃ­n de Ahn'Qiraj (AQ20/AQ40), que no estÃ¡ en Forever"
+20727,Enchanting,Enchant Gloves - Shadow Power,aq,"BotÃ­n de Ahn'Qiraj (AQ20/AQ40), que no estÃ¡ en Forever"
+20728,Enchanting,Enchant Gloves - Frost Power,aq,"BotÃ­n de Ahn'Qiraj (AQ20/AQ40), que no estÃ¡ en Forever"
+20729,Enchanting,Enchant Gloves - Fire Power,aq,"BotÃ­n de Ahn'Qiraj (AQ20/AQ40), que no estÃ¡ en Forever"
+20730,Enchanting,Enchant Gloves - Healing Power,aq,"BotÃ­n de Ahn'Qiraj (AQ20/AQ40), que no estÃ¡ en Forever"
+20731,Enchanting,Enchant Gloves - Superior Agility,aq,"BotÃ­n de Ahn'Qiraj (AQ20/AQ40), que no estÃ¡ en Forever"
+20734,Enchanting,Enchant Cloak - Stealth,aq,"BotÃ­n de Ahn'Qiraj (AQ20/AQ40), que no estÃ¡ en Forever"
+20735,Enchanting,Enchant Cloak - Subtlety,aq,"BotÃ­n de Ahn'Qiraj (AQ20/AQ40), que no estÃ¡ en Forever"
+20736,Enchanting,Enchant Cloak - Dodge,aq,"BotÃ­n de Ahn'Qiraj (AQ20/AQ40), que no estÃ¡ en Forever"
+18259,Enchanting,Enchant Weapon - Spell Power,mc,"BotÃ­n de Molten Core, que no estÃ¡ en Forever"
+18260,Enchanting,Enchant Weapon - Healing Power,mc,"BotÃ­n de Molten Core, que no estÃ¡ en Forever"
+211849,Enchanting,Blackfathom Mana Oil,sod,Season of Discovery: no existe en Wowhead Forever
+215129,Enchanting,Enchant Weapon - Dismantle,sod,Season of Discovery: no existe en Wowhead Forever
+215138,Enchanting,Enchant Chest - Retricutioner,sod,Season of Discovery: no existe en Wowhead Forever
+215140,Enchanting,Enchant Weapon - Demonslaying,sod,Season of Discovery: no existe en Wowhead Forever
+215141,Enchanting,Sigil of Innovation,sod,Season of Discovery: no existe en Wowhead Forever
+223163,Enchanting,Scroll of Spatial Mending,sod,Season of Discovery: en el cliente pero sin confirmar en Wowhead Forever
+228979,Enchanting,Sigil of Flowing Waters,sod,Season of Discovery: no existe en Wowhead Forever
+228981,Enchanting,Conductive Shield Coating,sod,Season of Discovery: no existe en Wowhead Forever
+228982,Enchanting,Enchant Shield - Law of Nature,sod,Season of Discovery: no existe en Wowhead Forever
+232610,Enchanting,Magnificent Trollshine,sod,Season of Discovery: no existe en Wowhead Forever
+233997,Enchanting,Enchant Chest - Living Stats,sod,Season of Discovery: no existe en Wowhead Forever
+233998,Enchanting,Enchant Gloves - Holy Power,sod,Season of Discovery: no existe en Wowhead Forever
+233999,Enchanting,Enchant Gloves - Arcane Power,sod,Season of Discovery: no existe en Wowhead Forever
+234266,Enchanting,Speedstone,sod,Season of Discovery: no existe en Wowhead Forever
+234267,Enchanting,Tear of the Dreamer,sod,Season of Discovery: no existe en Wowhead Forever
+234268,Enchanting,Lodestone of Retaliation,sod,Season of Discovery: no existe en Wowhead Forever
+234269,Enchanting,Enchanted Stopwatch,sod,Season of Discovery: no existe en Wowhead Forever
+234270,Enchanting,Ruby-Encrusted Broach,sod,Season of Discovery: no existe en Wowhead Forever
+234271,Enchanting,Scroll: Wrath of the Swarm,sod,Season of Discovery: en el cliente pero sin confirmar en Wowhead Forever
+234272,Enchanting,Enchanted Repellent,sod,Season of Discovery: en el cliente pero sin confirmar en Wowhead Forever
+234275,Enchanting,Enchanted Prayer Tome,sod,Season of Discovery: no existe en Wowhead Forever
+234276,Enchanting,Enchanted Totem,sod,Season of Discovery: no existe en Wowhead Forever
+234277,Enchanting,Enchanted Mushroom,sod,Season of Discovery: no existe en Wowhead Forever
+235133,Enchanting,Libram of Righteousness,sod,Season of Discovery: no existe en Wowhead Forever
+235134,Enchanting,Libram of the Exorcist,sod,Season of Discovery: no existe en Wowhead Forever
+235135,Enchanting,Libram of Sanctity,sod,Season of Discovery: no existe en Wowhead Forever
+235136,Enchanting,Totem of Pyroclastic Thunder,sod,Season of Discovery: no existe en Wowhead Forever
+235137,Enchanting,Totem of Thunderous Strikes,sod,Season of Discovery: no existe en Wowhead Forever
+235138,Enchanting,Totem of Flowing Magma,sod,Season of Discovery: no existe en Wowhead Forever
+235139,Enchanting,Idol of Sidereal Wrath,sod,Season of Discovery: no existe en Wowhead Forever
+235140,Enchanting,Idol of Feline Ferocity,sod,Season of Discovery: no existe en Wowhead Forever
+235141,Enchanting,Idol of Ursin Power,sod,Season of Discovery: no existe en Wowhead Forever
+235526,Enchanting,Enchant Bracer - Spell Power,sod,Season of Discovery: no existe en Wowhead Forever
+235528,Enchanting,Enchant Bracer - Agility,sod,Season of Discovery: no existe en Wowhead Forever
+241191,Enchanting,Enchant Weapon - Grand Crusader,sod,Season of Discovery: no existe en Wowhead Forever
+241195,Enchanting,Enchant 2H Weapon - Grand Arcanist,sod,Season of Discovery: no existe en Wowhead Forever
+241201,Enchanting,Enchant Weapon - Grand Sorcerer,sod,Season of Discovery: en el cliente pero sin confirmar en Wowhead Forever
+242361,Enchanting,Enchant 2H Weapon - Grand Inquisitor,sod,Season of Discovery: no existe en Wowhead Forever
+19444,Enchanting,Enchant Weapon - Strength,thorium,Lokhtos Darkbargainer (Hermandad del Torio): en Wowhead Forever no vende nada y el pergamino no tiene fuente
+19448,Enchanting,Enchant Weapon - Mighty Spirit,thorium,Lokhtos Darkbargainer (Hermandad del Torio): en Wowhead Forever no vende nada y el pergamino no tiene fuente
+19449,Enchanting,Enchant Weapon - Mighty Intellect,thorium,Lokhtos Darkbargainer (Hermandad del Torio): en Wowhead Forever no vende nada y el pergamino no tiene fuente
+229008,Enchanting,Enchant Cloak - Greater Fire Resistance,thorium,Lokhtos Darkbargainer (Hermandad del Torio): en Wowhead Forever no vende nada y el pergamino no tiene fuente
+229009,Enchanting,Enchant Cloak - Greater Nature Resistance,thorium,Lokhtos Darkbargainer (Hermandad del Torio): en Wowhead Forever no vende nada y el pergamino no tiene fuente
+20756,Enchanting,Brilliant Wizard Oil,zandalar,"Rin'wosho the Trader (Tribu Zandalar, sin Zul'Gurub): en Wowhead Forever no vende nada y el pergamino no tiene fuente"
+20757,Enchanting,Brilliant Mana Oil,zandalar,"Rin'wosho the Trader (Tribu Zandalar, sin Zul'Gurub): en Wowhead Forever no vende nada y el pergamino no tiene fuente"
+18290,Engineering,Biznicks 247x128 Accurascope,mc,"BotÃ­n de Molten Core, que no estÃ¡ en Forever"
+18292,Engineering,Core Marksman Rifle,mc,"BotÃ­n de Molten Core, que no estÃ¡ en Forever"
+210178,Engineering,Shredder Autosalvage Unit,sod,Season of Discovery: sin fuente en Wowhead Forever
+212230,Engineering,Soul Vessel,sod,Season of Discovery: no existe en Wowhead Forever
+215153,Engineering,Whirling Truesilver Gearwall,sod,Season of Discovery: en el cliente pero sin confirmar en Wowhead Forever
+215156,Engineering,Hyperconductive Goldwap,sod,Season of Discovery: en el cliente pero sin confirmar en Wowhead Forever
+215157,Engineering,Parachute Cloak,sod,Season of Discovery: no existe en Wowhead Forever
+215429,Engineering,Polished Truesilver Gears,sod,Season of Discovery: en el cliente pero sin confirmar en Wowhead Forever
+215431,Engineering,High-Yield Radiation Bomb,sod,Season of Discovery: en el cliente pero sin confirmar en Wowhead Forever
+215432,Engineering,Ez-Thro Radiation Bomb,sod,Season of Discovery: en el cliente pero sin confirmar en Wowhead Forever
+221327,Engineering,Gnomish Shrink Ray,sod,Season of Discovery: no existe en Wowhead Forever
+221328,Engineering,Gnomish Goggles,sod,Season of Discovery: no existe en Wowhead Forever
+221329,Engineering,Gnomish Net-o-Matic Projector,sod,Season of Discovery: no existe en Wowhead Forever
+221330,Engineering,Gnomish Harm Prevention Belt,sod,Season of Discovery: no existe en Wowhead Forever
+221331,Engineering,Gnomish Rocket Boots,sod,Season of Discovery: no existe en Wowhead Forever
+221332,Engineering,Gnomish Battle Chicken,sod,Season of Discovery: no existe en Wowhead Forever
+221333,Engineering,Gnomish Mind Control Cap,sod,Season of Discovery: no existe en Wowhead Forever
+221334,Engineering,Gnomish Death Ray,sod,Season of Discovery: no existe en Wowhead Forever
+221335,Engineering,Goblin Construction Helmet,sod,Season of Discovery: no existe en Wowhead Forever
+221336,Engineering,Goblin Mining Helmet,sod,Season of Discovery: sin fuente en Wowhead Forever
+221337,Engineering,The Mortar: Reloaded,sod,Season of Discovery: no existe en Wowhead Forever
+221338,Engineering,Goblin Sapper Charge,sod,Season of Discovery: no existe en Wowhead Forever
+221339,Engineering,Goblin Rocket Boots,sod,Season of Discovery: no existe en Wowhead Forever
+221340,Engineering,Goblin Bomb Dispenser,sod,Season of Discovery: no existe en Wowhead Forever
+221341,Engineering,The Big One,sod,Season of Discovery: no existe en Wowhead Forever
+221342,Engineering,Goblin Dragon Gun,sod,Season of Discovery: no existe en Wowhead Forever
+221343,Engineering,Goblin Rocket Helmet,sod,Season of Discovery: no existe en Wowhead Forever
+228304,Engineering,Fiery Core Sharpshooter Rifle,sod,Season of Discovery: no existe en Wowhead Forever
+234261,Engineering,Arcane Megabomb,sod,Season of Discovery: no existe en Wowhead Forever
+234262,Engineering,The Fumigator,sod,Season of Discovery: no existe en Wowhead Forever
+234263,Engineering,Obsidian Bomb,sod,Season of Discovery: no existe en Wowhead Forever
+234264,Engineering,G00 DV-1B3 Generator,sod,Season of Discovery: no existe en Wowhead Forever
+234265,Engineering,Tuned Force Reactive Disk,sod,Season of Discovery: no existe en Wowhead Forever
+234280,Engineering,Obsidian Blasting Powder,sod,Season of Discovery: no existe en Wowhead Forever
+234435,Engineering,Obsidian Shotgun,sod,Season of Discovery: no existe en Wowhead Forever
+235530,Engineering,Obsidian Scope,sod,Season of Discovery: no existe en Wowhead Forever
+236872,Engineering,Creepy Censor Sensors,sod,Season of Discovery: no existe en Wowhead Forever
+238782,Engineering,Tinkerbox,sod,Season of Discovery: no existe en Wowhead Forever
+238783,Engineering,Tinkerbox: Teleport,sod,Season of Discovery: no existe en Wowhead Forever
+238784,Engineering,Tinkerbox: Nitro Boosts,sod,Season of Discovery: no existe en Wowhead Forever
+238785,Engineering,Tinkerbox: Magnetic Displacement,sod,Season of Discovery: no existe en Wowhead Forever
+238786,Engineering,Tinker: Teleport,sod,Season of Discovery: no existe en Wowhead Forever
+238787,Engineering,Tinker: Nitro Boosts,sod,Season of Discovery: no existe en Wowhead Forever
+238788,Engineering,Tinker: Magnetic Displacement,sod,Season of Discovery: no existe en Wowhead Forever
+238789,Engineering,Semisafe Transporter: New Avalon,sod,Season of Discovery: en el cliente pero sin confirmar en Wowhead Forever
+239222,Engineering,Pop-Up Shrub,sod,Season of Discovery: en el cliente pero sin confirmar en Wowhead Forever
+240018,Engineering,Tinker: Magnetic Displacement,sod,Season of Discovery: no existe en Wowhead Forever
+250401,Engineering,Tinkerbox: Teleport,sod,Receta de Season of Discovery: este pergamino no existe en Wowhead Forever
+20000,Engineering,Bloodvine Goggles,zandalar,"Rin'wosho the Trader (Tribu Zandalar, sin Zul'Gurub): en Wowhead Forever no vende nada y el pergamino no tiene fuente"
+20001,Engineering,Bloodvine Lens,zandalar,"Rin'wosho the Trader (Tribu Zandalar, sin Zul'Gurub): en Wowhead Forever no vende nada y el pergamino no tiene fuente"
+232434,FirstAid,Dense Runecloth Bandage,sod,Season of Discovery: no existe en Wowhead Forever
+20382,Leatherworking,Dreamscale Breastplate,cenarion,"CÃ­rculo Cenarion de Classic (Aendel Windspear, Vargus): en Forever venden otras recetas y el pergamino no existe en Wowhead Forever"
+20506,Leatherworking,Spitfire Bracers,cenarion,"CÃ­rculo Cenarion de Classic (Aendel Windspear, Vargus): en Forever venden otras recetas y el pergamino no existe en Wowhead Forever"
+20507,Leatherworking,Spitfire Gauntlets,cenarion,"CÃ­rculo Cenarion de Classic (Aendel Windspear, Vargus): en Forever venden otras recetas y el pergamino no existe en Wowhead Forever"
+20508,Leatherworking,Spitfire Breastplate,cenarion,"CÃ­rculo Cenarion de Classic (Aendel Windspear, Vargus): en Forever venden otras recetas y el pergamino no existe en Wowhead Forever"
+20509,Leatherworking,Sandstalker Bracers,cenarion,"CÃ­rculo Cenarion de Classic (Aendel Windspear, Vargus): en Forever venden otras recetas y el pergamino no existe en Wowhead Forever"
+20510,Leatherworking,Sandstalker Gauntlets,cenarion,"CÃ­rculo Cenarion de Classic (Aendel Windspear, Vargus): en Forever venden otras recetas y el pergamino no existe en Wowhead Forever"
+20511,Leatherworking,Sandstalker Breastplate,cenarion,"CÃ­rculo Cenarion de Classic (Aendel Windspear, Vargus): en Forever venden otras recetas y el pergamino no existe en Wowhead Forever"
+22769,Leatherworking,Bramblewood Belt,cenarion,"CÃ­rculo Cenarion de Classic (Aendel Windspear, Vargus): en Forever venden otras recetas y el pergamino no existe en Wowhead Forever"
+22770,Leatherworking,Bramblewood Boots,cenarion,"CÃ­rculo Cenarion de Classic (Aendel Windspear, Vargus): en Forever venden otras recetas y el pergamino no existe en Wowhead Forever"
+22771,Leatherworking,Bramblewood Helm,cenarion,"CÃ­rculo Cenarion de Classic (Aendel Windspear, Vargus): en Forever venden otras recetas y el pergamino no existe en Wowhead Forever"
+18252,Leatherworking,Core Armor Kit,mc,"BotÃ­n de Molten Core, que no estÃ¡ en Forever"
+22692,Leatherworking,Polar Tunic,naxx,"BotÃ­n de Naxxramas, que no estÃ¡ en Forever (y el pergamino no existe en Wowhead Forever)"
+22694,Leatherworking,Polar Gloves,naxx,"BotÃ­n de Naxxramas, que no estÃ¡ en Forever (y el pergamino no existe en Wowhead Forever)"
+22695,Leatherworking,Polar Bracers,naxx,"BotÃ­n de Naxxramas, que no estÃ¡ en Forever (y el pergamino no existe en Wowhead Forever)"
+22696,Leatherworking,Icy Scale Breastplate,naxx,"BotÃ­n de Naxxramas, que no estÃ¡ en Forever (y el pergamino no existe en Wowhead Forever)"
+22697,Leatherworking,Icy Scale Gauntlets,naxx,"BotÃ­n de Naxxramas, que no estÃ¡ en Forever (y el pergamino no existe en Wowhead Forever)"
+22698,Leatherworking,Icy Scale Bracers,naxx,"BotÃ­n de Naxxramas, que no estÃ¡ en Forever (y el pergamino no existe en Wowhead Forever)"
+215150,Leatherworking,Dusky Boots,sod,Season of Discovery: no existe en Wowhead Forever
+215151,Leatherworking,Dusky Boots,sod,Season of Discovery: no existe en Wowhead Forever
+215152,Leatherworking,Glowing Gneuro-Linked Cowl,sod,Season of Discovery: no existe en Wowhead Forever
+215367,Leatherworking,Faintly Glowing Leather,sod,Season of Discovery: no existe en Wowhead Forever
+215422,Leatherworking,Glowing Hyperconductive Scale Coif,sod,Season of Discovery: no existe en Wowhead Forever
+215423,Leatherworking,Gneuro-Conductive Channeler's Hood,sod,Season of Discovery: no existe en Wowhead Forever
+215424,Leatherworking,Rad-Resistant Scale Hood,sod,Season of Discovery: no existe en Wowhead Forever
+217260,Leatherworking,Big Voodoo Mask,sod,Season of Discovery: no existe en Wowhead Forever
+217262,Leatherworking,Big Voodoo Robe,sod,Season of Discovery: no existe en Wowhead Forever
+217264,Leatherworking,Guardian Leather Bracers,sod,Season of Discovery: no existe en Wowhead Forever
+217266,Leatherworking,Guardian Belt,sod,Season of Discovery: no existe en Wowhead Forever
+217271,Leatherworking,Turtle Scale Gloves,sod,Season of Discovery: no existe en Wowhead Forever
+227894,Leatherworking,Dawn Treaders,sod,Season of Discovery: no existe en Wowhead Forever
+227895,Leatherworking,Golden Mantle of the Dawn,sod,Season of Discovery: en el cliente pero sin confirmar en Wowhead Forever
+227898,Leatherworking,Honed Blue Dragonscale Breastplate,sod,Season of Discovery: no existe en Wowhead Forever
+227899,Leatherworking,Honed Blue Dragonscale Shoulders,sod,Season of Discovery: no existe en Wowhead Forever
+227900,Leatherworking,Living Green Dragonscale Leggings,sod,Season of Discovery: no existe en Wowhead Forever
+227902,Leatherworking,Hardened Black Dragonscale Breastplate,sod,Season of Discovery: no existe en Wowhead Forever
+227903,Leatherworking,Hardened Black Dragonscale Leggings,sod,Season of Discovery: no existe en Wowhead Forever
+227904,Leatherworking,Hardened Black Dragonscale Shoulders,sod,Season of Discovery: no existe en Wowhead Forever
+227906,Leatherworking,Masterwork Volcanic Breastplate,sod,Season of Discovery: no existe en Wowhead Forever
+227907,Leatherworking,Masterwork Volcanic Shoulders,sod,Season of Discovery: no existe en Wowhead Forever
+227908,Leatherworking,Masterwork Volcanic Leggings,sod,Season of Discovery: no existe en Wowhead Forever
+227910,Leatherworking,Brilliant Chromatic Cloak,sod,Season of Discovery: no existe en Wowhead Forever
+228115,Leatherworking,Synthetic Gordok Ogre Suit,sod,Season of Discovery: no existe en Wowhead Forever
+228119,Leatherworking,Devilcore Gauntlets,sod,Season of Discovery: no existe en Wowhead Forever
+228120,Leatherworking,Devilcore Leggings,sod,Season of Discovery: no existe en Wowhead Forever
+228251,Leatherworking,Living Green Dragonscale Gauntlets,sod,Season of Discovery: no existe en Wowhead Forever
+228276,Leatherworking,Mastercrafted Shifting Cloak,sod,Season of Discovery: no existe en Wowhead Forever
+228301,Leatherworking,Swift Flight Vambraces,sod,Season of Discovery: no existe en Wowhead Forever
+228309,Leatherworking,Living Green Dragonscale Breastplate,sod,Season of Discovery: no existe en Wowhead Forever
+228319,Leatherworking,Girdle of Arcane Insight,sod,Season of Discovery: no existe en Wowhead Forever
+234235,Leatherworking,Glowing Chitin Armor Kit,sod,Season of Discovery: no existe en Wowhead Forever
+234236,Leatherworking,Sharpened Chitin Armor Kit,sod,Season of Discovery: no existe en Wowhead Forever
+234237,Leatherworking,Razorbramble Cowl,sod,Season of Discovery: no existe en Wowhead Forever
+234238,Leatherworking,Razorbramble Shoulderpads,sod,Season of Discovery: no existe en Wowhead Forever
+234239,Leatherworking,Razorbramble Leathers,sod,Season of Discovery: no existe en Wowhead Forever
+234295,Leatherworking,Sandstalker Bracers,sod,Season of Discovery: no existe en Wowhead Forever
+234297,Leatherworking,Sandstalker Gauntlets,sod,Season of Discovery: no existe en Wowhead Forever
+234299,Leatherworking,Sandstalker Breastplate,sod,Season of Discovery: no existe en Wowhead Forever
+234301,Leatherworking,Spitfire Bracers,sod,Season of Discovery: no existe en Wowhead Forever
+234303,Leatherworking,Spitfire Gauntlets,sod,Season of Discovery: no existe en Wowhead Forever
+234305,Leatherworking,Spitfire Breastplate,sod,Season of Discovery: no existe en Wowhead Forever
+234307,Leatherworking,Bramblewood Belt,sod,Season of Discovery: no existe en Wowhead Forever
+234309,Leatherworking,Bramblewood Boots,sod,Season of Discovery: no existe en Wowhead Forever
+234311,Leatherworking,Bramblewood Helm,sod,Season of Discovery: no existe en Wowhead Forever
+234325,Leatherworking,Dreamscale Breastplate,sod,Season of Discovery: no existe en Wowhead Forever
+234481,Leatherworking,Dreamscale Kilt,sod,Season of Discovery: no existe en Wowhead Forever
+238306,Leatherworking,Scarlet Infiltrator's Bandana,sod,Season of Discovery: no existe en Wowhead Forever
+238307,Leatherworking,Scarlet Infiltrator's Shoulderpads,sod,Season of Discovery: no existe en Wowhead Forever
+238308,Leatherworking,Scarlet Infiltrator's Vest,sod,Season of Discovery: no existe en Wowhead Forever
+238309,Leatherworking,Scarlet Infiltrator's Bracers,sod,Season of Discovery: no existe en Wowhead Forever
+238310,Leatherworking,Scarlet Infiltrator's Gloves,sod,Season of Discovery: no existe en Wowhead Forever
+238311,Leatherworking,Scarlet Infiltrator's Belt,sod,Season of Discovery: no existe en Wowhead Forever
+238312,Leatherworking,Scarlet Infiltrator's Trousers,sod,Season of Discovery: no existe en Wowhead Forever
+238313,Leatherworking,Scarlet Infiltrator's Shoes,sod,Season of Discovery: no existe en Wowhead Forever
+238314,Leatherworking,Scarlet Huntsman's Coif,sod,Season of Discovery: no existe en Wowhead Forever
+238315,Leatherworking,Scarlet Huntsman's Pauldrons,sod,Season of Discovery: no existe en Wowhead Forever
+238316,Leatherworking,Scarlet Huntsman's Chain,sod,Season of Discovery: no existe en Wowhead Forever
+238317,Leatherworking,Scarlet Huntsman's Wristguards,sod,Season of Discovery: no existe en Wowhead Forever
+238318,Leatherworking,Scarlet Huntsman's Handguards,sod,Season of Discovery: no existe en Wowhead Forever
+238319,Leatherworking,Scarlet Huntsman's Clasp,sod,Season of Discovery: no existe en Wowhead Forever
+238320,Leatherworking,Scarlet Huntsman's Legguards,sod,Season of Discovery: no existe en Wowhead Forever
+238321,Leatherworking,Scarlet Huntsman's Boots,sod,Season of Discovery: no existe en Wowhead Forever
+238927,Leatherworking,Scarlet Quiver,sod,Season of Discovery: no existe en Wowhead Forever
+238928,Leatherworking,Scarlet Ammo Pouch,sod,Season of Discovery: no existe en Wowhead Forever
+17022,Leatherworking,Corehound Boots,thorium,Lokhtos Darkbargainer (Hermandad del Torio): en Wowhead Forever no vende nada y el pergamino no tiene fuente
+17023,Leatherworking,Molten Helm,thorium,Lokhtos Darkbargainer (Hermandad del Torio): en Wowhead Forever no vende nada y el pergamino no tiene fuente
+17025,Leatherworking,Black Dragonscale Boots,thorium,Lokhtos Darkbargainer (Hermandad del Torio): en Wowhead Forever no vende nada y el pergamino no tiene fuente
+19330,Leatherworking,Lava Belt,thorium,Lokhtos Darkbargainer (Hermandad del Torio): en Wowhead Forever no vende nada y el pergamino no tiene fuente
+19331,Leatherworking,Chromatic Gauntlets,thorium,Lokhtos Darkbargainer (Hermandad del Torio): en Wowhead Forever no vende nada y el pergamino no tiene fuente
+19332,Leatherworking,Corehound Belt,thorium,Lokhtos Darkbargainer (Hermandad del Torio): en Wowhead Forever no vende nada y el pergamino no tiene fuente
+19333,Leatherworking,Molten Belt,thorium,Lokhtos Darkbargainer (Hermandad del Torio): en Wowhead Forever no vende nada y el pergamino no tiene fuente
+19769,Leatherworking,Primal Batskin Jerkin,zandalar,"Rin'wosho the Trader (Tribu Zandalar, sin Zul'Gurub): en Wowhead Forever no vende nada y el pergamino no tiene fuente"
+19770,Leatherworking,Primal Batskin Gloves,zandalar,"Rin'wosho the Trader (Tribu Zandalar, sin Zul'Gurub): en Wowhead Forever no vende nada y el pergamino no tiene fuente"
+19771,Leatherworking,Primal Batskin Bracers,zandalar,"Rin'wosho the Trader (Tribu Zandalar, sin Zul'Gurub): en Wowhead Forever no vende nada y el pergamino no tiene fuente"
+19772,Leatherworking,Blood Tiger Breastplate,zandalar,"Rin'wosho the Trader (Tribu Zandalar, sin Zul'Gurub): en Wowhead Forever no vende nada y el pergamino no tiene fuente"
+19773,Leatherworking,Blood Tiger Shoulders,zandalar,"Rin'wosho the Trader (Tribu Zandalar, sin Zul'Gurub): en Wowhead Forever no vende nada y el pergamino no tiene fuente"
+22312,Tailoring,Satchel of Cenarius,cenarion,Mishta (CÃ­rculo Cenarion): en Forever vende otras recetas y este pergamino no tiene fuente en Wowhead Forever
+22683,Tailoring,Gaea's Embrace,cenarion,Mishta (CÃ­rculo Cenarion): en Forever vende otras recetas y este pergamino no tiene fuente en Wowhead Forever
+22772,Tailoring,Sylvan Shoulders,cenarion,Mishta (CÃ­rculo Cenarion): en Forever vende otras recetas y este pergamino no tiene fuente en Wowhead Forever
+22773,Tailoring,Sylvan Crown,cenarion,Mishta (CÃ­rculo Cenarion): en Forever vende otras recetas y este pergamino no tiene fuente en Wowhead Forever
+22774,Tailoring,Sylvan Vest,cenarion,Mishta (CÃ­rculo Cenarion): en Forever vende otras recetas y este pergamino no tiene fuente en Wowhead Forever
+18265,Tailoring,Flarecore Wraps,mc,"BotÃ­n de Molten Core, que no estÃ¡ en Forever"
+21371,Tailoring,Core Felcloth Bag,mc,"BotÃ­n de Molten Core, que no estÃ¡ en Forever"
+22684,Tailoring,Glacial Gloves,naxx,"BotÃ­n de Naxxramas, que no estÃ¡ en Forever (y el pergamino no existe en Wowhead Forever)"
+22685,Tailoring,Glacial Cloak,naxx,"BotÃ­n de Naxxramas, que no estÃ¡ en Forever (y el pergamino no existe en Wowhead Forever)"
+22686,Tailoring,Glacial Vest,naxx,"BotÃ­n de Naxxramas, que no estÃ¡ en Forever (y el pergamino no existe en Wowhead Forever)"
+22687,Tailoring,Glacial Wrists,naxx,"BotÃ­n de Naxxramas, que no estÃ¡ en Forever (y el pergamino no existe en Wowhead Forever)"
+211247,Tailoring,Phoenix Bindings,sod,Season of Discovery: no existe en Wowhead Forever
+215149,Tailoring,Gneuro-Linked Arcano-Filament Monocle,sod,Season of Discovery: en el cliente pero sin confirmar en Wowhead Forever
+215368,Tailoring,Hyperconductive Arcano-Filament,sod,Season of Discovery: en el cliente pero sin confirmar en Wowhead Forever
+215369,Tailoring,Invoker's Cord,sod,Season of Discovery: no existe en Wowhead Forever
+215370,Tailoring,Invoker's Mantle,sod,Season of Discovery: no existe en Wowhead Forever
+217244,Tailoring,Crimson Silk Robe,sod,Season of Discovery: no existe en Wowhead Forever
+217249,Tailoring,Earthen Silk Belt,sod,Season of Discovery: no existe en Wowhead Forever
+217251,Tailoring,Crimson Silk Shoulders,sod,Season of Discovery: no existe en Wowhead Forever
+217254,Tailoring,Boots of the Enchanter,sod,Season of Discovery: no existe en Wowhead Forever
+217258,Tailoring,Enchanter's Cowl,sod,Season of Discovery: no existe en Wowhead Forever
+227896,Tailoring,Argent Boots,sod,Season of Discovery: en el cliente pero sin confirmar en Wowhead Forever
+227897,Tailoring,Argent Shoulders,sod,Season of Discovery: en el cliente pero sin confirmar en Wowhead Forever
+228121,Tailoring,Leather-Reinforced Runecloth Bag,sod,Season of Discovery: no existe en Wowhead Forever
+228303,Tailoring,Incandescent Mooncloth Robe,sod,Season of Discovery: no existe en Wowhead Forever
+228316,Tailoring,Incandescent Mooncloth Vest,sod,Season of Discovery: no existe en Wowhead Forever
+228317,Tailoring,Incandescent Mooncloth Circlet,sod,Season of Discovery: no existe en Wowhead Forever
+228318,Tailoring,Incandescent Mooncloth Leggings,sod,Season of Discovery: no existe en Wowhead Forever
+228477,Tailoring,Embroidered Belt of the Archmage,sod,Season of Discovery: no existe en Wowhead Forever
+228993,Tailoring,Bottomless Bag,sod,Season of Discovery: no existe en Wowhead Forever
+234240,Tailoring,Vampiric Cowl,sod,Season of Discovery: no existe en Wowhead Forever
+234241,Tailoring,Vampiric Shawl,sod,Season of Discovery: no existe en Wowhead Forever
+234242,Tailoring,Vampiric Robe,sod,Season of Discovery: no existe en Wowhead Forever
+234244,Tailoring,Qiraji Silk Scarf,sod,Season of Discovery: no existe en Wowhead Forever
+234249,Tailoring,Qiraji Silk Cape,sod,Season of Discovery: no existe en Wowhead Forever
+234250,Tailoring,Qiraji Silk Cloak,sod,Season of Discovery: no existe en Wowhead Forever
+234251,Tailoring,Qiraji Silk Drape,sod,Season of Discovery: no existe en Wowhead Forever
+234314,Tailoring,Sylvan Shoulders,sod,Season of Discovery: no existe en Wowhead Forever
+234316,Tailoring,Sylvan Crown,sod,Season of Discovery: no existe en Wowhead Forever
+234318,Tailoring,Sylvan Vest,sod,Season of Discovery: no existe en Wowhead Forever
+234445,Tailoring,Bolt of Qiraji Silk,sod,Season of Discovery: no existe en Wowhead Forever
+234483,Tailoring,Dreamscale Bracers,sod,Season of Discovery: no existe en Wowhead Forever
+234486,Tailoring,Dreamscale Mitts,sod,Season of Discovery: no existe en Wowhead Forever
+236691,Tailoring,Glacial Cloak,sod,Season of Discovery: no existe en Wowhead Forever
+238298,Tailoring,Scarlet Augur's Hood,sod,Season of Discovery: no existe en Wowhead Forever
+238299,Tailoring,Scarlet Augur's Mantle,sod,Season of Discovery: no existe en Wowhead Forever
+238300,Tailoring,Scarlet Augur's Vestments,sod,Season of Discovery: sin fuente en Wowhead Forever
+238301,Tailoring,Scarlet Augur's Cuffs,sod,Season of Discovery: no existe en Wowhead Forever
+238302,Tailoring,Scarlet Augur's Mitts,sod,Season of Discovery: no existe en Wowhead Forever
+238303,Tailoring,Scarlet Augur's Strap,sod,Season of Discovery: no existe en Wowhead Forever
+238304,Tailoring,Scarlet Augur's Leggings,sod,Season of Discovery: no existe en Wowhead Forever
+238305,Tailoring,Scarlet Augur's Soles,sod,Season of Discovery: no existe en Wowhead Forever
+239149,Tailoring,Crusader's Knapsack,sod,Season of Discovery: en el cliente pero sin confirmar en Wowhead Forever
+239150,Tailoring,Crimson Dawnwoven Bag,sod,Season of Discovery: en el cliente pero sin confirmar en Wowhead Forever
+17017,Tailoring,Flarecore Mantle,thorium,Lokhtos Darkbargainer (Hermandad del Torio): en Wowhead Forever no vende nada y el pergamino no tiene fuente
+17018,Tailoring,Flarecore Gloves,thorium,Lokhtos Darkbargainer (Hermandad del Torio): en Wowhead Forever no vende nada y el pergamino no tiene fuente
+19219,Tailoring,Flarecore Robe,thorium,Lokhtos Darkbargainer (Hermandad del Torio): en Wowhead Forever no vende nada y el pergamino no tiene fuente
+19220,Tailoring,Flarecore Leggings,thorium,Lokhtos Darkbargainer (Hermandad del Torio): en Wowhead Forever no vende nada y el pergamino no tiene fuente
+19764,Tailoring,Bloodvine Vest,zandalar,"Rin'wosho the Trader (Tribu Zandalar, sin Zul'Gurub): en Wowhead Forever no vende nada y el pergamino no tiene fuente"
+19765,Tailoring,Bloodvine Leggings,zandalar,"Rin'wosho the Trader (Tribu Zandalar, sin Zul'Gurub): en Wowhead Forever no vende nada y el pergamino no tiene fuente"
+19766,Tailoring,Bloodvine Boots,zandalar,"Rin'wosho the Trader (Tribu Zandalar, sin Zul'Gurub): en Wowhead Forever no vende nada y el pergamino no tiene fuente"

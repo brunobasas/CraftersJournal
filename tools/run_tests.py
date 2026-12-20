@@ -46,7 +46,21 @@ REQUIRED = {
     "trips": "Viajes del asistente",
     "farm": "Farmeo",
     "parity": "Rutas exportadas iguales en la web",
+    # Con tus datos reales (tools/make_real_fixture.py; openspec release-safety-net)
+    "sense": "Sentido común con datos reales",
+    "perf": "Rendimiento con datos reales",
 }
+REAL = TESTS / "real"
+_real_cache = {}
+
+
+def real_text(name):
+    """El texto de tools/tests/real/<name>.lua.gz (datos reales anonimizados), o None."""
+    if name not in _real_cache:
+        import gzip
+        path = REAL / f"{name}.lua.gz"
+        _real_cache[name] = gzip.decompress(path.read_bytes()).decode("utf-8") if path.exists() else None
+    return _real_cache[name]
 TEST_UI = "test_ui"
 MARK = "@@CJ "
 
@@ -118,12 +132,15 @@ end })
         # (para las pruebas que leen los archivos del addon: textos sin traducir...)
         lua.globals().ADDON_DIR = str(ADDON)
         lua.globals().TOC_FILES = lua.table_from(toc_files())
+        # Datos reales (RealData en framework.lua)
+        lua.globals().REAL_TEXT = real_text
         run(read(TESTS / "framework.lua"), "=tests/framework.lua")
         run(read(TESTS / "fixtures.lua"), "=tests/fixtures.lua")
         # Dónde está cada mapa (tools/gen_map_rects.py) y el simulador de recados del
         # asistente (viajes de las rutas)
         run(read(TESTS / "maps.lua"), "=tests/maps.lua")
         run(read(TESTS / "trips.lua"), "=tests/trips.lua")
+        run(read(TESTS / "realdata.lua"), "=tests/realdata.lua")
         run(category_src, "=tests/categories/" + category_name + ".lua")
         lua.execute(RUN_ONE)
 

@@ -1,5 +1,16 @@
 # Crafter's Journal
 
+## 0.80.5
+
+- **Routes: no more piles of leftover materials.** Since 0.79.0, routes leaned on green recipes to craft things to sell, so they bought more materials and left more over (Leatherworking 1-300: twice the leftovers; with cheap materials, Blacksmithing 1-300 asked for more than twice the gold). Routes pick their recipes as in 0.78.0 again. Everything else added since stays, including crafting Bolts of Mageweave from 140 to 150, while they still give points.
+- **Make money: your minimum is back in gold.** The "Minimum return" percentage is gone; the slider is "Minimum profit per recipe" again, in gold (from none to 20g, 50s by default): a recipe only makes the batch if all its crafts together make at least that. Everyone starts on 50s once. No more 40 potions for 20 silver.
+- **Make money: 10 crafts per recipe at most.** As before 0.80.0, each recipe in the batch crafts 10 at most, however much it sells. The investment cap and the profession icons stay.
+- **Make money: the lists from before are back.** "Your recipes, from most to least profit" (every known recipe with its reason) made the page slow to redraw. It's gone, and "More profitable options" and "Profitable but the alerts say avoid" are back, as in 0.79.
+- **Auction House: Auctionator's post button no longer flickers.** On Auctionator's tabs (its Selling tab, for example), the "Sell on the AH" window kept checking prices in the background, so the Auction House was busy and Auctionator's post button kept greying out, and the window's rows went from "checked" to "wait for the AH". It now only checks on its own in the game's own Buy and Sell views, and when you hover or click one of its rows.
+- **Recipes: only what exists in WoW Forever.** 236 recipes whose scroll can't be had in Forever (Season of Discovery leftovers, Ahn'Qiraj, Molten Core and Naxxramas drops, Thorium Brotherhood and Zandalar vendors that sell nothing in Forever) are gone from the recipe lists, the Collection and routes, so a route never sends you to buy a scroll that doesn't exist.
+- **Farming: switching characters ends the session.** Logging in with another character now stops and saves the previous character's session, without adding the new character's loot to it.
+- **Farming tab: fixes.** Quality borders no longer flash grey for a moment; the money per hour in "Coins looted" and "Total" is no longer cut off; the Class menu starts on "All classes"; the search box also finds zones (type "hyjal"); the Place menu is gone, and the Dungeon icon in the filter row shows only dungeons (click again for every spot). The tab opens faster.
+
 ## 0.80.4
 
 - **Farming: filter by class.** A new Class menu shows only the spots your class farms, with what that class makes per hour. It starts on your character's class; "All classes" shows every spot. Each card shows the icons of the classes that farm it (hover for the names and how many farms each). While the farms you have don't say their class yet, the menu stays off and hides nothing.

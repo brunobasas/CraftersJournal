@@ -46,6 +46,20 @@ end, { boot = false })
 
 -- Formatos antiguos que el addon sabe migrar -----------------------------------
 
+-- (earn-gold-minimum) Quien ya había pasado por la vez de la 0.79.0 y tenía el % guardado:
+-- en la 0.80.5 vuelve al mínimo en oro por defecto (1g), una sola vez
+test("Ganar dinero: el % guardado se borra una vez y vuelve el mínimo en oro de por defecto", function()
+  Boot({ scans = {}, earnMinInOptions = true, earnMinMode = "pct", earnMinPct = 5, earnMinProfit = 100 })
+  local db = ES.db
+  expect(db.earnMinPct == nil and db.earnMinMode == nil and db.earnMinProfit == nil, "el % de antes sigue guardado")
+  expect(db.earnMinGold and db.earnMinInOptions == nil, "sin la marca de la vez")
+  expect_eq(ES.Earn.MinLineProfit(), ES.Earn.DEFAULT_MIN_LINE, "el mínimo por defecto")
+  expect_eq(ES.Earn.DEFAULT_MIN_LINE, 5000, "por defecto, 50s por receta")
+  -- (lo que elija después se queda)
+  Boot({ scans = {}, earnMinGold = true, earnMinProfit = 50000 })
+  expect_eq(ES.Earn.MinLineProfit(), 50000, "el mínimo elegido no sobrevive a /reload")
+end, { boot = false })
+
 test("formatos antiguos: se migran al cargar", function()
   local guid = UnitGUID("player")
   Boot({

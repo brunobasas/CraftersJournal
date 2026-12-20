@@ -151,47 +151,20 @@ ES.Data.Enchanting = {
     [20036] = { name = "Enchant 2H Weapon - Major Intellect", t = { 1, 320, 340, 360 }, scroll = 16249, train = 300, sq = 2, r = { { 16203, 12 }, { 14344, 2 } }, tool = 377 },
     [20051] = { name = "Runed Arcanite Rod", t = { 1, 310, 330, 350 }, scroll = 16243, train = 290, scrollPrice = 22000, sq = 1, r = { { 16206, 1 }, { 13926, 1 }, { 16204, 10 }, { 16203, 4 }, { 14343, 4 }, { 14344, 2 } }, out = { 16207, 1 }, oq = 1, bop = true },
     [21931] = { name = "Enchant Weapon - Winter's Might", t = { 1, 210, 230, 250 }, scroll = 17725, train = 190, sq = 2, r = { { 11135, 1 }, { 11137, 1 }, { 11139, 1 }, { 3819, 1 } }, tool = 375 },
-    [22749] = { name = "Enchant Weapon - Spell Power", t = { 1, 320, 340, 360 }, scroll = 18259, train = 300, sq = 3, r = { { 14344, 4 }, { 16203, 12 }, { 7078, 4 }, { 7080, 4 }, { 7082, 4 }, { 13926, 2 } }, tool = 377 },
-    [22750] = { name = "Enchant Weapon - Healing Power", t = { 1, 320, 340, 360 }, scroll = 18260, train = 300, sq = 3, r = { { 14344, 4 }, { 16203, 8 }, { 12803, 6 }, { 7080, 6 }, { 12811, 1 } }, tool = 377 },
-    [23799] = { name = "Enchant Weapon - Strength", t = { 1, 310, 330, 350 }, scroll = 19444, train = 290, rep = { 59, 5 }, sq = 1, r = { { 14344, 6 }, { 16203, 6 }, { 16204, 4 }, { 7076, 2 } }, tool = 377 },
     [23800] = { name = "Enchant Weapon - Agility", t = { 1, 310, 330, 350 }, scroll = 19445, train = 290, scrollPrice = 30000, rep = { 576, 6 }, sq = 1, r = { { 14344, 6 }, { 16203, 6 }, { 16204, 4 }, { 7082, 2 } }, tool = 377 },
     [23801] = { name = "Enchant Bracer - Mana Regeneration", t = { 1, 310, 330, 350 }, scroll = 19446, train = 290, scrollPrice = 30000, rep = { 529, 6 }, sq = 1, r = { { 16204, 16 }, { 16203, 4 }, { 7080, 2 } }, tool = 377 },
     [23802] = { name = "Enchant Bracer - Healing Power", t = { 1, 320, 340, 360 }, scroll = 19447, train = 300, scrollPrice = 60000, rep = { 529, 7 }, sq = 1, r = { { 14344, 2 }, { 16204, 20 }, { 16203, 4 }, { 12803, 6 } }, tool = 377 },
-    [23803] = { name = "Enchant Weapon - Mighty Spirit", t = { 1, 320, 340, 360 }, scroll = 19448, train = 300, rep = { 59, 6 }, sq = 1, r = { { 14344, 10 }, { 16203, 8 }, { 16204, 15 } }, tool = 377 },
-    [23804] = { name = "Enchant Weapon - Mighty Intellect", t = { 1, 320, 340, 360 }, scroll = 19449, train = 300, rep = { 59, 7 }, sq = 1, r = { { 14344, 15 }, { 16203, 12 }, { 16204, 20 } }, tool = 377 },
-    [25072] = { name = "Enchant Gloves - Threat", t = { 1, 320, 340, 360 }, scroll = 20726, train = 300, sq = 3, r = { { 20725, 4 }, { 14344, 6 }, { 18512, 8 } }, tool = 377 },
-    [25073] = { name = "Enchant Gloves - Shadow Power", t = { 1, 320, 340, 360 }, scroll = 20727, train = 300, sq = 3, r = { { 20725, 3 }, { 14344, 10 }, { 12808, 6 } }, tool = 377 },
-    [25074] = { name = "Enchant Gloves - Frost Power", t = { 1, 320, 340, 360 }, scroll = 20728, train = 300, sq = 3, r = { { 20725, 3 }, { 14344, 10 }, { 7080, 4 } }, tool = 377 },
-    [25078] = { name = "Enchant Gloves - Fire Power", t = { 1, 320, 340, 360 }, scroll = 20729, train = 300, sq = 3, r = { { 20725, 2 }, { 14344, 10 }, { 7078, 4 } }, tool = 377 },
-    [25079] = { name = "Enchant Gloves - Healing Power", t = { 1, 320, 340, 360 }, scroll = 20730, train = 300, sq = 3, r = { { 20725, 3 }, { 14344, 8 }, { 12811, 1 } }, tool = 377 },
-    [25080] = { name = "Enchant Gloves - Superior Agility", t = { 1, 320, 340, 360 }, scroll = 20731, train = 300, sq = 3, r = { { 20725, 3 }, { 14344, 8 }, { 7082, 4 } }, tool = 377 },
-    [25081] = { name = "Enchant Cloak - Greater Fire Resistance", t = { 1, 320, 340, 360 }, scroll = 229008, train = 300, rep = { 59, 6 }, sq = 1, r = { { 20725, 3 }, { 14344, 8 }, { 7078, 4 } }, tool = 377 },
-    [25082] = { name = "Enchant Cloak - Greater Nature Resistance", t = { 1, 320, 340, 360 }, scroll = 229009, train = 300, rep = { 59, 6 }, sq = 1, r = { { 20725, 2 }, { 14344, 8 }, { 12803, 4 } }, tool = 377 },
-    [25083] = { name = "Enchant Cloak - Stealth", t = { 1, 320, 340, 360 }, scroll = 20734, train = 300, sq = 3, r = { { 20725, 3 }, { 14344, 8 }, { 13468, 2 } }, tool = 377 },
-    [25084] = { name = "Enchant Cloak - Subtlety", t = { 1, 320, 340, 360 }, scroll = 20735, train = 300, sq = 3, r = { { 20725, 4 }, { 14344, 6 }, { 11754, 2 } }, tool = 377 },
-    [25086] = { name = "Enchant Cloak - Dodge", t = { 1, 320, 340, 360 }, scroll = 20736, train = 300, sq = 3, r = { { 20725, 3 }, { 14344, 8 }, { 12809, 8 } }, tool = 377 },
+    [25081] = { name = "Enchant Cloak - Greater Fire Resistance", t = { 1, 320, 340, 360 }, scroll = 20732, train = 300, scrollPrice = 100000, rep = { 609, 5 }, sq = 1, r = { { 20725, 3 }, { 14344, 8 }, { 7078, 4 } }, tool = 377 },
+    [25082] = { name = "Enchant Cloak - Greater Nature Resistance", t = { 1, 320, 340, 360 }, scroll = 20733, train = 300, scrollPrice = 100000, rep = { 609, 6 }, sq = 1, r = { { 20725, 2 }, { 14344, 8 }, { 12803, 4 } }, tool = 377 },
     [25124] = { name = "Minor Wizard Oil", t = { 1, 30, 47, 65 }, scroll = 20758, train = 5, scrollPrice = 500, sq = 1, r = { { 10940, 1 }, { 17034, 1 }, { 3371, 1 } }, tool = 373, out = { 20744, 1 }, oq = 1 },
     [25125] = { name = "Minor Mana Oil", t = { 1, 160, 170, 180 }, scroll = 20752, train = 150, scrollPrice = 3000, sq = 1, r = { { 11083, 1 }, { 17034, 2 }, { 3372, 1 } }, tool = 374, out = { 20745, 1 }, oq = 1 },
     [25126] = { name = "Lesser Wizard Oil", t = { 1, 210, 220, 230 }, scroll = 20753, train = 200, scrollPrice = 4000, sq = 1, r = { { 11137, 1 }, { 17035, 2 }, { 3372, 1 } }, tool = 375, out = { 20746, 1 }, oq = 1 },
     [25127] = { name = "Lesser Mana Oil", t = { 1, 260, 270, 280 }, scroll = 20754, train = 250, scrollPrice = 10000, sq = 1, r = { { 11176, 1 }, { 8831, 1 }, { 8925, 1 } }, tool = 376, out = { 20747, 1 }, oq = 1 },
     [25128] = { name = "Wizard Oil", t = { 1, 285, 295, 305 }, scroll = 20755, train = 275, scrollPrice = 20000, sq = 1, r = { { 16204, 3 }, { 4625, 2 }, { 8925, 1 } }, tool = 376, out = { 20750, 1 }, oq = 1 },
-    [25129] = { name = "Brilliant Wizard Oil", t = { 1, 310, 320, 330 }, scroll = 20756, train = 300, scrollPrice = 40000, rep = { 270, 6 }, sq = 1, r = { { 14344, 2 }, { 4625, 3 }, { 18256, 1 } }, tool = 377, out = { 20749, 1 }, oq = 1 },
-    [25130] = { name = "Brilliant Mana Oil", t = { 1, 310, 320, 330 }, scroll = 20757, train = 300, scrollPrice = 40000, rep = { 270, 5 }, sq = 1, r = { { 14344, 2 }, { 8831, 3 }, { 18256, 1 } }, tool = 377, out = { 20748, 1 }, oq = 1 },
     [27837] = { name = "Enchant 2H Weapon - Agility", t = { 1, 310, 330, 350 }, scroll = 22392, train = 290, scrollPrice = 25000, rep = { 576, 5 }, sq = 1, r = { { 14344, 10 }, { 16203, 6 }, { 16204, 14 }, { 7082, 4 } }, tool = 377 },
-    [430409] = { name = "Blackfathom Mana Oil", t = { 1, 100, 110, 120 }, scroll = 211849, train = 90, sq = 1, r = { { 3372, 1 }, { 10939, 1 }, { 10940, 5 } }, tool = 374, out = { 211848, 1 }, oq = 1 },
-    [435481] = { name = "Enchant Weapon - Dismantle", t = { 1, 200, 217, 235 }, scroll = 215129, train = 225, gone = true, sq = 4, r = { { 11174, 4 }, { 5637, 2 }, { 11177, 2 } }, tool = 375 },
-    [435903] = { name = "Enchant Chest - Retricutioner", t = { 1, 200, 220, 240 }, scroll = 215138, train = 225, gone = true, sq = 4, r = { { 11177, 1 }, { 11176, 2 } }, tool = 375 },
-    [439156] = { name = "Sigil of Innovation", t = { 1, 225, 227, 230 }, scroll = 215141, train = 225, gone = true, sq = 4, r = { { 11137, 5 } }, tool = 375, out = { 217308, 1 }, oq = 2, bop = true },
     [446243] = { name = "Sigil of Living Dreams", t = { 1, 250, 255, 260 }, r = { { 11176, 5 } }, tool = 376, out = { 221028, 1 }, oq = 1 },
-    [448624] = { name = "Scroll of Spatial Mending", t = { 1, 120, 140, 160 }, scroll = 223163, train = 120, sq = 2, r = { { 4470, 1 }, { 10940, 4 } }, tool = 374, out = { 220792, 1 }, oq = 2 },
-    [463866] = { name = "Sigil of Flowing Waters", t = { 1, 305, 312, 320 }, scroll = 228979, train = 290, gone = true, rep = { 749, 7 }, sq = 4, r = { { 16204, 1 } }, tool = 376, out = { 228978, 1 }, oq = 3, bop = true },
-    [463869] = { name = "Conductive Shield Coating", t = { 1, 285, 295, 305 }, scroll = 228981, train = 275, sq = 1, r = { { 16204, 2 }, { 4625, 1 }, { 8925, 1 } }, tool = 376, out = { 228980, 1 }, oq = 1 },
-    [463871] = { name = "Enchant Shield - Law of Nature", t = { 1, 320, 340, 360 }, scroll = 228982, train = 300, gone = true, rep = { 576, 7 }, sq = 3, r = { { 14344, 4 }, { 16203, 12 }, { 7078, 4 }, { 7080, 4 }, { 7076, 1 }, { 12811, 1 } }, tool = 377 },
-    [471400] = { name = "Magnificent Trollshine", t = { 1, 310, 320, 330 }, scroll = 232610, train = 300, gone = true, rep = { 270, 6 }, sq = 1, r = { { 8151, 3 }, { 8152, 3 }, { 14344, 2 }, { 18256, 1 } }, tool = 377, out = { 232611, 1 }, oq = 1 },
-    [1213607] = { name = "Scroll: Wrath of the Swarm", t = { 1, 320, 340, 360 }, scroll = 234271, train = 300, sq = 1, r = { { 16203, 1 }, { 14047, 1 } }, tool = 377, out = { 233995, 1 }, oq = 1 },
     [1213622] = { name = "Enchant Gloves - Holy Power", t = { 1, 320, 340, 360 }, scroll = 249536, train = 300, sq = 2, favor = 240, favorRep = 6, r = { { 20725, 2 }, { 14344, 5 }, { 13180, 2 }, { 12735, 1 } }, tool = 377 },
     [1213626] = { name = "Enchant Gloves - Arcane Power", t = { 1, 320, 340, 360 }, scroll = 249534, train = 300, sq = 2, favor = 240, favorRep = 6, r = { { 20725, 2 }, { 14344, 5 }, { 12753, 1 } }, tool = 377 },
-    [1217189] = { name = "Enchant Bracer - Spell Power", t = { 1, 320, 340, 360 }, scroll = 235526, train = 310, sq = 1, r = { { 14344, 2 }, { 16204, 20 }, { 16203, 4 }, { 7080, 2 }, { 7078, 2 }, { 7082, 2 } }, tool = 377 },
     [1219577] = { name = "Enchant Off-Hand - Superior Intellect", t = { 1, 320, 340, 360 }, scroll = 274391, train = 300, sq = 3, r = { { 20725, 2 }, { 16204, 18 }, { 7082, 2 } }, tool = 377 },
     [1219578] = { name = "Enchant Off-Hand - Excellent Spirit", t = { 1, 320, 340, 360 }, scroll = 274392, train = 300, sq = 3, r = { { 20725, 2 }, { 16204, 18 }, { 7080, 2 } }, tool = 377 },
     [1219579] = { name = "Enchant Off-Hand - Wisdom", t = { 1, 320, 340, 360 }, scroll = 274393, train = 300, sq = 3, favor = 240, favorRep = 6, r = { { 14344, 6 }, { 16204, 18 }, { 7082, 1 }, { 7080, 1 } }, tool = 377 },
@@ -201,10 +174,6 @@ ES.Data.Enchanting = {
     [1220623] = { name = "Enchant Shield - Critical Strike", t = { 1, 320, 340, 360 }, scroll = 274400, train = 300, sq = 3, r = { { 14344, 5 }, { 16204, 15 }, { 12938, 1 } }, tool = 377 },
     [1220624] = { name = "Enchant Bracer - Greater Spellpower", t = { 1, 320, 340, 360 }, scroll = 274401, train = 300, sq = 3, favor = 240, favorRep = 6, r = { { 16203, 3 }, { 16204, 9 }, { 12808, 12 }, { 8831, 2 } }, tool = 377 },
     [1230643] = { name = "Enchanted Lute", t = { 1, 20, 20, 20 }, fee = 0, train = 20, r = { { 4470, 1 }, { 10940, 1 } }, out = { 279976, 1 }, oq = 1 },
-    [1231128] = { name = "Enchant Weapon - Grand Crusader", t = { 1, 305, 307, 310 }, scroll = 241191, train = 280, sq = 3, r = { { 14344, 5 }, { 12811, 2 }, { 20725, 2 }, { 12938, 1 } }, tool = 377 },
-    [1231139] = { name = "Enchant 2H Weapon - Grand Arcanist", t = { 1, 305, 307, 310 }, scroll = 241195, train = 280, sq = 3, r = { { 14344, 10 }, { 12811, 4 }, { 20725, 4 }, { 12938, 1 } }, tool = 377 },
-    [1231164] = { name = "Enchant Weapon - Grand Sorcerer", t = { 1, 305, 307, 310 }, scroll = 241201, train = 280, sq = 3, r = { { 14344, 6 }, { 12811, 3 }, { 20725, 2 }, { 12938, 1 } }, tool = 377 },
-    [1232172] = { name = "Enchant 2H Weapon - Grand Inquisitor", t = { 1, 305, 307, 310 }, scroll = 242361, train = 280, sq = 3, r = { { 14344, 10 }, { 12811, 6 }, { 20725, 4 }, { 12938, 1 } }, tool = 377 },
     [1245320] = { name = "Dust to Motes", t = { 1, 10, 12, 15 }, basic = true, r = { { 10940, 1 } }, tool = 373, out = { 247786, 3 }, oq = 1 },
     [1245321] = { name = "Novice's Practice Wand", t = { 1, 10, 12, 15 }, basic = true, r = { { 4470, 1 }, { 247786, 1 } }, tool = 373, out = { 247789, 1 }, oq = 1 },
     [1248458] = { name = "Enchant Bracer - Minor Intellect", t = { 1, 110, 130, 150 }, scroll = 249474, train = 70, sq = 2, r = { { 10938, 1 } }, tool = 373 },
@@ -307,7 +276,6 @@ ES.Data.VendorPrices[10940] = 800
 ES.Data.VendorPrices[11291] = 4500
 ES.Data.VendorPrices[17034] = 200
 ES.Data.VendorPrices[17035] = 400
-ES.Data.VendorPrices[18256] = 6000
 ES.Data.VendorPrices[247786] = 10
 ES.Data.SellPrices[1210] = 250
 ES.Data.SellPrices[2289] = 87
@@ -346,8 +314,6 @@ ES.Data.SellPrices[7392] = 200
 ES.Data.SellPrices[7909] = 1000
 ES.Data.SellPrices[7971] = 1000
 ES.Data.SellPrices[7972] = 400
-ES.Data.SellPrices[8151] = 250
-ES.Data.SellPrices[8152] = 500
 ES.Data.SellPrices[8153] = 5
 ES.Data.SellPrices[8170] = 500
 ES.Data.SellPrices[8831] = 300
@@ -388,13 +354,10 @@ ES.Data.SellPrices[12363] = 2000
 ES.Data.SellPrices[12655] = 500
 ES.Data.SellPrices[12803] = 500
 ES.Data.SellPrices[12808] = 1000
-ES.Data.SellPrices[12809] = 10000
 ES.Data.SellPrices[12810] = 500
 ES.Data.SellPrices[12811] = 20000
 ES.Data.SellPrices[13467] = 250
-ES.Data.SellPrices[13468] = 1000
 ES.Data.SellPrices[13926] = 10000
-ES.Data.SellPrices[14047] = 400
 ES.Data.SellPrices[14343] = 1
 ES.Data.SellPrices[14344] = 1
 ES.Data.SellPrices[15407] = 500
@@ -405,21 +368,14 @@ ES.Data.SellPrices[16206] = 1000
 ES.Data.SellPrices[16207] = 1250
 ES.Data.SellPrices[17034] = 50
 ES.Data.SellPrices[17035] = 100
-ES.Data.SellPrices[18256] = 1500
-ES.Data.SellPrices[18512] = 4000
 ES.Data.SellPrices[20725] = 1
 ES.Data.SellPrices[20744] = 100
 ES.Data.SellPrices[20745] = 500
 ES.Data.SellPrices[20746] = 1000
 ES.Data.SellPrices[20747] = 1000
-ES.Data.SellPrices[20748] = 1000
-ES.Data.SellPrices[20749] = 1000
 ES.Data.SellPrices[20750] = 1000
 ES.Data.SellPrices[217287] = 600
 ES.Data.SellPrices[220606] = 11850
-ES.Data.SellPrices[220792] = 150
-ES.Data.SellPrices[228980] = 400
-ES.Data.SellPrices[232611] = 1000
 ES.Data.SellPrices[247786] = 1
 ES.Data.SellPrices[247789] = 5
 ES.Data.SellPrices[248819] = 3000
@@ -505,8 +461,6 @@ ES.Data.ItemNames[7392] = "Green Whelp Scale"
 ES.Data.ItemNames[7909] = "Aquamarine"
 ES.Data.ItemNames[7971] = "Black Pearl"
 ES.Data.ItemNames[7972] = "Ichor of Undeath"
-ES.Data.ItemNames[8151] = "Flask of Mojo"
-ES.Data.ItemNames[8152] = "Flask of Big Mojo"
 ES.Data.ItemNames[8153] = "Wildvine"
 ES.Data.ItemNames[8170] = "Rugged Leather"
 ES.Data.ItemNames[8831] = "Purple Lotus"
@@ -541,7 +495,6 @@ ES.Data.ItemNames[11288] = "Greater Magic Wand"
 ES.Data.ItemNames[11289] = "Lesser Mystic Wand"
 ES.Data.ItemNames[11291] = "Star Wood"
 ES.Data.ItemNames[11382] = "Blood of the Mountain"
-ES.Data.ItemNames[11754] = "Black Diamond"
 ES.Data.ItemNames[12359] = "Thorium Bar"
 ES.Data.ItemNames[12361] = "Blue Sapphire"
 ES.Data.ItemNames[12363] = "Arcane Crystal"
@@ -550,15 +503,12 @@ ES.Data.ItemNames[12735] = "Frayed Abomination Stitching"
 ES.Data.ItemNames[12753] = "Skin of Shadow"
 ES.Data.ItemNames[12803] = "Living Essence"
 ES.Data.ItemNames[12808] = "Essence of Undeath"
-ES.Data.ItemNames[12809] = "Guardian Stone"
 ES.Data.ItemNames[12810] = "Enchanted Leather"
 ES.Data.ItemNames[12811] = "Righteous Orb"
 ES.Data.ItemNames[12938] = "Blood of Heroes"
 ES.Data.ItemNames[13180] = "Stratholme Holy Water"
 ES.Data.ItemNames[13467] = "Icecap"
-ES.Data.ItemNames[13468] = "Black Lotus"
 ES.Data.ItemNames[13926] = "Golden Pearl"
-ES.Data.ItemNames[14047] = "Runecloth"
 ES.Data.ItemNames[14343] = "Small Brilliant Shard"
 ES.Data.ItemNames[14344] = "Large Brilliant Shard"
 ES.Data.ItemNames[15407] = "Cured Rugged Hide"
@@ -569,25 +519,16 @@ ES.Data.ItemNames[16206] = "Arcanite Rod"
 ES.Data.ItemNames[16207] = "Runed Arcanite Rod"
 ES.Data.ItemNames[17034] = "Maple Seed"
 ES.Data.ItemNames[17035] = "Stranglethorn Seed"
-ES.Data.ItemNames[18256] = "Imbued Vial"
-ES.Data.ItemNames[18512] = "Larval Acid"
 ES.Data.ItemNames[20725] = "Nexus Crystal"
 ES.Data.ItemNames[20744] = "Minor Wizard Oil"
 ES.Data.ItemNames[20745] = "Minor Mana Oil"
 ES.Data.ItemNames[20746] = "Lesser Wizard Oil"
 ES.Data.ItemNames[20747] = "Lesser Mana Oil"
-ES.Data.ItemNames[20748] = "Brilliant Mana Oil"
-ES.Data.ItemNames[20749] = "Brilliant Wizard Oil"
 ES.Data.ItemNames[20750] = "Wizard Oil"
 ES.Data.ItemNames[217287] = "Greater Mystic Wand"
-ES.Data.ItemNames[217308] = "Enchanted Sigil: Innovation"
 ES.Data.ItemNames[220606] = "Idol of the Dream"
-ES.Data.ItemNames[220792] = "Scroll of Spatial Mending"
 ES.Data.ItemNames[228175] = "Libram of Holy Alacrity"
 ES.Data.ItemNames[228176] = "Totem of Thunder"
-ES.Data.ItemNames[228978] = "Enchanted Sigil: Flowing Waters"
-ES.Data.ItemNames[228980] = "Conductive Shield Coating"
-ES.Data.ItemNames[232611] = "Magnificent Trollshine"
 ES.Data.ItemNames[247786] = "Mote of Magic"
 ES.Data.ItemNames[247789] = "Novice's Practice Wand"
 ES.Data.ItemNames[248819] = "Fel Crystal"
@@ -698,45 +639,17 @@ ES.Data.ItemNames[16253] = "Formula: Enchant Chest - Greater Stats"
 ES.Data.ItemNames[16254] = "Formula: Enchant Weapon - Lifestealing"
 ES.Data.ItemNames[16255] = "Formula: Enchant 2H Weapon - Major Spirit"
 ES.Data.ItemNames[17725] = "Formula: Enchant Weapon - Winter's Might"
-ES.Data.ItemNames[18259] = "Formula: Enchant Weapon - Spell Power"
-ES.Data.ItemNames[18260] = "Formula: Enchant Weapon - Healing Power"
-ES.Data.ItemNames[19444] = "Formula: Enchant Weapon - Strength"
 ES.Data.ItemNames[19445] = "Formula: Enchant Weapon - Agility"
 ES.Data.ItemNames[19446] = "Formula: Enchant Bracer - Mana Regeneration"
 ES.Data.ItemNames[19447] = "Formula: Enchant Bracer - Healing"
-ES.Data.ItemNames[19448] = "Formula: Enchant Weapon - Mighty Spirit"
-ES.Data.ItemNames[19449] = "Formula: Enchant Weapon - Mighty Intellect"
-ES.Data.ItemNames[20726] = "Formula: Enchant Gloves - Threat"
-ES.Data.ItemNames[20727] = "Formula: Enchant Gloves - Shadow Power"
-ES.Data.ItemNames[20728] = "Formula: Enchant Gloves - Frost Power"
-ES.Data.ItemNames[20729] = "Formula: Enchant Gloves - Fire Power"
-ES.Data.ItemNames[20730] = "Formula: Enchant Gloves - Healing Power"
-ES.Data.ItemNames[20731] = "Formula: Enchant Gloves - Superior Agility"
-ES.Data.ItemNames[20734] = "Formula: Enchant Cloak - Stealth"
-ES.Data.ItemNames[20735] = "Formula: Enchant Cloak - Subtlety"
-ES.Data.ItemNames[20736] = "Formula: Enchant Cloak - Dodge"
+ES.Data.ItemNames[20732] = "Formula: Enchant Cloak - Greater Fire Resistance"
+ES.Data.ItemNames[20733] = "Formula: Enchant Cloak - Greater Nature Resistance"
 ES.Data.ItemNames[20752] = "Formula: Minor Mana Oil"
 ES.Data.ItemNames[20753] = "Formula: Lesser Wizard Oil"
 ES.Data.ItemNames[20754] = "Formula: Lesser Mana Oil"
 ES.Data.ItemNames[20755] = "Formula: Wizard Oil"
-ES.Data.ItemNames[20756] = "Formula: Brilliant Wizard Oil"
-ES.Data.ItemNames[20757] = "Formula: Brilliant Mana Oil"
 ES.Data.ItemNames[20758] = "Formula: Minor Wizard Oil"
 ES.Data.ItemNames[22392] = "Formula: Enchant 2H Weapon - Agility"
-ES.Data.ItemNames[215129] = "Formula: Enchant Weapon - Dismantle"
-ES.Data.ItemNames[215138] = "Formula: Enchant Chest - Retricutioner"
-ES.Data.ItemNames[215141] = "Enchanted Sigil: Innovation"
-ES.Data.ItemNames[223163] = "Formula: Scroll of Spatial Mending"
-ES.Data.ItemNames[228979] = "Enchanted Sigil: Flowing Waters"
-ES.Data.ItemNames[228981] = "Formula: Conductive Shield Coating"
-ES.Data.ItemNames[228982] = "Formula: Enchant Shield - Law of Nature"
-ES.Data.ItemNames[229008] = "Formula: Enchant Cloak - Greater Fire Resistance"
-ES.Data.ItemNames[229009] = "Formula: Enchant Cloak - Greater Nature Resistance"
-ES.Data.ItemNames[232610] = "Formula: Magnificent Trollshine"
-ES.Data.ItemNames[241191] = "Formula: Enchant Weapon - Grand Crusader"
-ES.Data.ItemNames[241195] = "Formula: Enchant 2H Weapon - Grand Arcanist"
-ES.Data.ItemNames[241201] = "Formula: Enchant Weapon - Grand Sorcerer"
-ES.Data.ItemNames[242361] = "Formula: Enchant 2H Weapon - Grand Inquisitor"
 ES.Data.ItemNames[249474] = "Formula: Enchant Bracer - Minor Intellect"
 ES.Data.ItemNames[249475] = "Formula: Enchant Bracer - Minor Healing Power"
 ES.Data.ItemNames[249476] = "Formula: Mystic Mushroom"
@@ -823,9 +736,7 @@ ES.Data.GatheredBy[8170] = 393
 ES.Data.GatheredBy[8831] = 182
 ES.Data.GatheredBy[8838] = 182
 ES.Data.GatheredBy[12359] = 186
-ES.Data.GatheredBy[12809] = 186
 ES.Data.GatheredBy[13467] = 182
-ES.Data.GatheredBy[13468] = 182
 ES.Data.GatheredBy[248822] = 182
 ES.Data.GatheredBy[249274] = 182
 ES.Data.GatheredBy[249391] = 186

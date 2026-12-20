@@ -1276,32 +1276,27 @@ Planner.GREEN_RISK = 0.5
 -- recipes"; "Menos fabricaciones" apenas las quitaba en niveles altos. Con 20 sale lo
 -- mismo que con 100 en las rutas 1-300
 Planner.NO_GREEN_RISK = 20
--- A cuánto se cuenta cada fabricación de más por mala suerte: lo que cuesta de verdad,
--- sus materiales menos lo que se saca al vendedor (`value`), como enseña la ruta. Antes,
--- solo los materiales: Wizardweave Robe a ~3g en vez de 1g 11s neto, y en Sastrería
--- 291-295 ganaba una ruta 6g más cara (Bruno; openspec green-risk-net). Con «Recetas en
--- verde» apagado, los materiales: ahí el recargo es para evitarlas, y una receta que se
--- vende casi por lo que cuesta dejaría de evitarse
-Planner.GREEN_RISK_NET = true
+-- A cuánto se cuenta cada fabricación de más por mala suerte: lo que cuestan sus
+-- materiales, como hasta la 0.78.0. De la 0.79.0 a la 0.80.4 se contaba a su coste neto
+-- (materiales menos venta al vendedor, openspec green-risk-net) y las rutas se llenaban
+-- de verdes para vender lo fabricado: con los precios de Bruno, ~70g más de 1 a 300 en
+-- las 8 profesiones y el doble de sobrante en Peletería; con materiales baratos, Herrería
+-- 1-300 de 318g a 730g. Un jugador desinstaló porque siempre le sobraba (Bruno
+-- 2026-12-20: «no podemos tocar así de golpe su funcionamiento»; openspec
+-- route-overbuy-rollback). Con «Recetas en verde» apagado, también los materiales
 -- reused: lo que fabrica la receta lo gasta la ruta después (Bolt of Mageweave para las
--- Black Mageweave Leggings): una fabricación de más por mala suerte no se pierde ni es
--- tiempo de más, es una de las que se harían luego. Cuesta solo lo que el material
--- vale menos para la ruta (`value`, a lo que costaría conseguirlo), nada si vale lo mismo.
--- Antes contaba como perdida y la ruta dejaba los bolts para después, ya en gris
--- (jugador de Forever 2026-12-17: «89 Bolt of Mageweave a 170», que hasta 150 daban
--- puntos; openspec route-intermediate-points)
+-- Black Mageweave Leggings): una fabricación de más por mala suerte no se pierde, es una
+-- de las que se harían luego. Cuesta solo lo que el material vale menos para la ruta
+-- (`value`, a lo que costaría conseguirlo), nada si vale lo mismo. Sin esto la ruta
+-- dejaba los bolts para después, ya en gris (jugador de Forever 2026-12-17: «89 Bolt of
+-- Mageweave a 170», que hasta 150 daban puntos; openspec route-intermediate-points).
+-- Es lo único de la 0.79.0 que se queda
 function Planner.RiskUnit(cost, value, crafts, opts, reused)
   crafts = math.max(1e-9, crafts or 1)
-  if not Planner.GREEN_RISK_NET or (opts and opts.noGreen) then return cost / crafts end
+  if opts and opts.noGreen then return cost / crafts end
   if reused then return math.max(0, (cost - (value or 0)) / crafts) end
-  -- (y cada una de más cuesta su tiempo: RISK_CRAFT_COST; nunca más que antes, solo los
-  -- materiales. Con el coste neto a secas, en las recetas baratas que se venden casi por
-  -- lo que cuestan el recargo desaparecía y las rutas se llenaban de verdes: Ingeniería
-  -- 1-300 pasaba de 469 a 763 fabricaciones por 8 g)
-  local gross = cost / crafts
-  return math.min(gross, math.max(0, (cost - (value or 0)) / crafts) + Planner.RISK_CRAFT_COST)
+  return cost / crafts
 end
-Planner.RISK_CRAFT_COST = 2000 -- 20s por fabricación de más
 function Planner.GreenRisk(t, skill, chance, opts)
   if not (t and t[3]) or skill < t[3] or not chance or chance <= 0 or chance >= 1 then return 0 end
   local k = opts and opts.noGreen and Planner.NO_GREEN_RISK or Planner.GREEN_RISK

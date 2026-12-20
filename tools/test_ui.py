@@ -576,7 +576,7 @@ step("ganar dinero (sin correo)", function()
   assert(ES.Mail == nil, "el addon no debería leer el correo")
   -- Beneficio mínimo por línea: escalones y filtro
   ES.db.earnMinProfit = 0
-  assert(ES.Earn.StepMinLineProfit(1) == 1000 and ES.Earn.StepMinLineProfit(-1) == 0
+  assert(ES.Earn.StepMinLineProfit(1) == 100 and ES.Earn.StepMinLineProfit(-1) == 0
     and ES.Earn.StepMinLineProfit(-1) == 200000, "escalones del mínimo")
   ES.db.earnMinProfit = 0
   ES.Earn:Clear()
@@ -835,7 +835,8 @@ step("colección de recetas", function()
   local parts = {}
   for _, k in ipairs(ES.Collection.SOURCES) do parts[#parts+1] = k .. " " .. res.by[k].known .. "/" .. res.by[k].total end
   log[#log+1] = string.format("     peletería: %d/%d · %s · siguientes %d", res.known, res.total, table.concat(parts, ", "), #res.next)
-  assert(res.total > 500 and res.known > 0 and res.by.drop.total > 0, "colección incompleta")
+  -- (489 recetas desde que salen las que no se consiguen en Forever, remove-unavailable-recipes; eran 559)
+  assert(res.total > 450 and res.known > 0 and res.by.drop.total > 0, "colección incompleta")
   -- Recetas sabidas guardadas para los alters
   assert(ES.db.known[ES:CharKey()].Leatherworking and #ES.db.known[ES:CharKey()].Leatherworking == res.known, "no guarda las sabidas")
   -- Pestaña "Colección de recetas": tarjetas con el progreso y la página de una profesión
@@ -3500,11 +3501,13 @@ step("recetas de especialización: solo si la tienes", function()
   assert(ES.Planner.LearnSkill(r, {}), "con la especialización, " .. r.name .. " debería poder usarse")
   ES.HasSpecialization = saved
   log[#log+1] = "     " .. r.name .. ": solo con " .. r.spec
-  -- Patrones que Forever no vende (Spitfire, de Aendel Windspear): no se consiguen
-  local spit
-  for _, x in pairs(ES.Data.Leatherworking.recipes) do if x.name == "Spitfire Bracers" then spit = x end end
-  assert(spit and spit.gone, "Spitfire Bracers debería estar marcada como que no se consigue en Forever")
-  ES.Planner.Annotate(ES.Data.Leatherworking)
+  -- Patrones que Forever no vende (Spitfire, de Aendel Windspear): no se consiguen. Antes
+  -- iban marcados (gone); desde remove-unavailable-recipes ni siquiera están en los datos
+  for _, x in pairs(ES.Data.Leatherworking.recipes) do
+    assert(x.name ~= "Spitfire Bracers", "Spitfire Bracers no se consigue en Forever y sigue en los datos")
+  end
+  -- (una receta marcada gone, aunque ya no venga de los datos, la ruta no la usa)
+  local spit = { name = "Spitfire Bracers", t = { 1, 300, 310, 320 }, scroll = 20509, train = 300, gone = true, r = { { 20500, 2 } } }
   assert(ES.Planner.LearnSkill(spit, { includeScrolls = true }) == nil, "la ruta no debería poder usar un patrón que no se consigue")
 end)
 step("lista de la compra: cuenta lo que hicieron pasos anteriores", function()

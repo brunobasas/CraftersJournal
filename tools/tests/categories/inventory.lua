@@ -601,6 +601,48 @@ test("ventana de vender: con la AH abierta no busca sin parar", function()
   if not ok then error(err, 0) end
 end, { state = "scan" })
 
+-- Discord (20-12, con la 0.80.4): en la pestaña de vender de Auctionator, el botón de publicar se
+-- apagaba y encendía y las filas de la ventana de vender iban de «comprobado» a «espera a la AH».
+-- Las pestañas de Auctionator (su LibAHTab) dejan AuctionHouseFrame.displayMode a nil, y una
+-- vista nil contaba como libre: se buscaba de fondo mientras vendías con Auctionator. Una vista
+-- que no es del juego (nil o de otro addon) no deja buscar ni solo ni al pasar el ratón
+test("ventana de vender: no busca en las pestañas de Auctionator", function()
+  BAGS[2589] = 40
+  local Sell = ES.AuctionSell
+  local saved = { ES.CanLiveSearch, ES.LiveMinPrice, AuctionHouseFrame, AuctionHouseFrameDisplayMode, NOW }
+  local searches = 0
+  local mode = nil -- (la pestaña de Auctionator: displayMode = nil)
+  ES.CanLiveSearch = function() return true end
+  ES.LiveMinPrice = function(_, _, cb) searches = searches + 1 cb(900) end
+  AuctionHouseFrameDisplayMode = { Buy = "buy", ItemSell = "sell", CommoditiesSell = "csell" }
+  AuctionHouseFrame = { GetDisplayMode = function() return mode end }
+  local ok, err = pcall(function()
+    ES.Earn.ClearLive()
+    Sell.ResetAutoCheck()
+    local list = { { itemID = 2589, ahN = 5 } }
+    local noop = function() end
+    NOW = NOW + Sell.AUTO_GAP
+    Sell:AutoCheck(list, noop)
+    Sell.CheckNow(2589, noop)
+    Sell.HoverEnd()
+    expect_eq(searches, 0, "busca en la pestaña de Auctionator")
+    -- (otra vista de otro addon, una tabla vacía: tampoco)
+    mode = {}
+    Sell:AutoCheck(list, noop)
+    expect_eq(searches, 0, "busca en la vista de otro addon")
+    -- De vuelta en comprar del juego: se comprueba
+    mode = "buy"
+    Sell:AutoCheck(list, noop)
+    expect_eq(searches, 1, "en comprar del juego no comprueba la fila")
+  end)
+  Sell.HoverEnd()
+  ES.CanLiveSearch, ES.LiveMinPrice, AuctionHouseFrame, AuctionHouseFrameDisplayMode, NOW = unpack(saved, 1, 5)
+  RunTimers(0)
+  ES.Earn.ClearLive()
+  Sell.ResetAutoCheck()
+  if not ok then error(err, 0) end
+end, { state = "scan" })
+
 -- CurseForge (19-12): «the new update broke the scan with Auctionator, it takes a very long
 -- time». Las comprobaciones de la ventana de vender ocupaban la AH mientras Auctionator
 -- escaneaba (su escaneo completo o el resumen, que pide páginas de la AH una tras otra y

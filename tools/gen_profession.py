@@ -375,9 +375,17 @@ def load_common():
     # nivel de profesión; luego el más reciente. Los intendentes del Alba Argenta venden los
     # de Classic (Pattern: Argent Boots 19216, a 255), no la copia de SoD (227896, a 290)
     sold = forever_sold_any() or set()
-    scrolls = {}
+    # Pergaminos que no se consiguen en Forever (FOREVER_UNAVAILABLE): no se usan. Si una
+    # receta solo tenía de esos, va a gone_scrolls y sale de los datos si no tiene otra
+    # fuente (main). Greater Fire Resistance se queda con el de Kania (20732), no la copia
+    # de SoD (229008) que la Hermandad del Torio no vende en Forever
+    unavailable = forever_unavailable()
+    scrolls, gone_scrolls = {}, defaultdict(set)
     for r in rows("RecipeScrolls_forever"):
         spell, item = int(r["Spell"]), int(r["ItemID"])
+        if item in unavailable:
+            gone_scrolls[spell].add(item)
+            continue
         best = scrolls.get(spell)
         if best is None or (item in sold, item in item_skill, item) > (best in sold, best in item_skill, best):
             scrolls[spell] = item
@@ -449,7 +457,12 @@ def load_common():
     with open(FOREVER_FEES, encoding="utf-8") as f:
         for r in csv.DictReader(f):
             fees[int(r["spell"])] = (int(r["cost"]), int(r["reqskill"]), True)
+    gone_scrolls = {s: items for s, items in gone_scrolls.items() if s not in scrolls}
+    stale = sorted(unavailable - {int(r["ItemID"]) for r in rows("RecipeScrolls_forever")})
+    if stale:
+        print(f"  aviso: {len(stale)} filas de {FOREVER_UNAVAILABLE.name} no son pergamino de ninguna receta: {stale}")
     return dict(sla=sla, era=era, names=names, reagents=reagents, creates=creates, scrolls=scrolls,
+                gone_scrolls=gone_scrolls,
                 item_info=item_info, item_rep=item_rep, item_skill=item_skill, item_class=item_class,
                 item_ability=item_ability,
                 item_quality=item_quality, item_bop=item_bop,
@@ -477,6 +490,18 @@ def faction_of(r):
 
 VENDOR_MIN = 10        # vendedores en QuestieDB para tratarlo como de venta ilimitada
 VENDOR_MIN_DRINK = 3   # bebidas y comida (clase 0, subclase 5): bastan menos (cerveceros, posaderos)
+
+
+FOREVER_UNAVAILABLE = HERE / "forever" / "unavailable_scrolls.csv"
+
+
+def forever_unavailable():
+    """Pergaminos que no se consiguen en Forever (Season of Discovery, bandas que no
+    están, vendedores de reputación que no los venden...): tools/forever/unavailable_scrolls.csv"""
+    if not FOREVER_UNAVAILABLE.exists():
+        return set()
+    with open(FOREVER_UNAVAILABLE, encoding="utf-8") as f:
+        return {int(r["item"]) for r in csv.DictReader(l for l in f if not l.startswith("#"))}
 
 
 FOREVER_VENDORS = PRIVATE / "forever_scroll_vendors.csv"
@@ -658,9 +683,20 @@ def main():
     # Campfire antiguo (818, amarilla hasta 75) seguía en el cliente, pero en Forever
     # solo se ve el Basic Campfire Kit (1229737, gris a 5): la ruta mandaba hacer
     # 245 hogueras de 5 a 75 que no daban puntos.
+    # Fuera también las que solo se aprendían con un pergamino que no se consigue en Forever
+    # (tools/forever/unavailable_scrolls.csv: Season of Discovery, Ahn'Qiraj, Hermandad del
+    # Torio, Zandalar...) y no tienen instructor ni Merchant's Favor. Discord, 2026-12-20:
+    # salían en la lista de recetas de Encantamiento. Antes de quitar repetidas: la copia
+    # que no se consigue no debe ganar a la que sí
+    favor_names = merchants_favor(prof)
+    unobtainable = []
     recipes, thresholds, impossible = {}, {}, []
     for spell, r in sla.items():
         if r.get("TradeSkillCategoryID", "") == "0":
+            continue
+        if (spell in c["gone_scrolls"] and spell not in c["fees"] and r.get("AcquireMethod") != "1"
+                and favor_key(c["names"].get(spell)) not in favor_names):
+            unobtainable.append(spell)
             continue
         orange, yellow, grey = int(r["MinSkillLineRank"]), int(r["TrivialSkillLineRankLow"]), int(r["TrivialSkillLineRankHigh"])
         yellow, grey = SKILL_HOTFIXES.get(spell, (yellow, grey))
@@ -688,7 +724,6 @@ def main():
     # conocida o de Merchant's Favor > pergamino sin fuente > nada; a igualdad, la que
     # no es de los rangos de SoD y luego la de número más bajo (la de Classic).
     # No son repetidas las de bandos distintos ni una que fabrica algo con otra que no.
-    favor_names = merchants_favor(prof)
     sourced = questie_sourced(c["scrolls"])
 
     def score(s):
@@ -741,7 +776,7 @@ def main():
     needed = {i for reagents, _ in recipes.values() for i, _ in reagents} | used_tools
     produced = {out[0] for _, out in recipes.values() if out}
     for spell, r in sla.items():
-        if spell in recipes or spell not in c["creates"] or not c["reagents"].get(spell):
+        if spell in recipes or spell in unobtainable or spell not in c["creates"] or not c["reagents"].get(spell):
             continue
         item, qty = c["creates"][spell]
         if item in needed and item not in produced:
@@ -1001,7 +1036,7 @@ def main():
     # Los pergaminos, aparte: no están en `items` porque ese conjunto también decide sus
     # precios de vendedor y de venta. Su nombre no siempre es "Recipe: " + el de la
     # receta (Recipe: Elixir of Detect Lesser Invisibility enseña Draught of Detect
-    # Lesser Invisibility; Carrie's Cookbook, sin prefijo): la ruta lo muestra tal cual
+    # Lesser Invisibility; Blueprint: Iron Oven, con otro prefijo): la ruta lo muestra tal cual
     out.append("-- Nombre de cada pergamino de receta (inglés, del cliente): no siempre es \"Recipe: \" + el de la receta")
     for i in sorted(scroll_items - items):
         if i in item_info and item_info[i][0]:
@@ -1031,6 +1066,9 @@ def main():
     if impossible:
         print(f"  fuera {len(impossible)} con materiales que no existen en Forever: "
               + ", ".join(c["names"].get(s, str(s)) for s in sorted(impossible)))
+    if unobtainable:
+        print(f"  fuera {len(unobtainable)} con pergamino que no se consigue en Forever: "
+              + ", ".join(c["names"].get(s, str(s)) for s in sorted(unobtainable)))
 
 
 if __name__ == "__main__":
