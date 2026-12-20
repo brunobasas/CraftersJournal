@@ -3288,3 +3288,67 @@ test("Sastrería: los Bolt of Mageweave que pide la ruta dan sus puntos antes de
   for _, m in ipairs(missed) do note("%s: %d puntos perdidos", m.name, m.points) end
   expect_eq(#missed, 0, "intermedios con puntos perdidos")
 end, { state = "scan" })
+
+-- Venenos (pícaro): sin rangos; el tope es el nivel del personaje x 5 y cada receta del
+-- instructor pide un nivel (Data/Poisons.lua, lvl). La ruta no pasa del tope de tu nivel
+-- ni usa recetas que piden más nivel del que tienes: si no, mandaba hacer lo que no se puede
+local function RogueAt(level)
+  CLASS = "ROGUE"
+  UnitLevel = function() return level end
+  Boot("scan")
+end
+
+test("Venenos: solo la tiene el pícaro", function()
+  local function Has()
+    for _, p in ipairs(ES.PROFESSIONS) do if p.key == "Poisons" then return true end end
+    return false
+  end
+  expect_eq(CLASS, "WARRIOR", "clase de las pruebas")
+  Boot("scan")
+  expect(not Has(), "un guerrero tiene Venenos entre sus profesiones")
+  -- (en el mismo arranque de Lua: la lista se rehace con la clase nueva)
+  RogueAt(60)
+  expect(Has(), "el pícaro no tiene Venenos entre sus profesiones")
+  expect(next(ES.Data.Poisons.recipes), "el pícaro tiene Venenos sin recetas")
+end, { boot = false })
+
+test("Venenos: a nivel 30 la ruta se para en 150 y no usa recetas de más nivel", function()
+  RogueAt(30)
+  SKILLS[40] = { 1, 150 }
+  local plan = PlanRoute("Poisons", 1, 300)
+  expect(plan and #plan.steps > 0, "sin ruta de Venenos a nivel 30")
+  expect(plan.reached <= 150, "a nivel 30 (tope 150) la ruta llega a %s", tostring(plan.reached))
+  local recipes = ES.Data.Poisons.recipes
+  for _, s in ipairs(plan.steps) do
+    local r = recipes[s.id]
+    expect(not (r.lvl and r.lvl > 30), "a nivel 30 la ruta usa %s, que pide nivel %s", r.name, tostring(r.lvl))
+  end
+  -- Wound Poison pide nivel 32: a 30 no se aprende; a 32, sí
+  local wound = recipes[13220]
+  ES.Planner.Annotate(ES.Data.Poisons)
+  expect(ES.Planner.LearnSkill(wound, ES:PlanOptions("Poisons", 1, 300)) == nil, "a nivel 30 se puede aprender Wound Poison (nivel 32)")
+  UnitLevel = function() return 32 end
+  expect_eq(ES.Planner.LearnSkill(wound, ES:PlanOptions("Poisons", 1, 300)), wound.train, "a nivel 32, Wound Poison")
+end, { boot = false })
+
+test("Venenos: la Ruta dice que se para por el nivel", function()
+  RogueAt(30)
+  local ok, why = SaysWhyItStops("Poisons", 1, 300)
+  expect(ok, "%s", tostring(why))
+  expect(tostring(why):find("(30)", 1, true) and tostring(why):find("150", 1, true),
+    "el motivo no dice tu nivel ni el tope: %s", tostring(why))
+end, { boot = false })
+
+test("Venenos: a nivel 60, ruta válida de 1 a 300", function()
+  RogueAt(60)
+  SKILLS[40] = { 1, 300 }
+  local plan = PlanRoute("Poisons", 1, 300)
+  local bad = RouteProblems("Poisons", plan, 1, 300)
+  expect(#bad == 0, "ruta de Venenos 1-300:\n    %s", table.concat(bad, "\n    "))
+  expect_eq(plan.reached, 300, "a nivel 60 la ruta llega a")
+  local list = {}
+  for _, st in ipairs(plan.steps) do
+    list[#list + 1] = string.format("%s %d-%d (%d)", ES.Data.Poisons.recipes[st.id].name, st.from, st.to, st.crafts)
+  end
+  note("Venenos 1-300 a nivel 60: %s", table.concat(list, ", "))
+end, { boot = false })

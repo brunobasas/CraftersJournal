@@ -41,6 +41,17 @@ function ES:DropOtherFactionRecipes()
   local mine = UnitFactionGroup and UnitFactionGroup("player")
   if mine ~= "Alliance" and mine ~= "Horde" then mine = nil end
   local class = UnitClass and select(2, UnitClass("player"))
+  -- Profesiones de otra clase (Venenos, de pícaro): fuera de la lista, sin tarjeta, página
+  -- ni ruta. Sin clase, se quedan. Se rehace desde la lista completa (ALL_PROFESSIONS) y
+  -- en la misma tabla, que otros módulos guardan: así no depende de la clase de antes
+  if class then
+    self.ALL_PROFESSIONS = self.ALL_PROFESSIONS or { unpack(self.PROFESSIONS) }
+    for i = #self.PROFESSIONS, 1, -1 do self.PROFESSIONS[i] = nil end
+    for _, p in ipairs(self.ALL_PROFESSIONS) do
+      if not (p.class and p.class ~= class) then self.PROFESSIONS[#self.PROFESSIONS + 1] = p end
+    end
+    self.recipeDataKeys = nil -- (ES:RecipeDataKeys la vuelve a hacer sin ellas)
+  end
   for _, prof in ipairs(self.PROFESSIONS) do
     local data = self.Data[prof.key]
     for id, r in pairs(data and data.recipes or {}) do
@@ -98,6 +109,9 @@ ES.PROFESSIONS = {
   -- Secundarias
   { key = "Cooking",        label = "Cocina",        icon = ICONS .. "INV_Misc_Food_15" },
   { key = "FirstAid",       label = "Primeros aux.", icon = ICONS .. "Spell_Holy_SealOfSacrifice", name = "Primeros auxilios" },
+  -- De clase: solo la ve un pícaro (ES:DropOtherFactionRecipes la quita a las demás clases).
+  -- Sin rangos: su tope es el nivel del personaje x 5 y cada receta pide un nivel (Data/Poisons.lua)
+  { key = "Poisons",        label = "Venenos",       icon = ICONS .. "Trade_BrewPoison", class = "ROGUE" },
 }
 
 -- Orden de las tarjetas de profesión (la portada y Patterns): primero las que

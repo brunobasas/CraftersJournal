@@ -23,7 +23,12 @@ test("las 8 profesiones tienen datos", function()
     local data = ES.Data[prof]
     expect(data and type(data.recipes) == "table" and next(data.recipes), "%s sin recetas", prof)
     expect(type(data.skillLine) == "number", "%s sin skillLine", prof)
-    expect(#(data.ranks or {}) >= 3, "%s: rangos de instructor", prof)
+    -- (Venenos no tiene rangos: su tope va por el nivel del personaje, levelCap)
+    if data.levelCap then
+      expect(#(data.ranks or {}) == 0, "%s: tope por nivel y con rangos", prof)
+    else
+      expect(#(data.ranks or {}) >= 3, "%s: rangos de instructor", prof)
+    end
     expect(#(data.trainers or {}) > 0, "%s sin instructores", prof)
   end
 end, { boot = false })
@@ -732,3 +737,40 @@ test("FarmSpawns: va en el .toc y cada sitio está dentro del mapa", function()
   -- (la mena de cobre sale de vetas, no del botín del mundo)
   expect(drops[2770] and drops[2770].obj and not drops[2770].npc, "Copper Ore: vetas, sin las 782 criaturas")
 end, { boot = false })
+
+-- Venenos (pícaro): sin rangos, tope = nivel x 5 y cada receta de instructor pide un nivel de
+-- personaje. Datos: cliente de Forever (recetas, umbrales, materiales) y CMaNGOS (instructor:
+-- precio, habilidad y nivel). En CMaNGOS la habilidad que pide es 5 x nivel - 20 (lo que deja
+-- el tope de ese nivel menos 20), salvo la primera (Crippling Poison, 1 a nivel 20)
+test("Venenos: tope por nivel, solo de pícaro, y cada receta de instructor con su nivel", function()
+  local data = ES.Data.Poisons
+  expect(data and type(data.recipes) == "table", "sin ES.Data.Poisons")
+  expect_eq(data.skillLine, 40, "skillLine de Venenos")
+  expect_eq(data.levelCap, 5, "puntos de tope por nivel")
+  expect_eq(data.minLevel, 20, "nivel de la misión de Venenos")
+  local bad, n, trained = {}, 0, 0
+  for id, r in pairs(data.recipes) do
+    n = n + 1
+    if r.class ~= "ROGUE" then bad[#bad + 1] = string.format("%d %s: clase %s", id, r.name, tostring(r.class)) end
+    if r.fee then
+      trained = trained + 1
+      if not r.lvl then
+        bad[#bad + 1] = string.format("%d %s: de instructor sin nivel de personaje", id, r.name)
+      elseif r.train ~= (r.lvl == data.minLevel and 1 or 5 * r.lvl - 20) then
+        bad[#bad + 1] = string.format("%d %s: pide %d a nivel %d (5 x nivel - 20 = %d)", id, r.name, r.train, r.lvl, 5 * r.lvl - 20)
+      end
+    end
+  end
+  Report(bad, "recetas de Venenos raras")
+  expect_eq(n, 26, "recetas de Venenos")
+  expect_eq(trained, 19, "recetas de Venenos del instructor")
+  -- Instant Poison se aprende con la profesión (AcquireMethod 1 del cliente)
+  expect(data.recipes[8681] and data.recipes[8681].basic, "Instant Poison no es básica")
+  local deadly = data.recipes[2835]
+  expect(deadly, "falta Deadly Poison (2835)")
+  expect_eq(deadly.fee, 10000, "Deadly Poison: precio")
+  expect_eq(deadly.lvl, 30, "Deadly Poison: nivel de personaje")
+  expect_eq(deadly.train, 130, "Deadly Poison: habilidad")
+  expect(#(data.trainers or {}) > 0, "Venenos sin instructores (de pícaro)")
+end, { boot = false })
+

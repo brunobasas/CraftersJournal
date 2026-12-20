@@ -326,8 +326,21 @@ function ES:PlanOptions(profKey, from, to, cap)
     for _, id in ipairs(onCD) do t[id] = true end
     excluded = t
   end
+  -- Tope por nivel (Venenos: nivel x 5). La ruta no pasa de lo que deja tu nivel ahora
+  -- (no sabe a qué ritmo subes de nivel) y no usa recetas que piden más nivel del que
+  -- tienes (charLevel, Planner.LevelGate). levelStop: para decir en la Ruta por qué se para
+  local data = ES.Data[profKey]
+  local charLevel = data and data.levelCap and UnitLevel and UnitLevel("player") or nil
+  local levelCap = self.Planner.LevelCap(data, charLevel)
+  local levelStop
+  if levelCap and to and to > levelCap then
+    levelStop = { level = charLevel, cap = levelCap, target = to, perLevel = data.levelCap }
+    to = math.max(from or 1, levelCap)
+  end
   return {
     via = via,
+    charLevel = charLevel,
+    levelStop = levelStop,
     foreignProducers = foreign,
     -- La última ruta calculada de esta profesión: el GPS la prueba primero (ver PlanGPS).
     -- Tras recargar, la guardada (settings.lastRoute), aunque ya no valga tal cual
@@ -5957,6 +5970,13 @@ local function RouteLines(plan, page, opts)
   end
   if plan.stoppedAt then
     lines[#lines + 1] = { title = ORANGE .. L["El plan se queda en "] .. plan.stoppedAt .. "|r", sub = StopReason(plan, ES.db.prof[page.profKey]) }
+  end
+  -- Tope por nivel (Venenos): la ruta llega a lo que deja tu nivel, no a tu objetivo
+  local levelStop = plan.ctx and plan.ctx.opts and plan.ctx.opts.levelStop
+  if levelStop and not plan.stoppedAt then
+    lines[#lines + 1] = { title = ORANGE .. L["El plan se queda en "] .. levelStop.cap .. "|r",
+      sub = string.format(L["Tu nivel (%d) solo deja subir esta profesión hasta %d (%d puntos por nivel). Sube de nivel para seguir hasta %d."],
+        levelStop.level, levelStop.cap, levelStop.perLevel, levelStop.target) }
   end
   -- Con "usar lo de las bolsas": receta que podrías hacer con lo que llevas y la ruta no
   -- usa (las de avisos descartados, no: se mira la siguiente)

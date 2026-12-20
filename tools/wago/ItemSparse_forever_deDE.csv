@@ -162,8 +162,12 @@ ID,Name
 2886,Klippeneberrippchen
 2888,Eberrippchen in Biersauce
 2889,Rezept: Eberrippchen in Biersauce
+2892,Tödliches Gift
+2893,Tödliches Gift II
 2894,Rhapsody-Malzbier
 2924,Krokiliskenfleisch
+2928,Staub des Verfalls
+2930,Essenz des Schmerzes
 2934,Verdorbene Lederfetzen
 2996,Leinenstoffballen
 2997,Wollstoffballen
@@ -256,6 +260,8 @@ ID,Name
 3735,Rezept: Scharfe Löwenkoteletts
 3736,Rezept: Schmackhaftes Löwensteak
 3737,Rezept: Milde Schildkrötensuppe
+3775,Verkrüppelndes Gift
+3776,Verkrüppelndes Gift II
 3818,Blassblatt
 3819,Winterbiss
 3820,Würgetang
@@ -493,6 +499,8 @@ ID,Name
 5083,Muster: Kodobalgtasche
 5095,Regenbogenflossenthunfisch
 5116,Lange Schwanzfeder
+5173,Todeskraut
+5237,Gedankenbenebelndes Gift
 5373,Glücksbringer
 5465,Kleines Spinnenbein
 5466,Skorpidstachel
@@ -526,6 +534,7 @@ ID,Name
 5526,Muschelsuppe
 5527,Scharfe Muscheln nach Goblin-Art
 5528,Rezept: Muschelsuppe
+5530,Blendungspulver
 5540,Perlengriffdolch
 5541,Schillernder Hammer
 5542,Perlenschnallenumhang
@@ -697,6 +706,10 @@ ID,Name
 6889,Kleines Ei
 6890,Geräuchertes Bärenfleisch
 6892,Rezept: Geräuchertes Bärenfleisch
+6947,Sofort wirkendes Gift
+6949,Sofort wirkendes Gift II
+6950,Sofort wirkendes Gift III
+6951,Gedankenbenebelndes Gift II
 7026,Leinengürtel
 7027,Stiefel der Dunkelheit
 7046,Azurblaue Seidenhose
@@ -960,12 +973,19 @@ ID,Name
 8839,Blindkraut
 8845,Geisterpilz
 8846,Gromsblut
+8923,Essenz der Pein
+8924,Staub der Verschlechterung
 8925,Kristallphiole
+8926,Sofort wirkendes Gift IV
+8927,Sofort wirkendes Gift V
+8928,Sofort wirkendes Gift VI
 8949,Elixier der Beweglichkeit
 8951,Elixier der Verteidigung
 8956,Öl des Feuerbrandes
 8957,Rückenflossenheilbutt
 8959,Roher Rückenflossenheilbutt
+8984,Tödliches Gift III
+8985,Tödliches Gift IV
 9030,Regenerationstrank
 9036,Magiewiderstandstrank
 9060,Veredelter Mithrilzylinder
@@ -977,6 +997,7 @@ ID,Name
 9155,Arkanes Elixier
 9172,Unsichtbarkeitstrank
 9179,Elixier der großen Intelligenz
+9186,Gedankenbenebelndes Gift III
 9187,Elixier der großen Beweglichkeit
 9197,Trunk der Traumvision
 9206,Elixier der großen Stärke
@@ -1133,6 +1154,10 @@ ID,Name
 10728,Muster: Schwarzes Schwadroneurshemd
 10841,Golddorntee
 10858,Pläne: Robuster Eisenschlägel
+10918,Wundgift
+10920,Wundgift II
+10921,Wundgift III
+10922,Wundgift IV
 10938,Geringe Magieessenz
 10939,Große Magieessenz
 10940,Seltsamer Staub
@@ -2091,6 +2116,7 @@ ID,Name
 20757,Formel: Hervorragendes Manaöl
 20758,Formel: Schwaches Zauberöl
 20761,Rezept: Elementarfeuer transmutieren
+20844,Tödliches Gift V
 20867,Onyxgötze
 20868,Züngelnder Götze
 20870,Jaspisgötze
@@ -2117,6 +2143,7 @@ ID,Name
 21219,Rezept: Weisenfisch Supreme
 21277,Ruhiger mechanischer Yeti
 21278,Sturmschleierhandschuhe
+21302,Leitfaden des tödlichen Gifts V
 21340,Seelenbeutel
 21341,Teufelsstofftasche
 21342,Kernteufelsstofftasche
@@ -2301,12 +2328,16 @@ ID,Name
 217286,Pläne: Goldene Schuppengamaschen
 217287,Großer Mystikerzauberstab
 217308,Verzaubertes Siegel: Innovation
+217345,Zähes Gift
+217346,Betäubendes Gift
+217347,Atrophisches Gift
 217398,Geringes Arkanelixier
 217399,Rezept: Geringes Arkanelixier
 220606,Götze des Traums
 220792,Schriftrolle der räumlichen Heilung
 221336,Bauplan: Goblinbergbauhelm
 223163,Formel: Schriftrolle der räumlichen Heilung
+226374,Okkultes Gift I
 227727,Pläne: Sulfuronhammer
 227844,Lederverstärkte Runenstofftasche
 227895,Muster: Goldener Mantel der Dämmerung
@@ -2367,6 +2398,7 @@ ID,Name
 232610,Formel: Prächtiger Trollschein
 232611,Prächtiger Trollschein
 234012,Schwarmdistel
+234444,Okkultes Gift II
 236754,Rezept: Destilliertes Feuerwasser
 236872,Bauplan: Gruselige Zensorensensoren
 237023,Aufstellbäumchen

@@ -22,7 +22,7 @@ HERE = Path(__file__).resolve().parent
 ADDON = HERE.parent
 # Datos de Forever que no van en el repositorio: su carpeta, junto al repositorio o en CJ_PRIVATE_DATA
 PRIVATE = Path(os.environ.get("CJ_PRIVATE_DATA") or (ADDON.parent / "CraftersJournal-private"))
-PROFS = ["Leatherworking", "Enchanting", "Tailoring", "Blacksmithing", "Alchemy", "Engineering", "Cooking", "FirstAid"]
+PROFS = ["Leatherworking", "Enchanting", "Tailoring", "Blacksmithing", "Alchemy", "Engineering", "Cooking", "FirstAid", "Poisons"]
 RANK_BOOKS = [16072, 16084]  # Expert Cookbook, Expert First Aid - Under Wraps
 
 WORLD_DROP = 12  # más criaturas que esto: botín del mundo (solo se guarda cuántas)

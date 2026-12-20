@@ -84,7 +84,8 @@ Ledger.BagCount = BagCount
 
 -- Profesión del instructor abierto (por la línea de habilidad de lo que enseña), o nil
 local PROF_SPELLS = { Alchemy = 2259, Blacksmithing = 2018, Enchanting = 7411, Engineering = 4036,
-  Leatherworking = 2108, Tailoring = 3908, Cooking = 2550, FirstAid = 3273 }
+  Leatherworking = 2108, Tailoring = 3908, Cooking = 2550, FirstAid = 3273,
+  Poisons = 2842 } -- (Venenos: el instructor de pícaro lista sus recetas en la línea «Poisons»)
 local function SpellName(id)
   if C_Spell and C_Spell.GetSpellName then return C_Spell.GetSpellName(id) end
   return GetSpellInfo and (GetSpellInfo(id))

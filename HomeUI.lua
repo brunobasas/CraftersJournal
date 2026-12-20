@@ -163,6 +163,8 @@ local ART = {
   Tailoring      = { wide = "Profession-overview-Card-Tailoring" },
   Cooking        = { wide = "Profession-overview-Card", detail = "Profession-overview-card-generic-cooking", crop = { 0.08, 0.92, 0.30, 0.80 } },
   FirstAid       = { wide = "Profession-overview-Card", detail = "Profession-overview-card-generic-firstaid", crop = { 0.08, 0.92, 0.36, 0.86 } },
+  -- Venenos no tiene ilustración en el libro de profesiones: la tarjeta genérica, con su color
+  Poisons        = { wide = "Profession-overview-Card" },
 }
 local DETAIL_SIZE = { 225, 275 }
 
@@ -177,6 +179,7 @@ local COLORS = {
   Tailoring      = { tint = { 0.78, 0.80, 1.00 }, glow = { 0.28, 0.28, 0.72 } },
   Cooking        = { tint = { 1.00, 0.90, 0.60 }, glow = { 0.70, 0.45, 0.08 } },
   FirstAid       = { tint = { 1.00, 0.72, 0.72 }, glow = { 0.70, 0.12, 0.12 } },
+  Poisons        = { tint = { 0.75, 1.00, 0.60 }, glow = { 0.30, 0.60, 0.10 } },
 }
 local GLOW_ALPHA = 0.55 -- fuerza del resplandor a la izquierda (a la derecha, casi nada)
 

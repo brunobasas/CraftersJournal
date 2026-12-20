@@ -27,6 +27,7 @@ Data\Alchemy.lua
 Data\Engineering.lua
 Data\Cooking.lua
 Data\FirstAid.lua
+Data\Poisons.lua
 Data\Mining.lua
 Data\Stations.lua
 Data\Sources.lua
