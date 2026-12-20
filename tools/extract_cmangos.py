@@ -19,7 +19,7 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 OUT = HERE / "cmangos" / "trainer_spells.csv"
-SKILL_LINES = {165, 333, 197, 164, 171, 202, 185, 129}
+SKILL_LINES = {165, 333, 197, 164, 171, 202, 185, 129, 40}  # + Venenos (40): instructor de pícaro
 LEARN_SPELL, SKILL_STEP, SKILL = 36, 118, 44  # efectos de hechizo
 
 

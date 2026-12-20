@@ -80,6 +80,7 @@ ID,Name
 2741,Hache en bronze
 2742,Epée courte en bronze
 2795,Côtes de sanglier à la bière
+2842,Poisons
 2881,Cuir léger
 2963,Rouleau d'étoffe de lin
 2964,Rouleau d'étoffe de laine
@@ -133,6 +134,7 @@ ID,Name
 3398,Côtelettes de lion épicées
 3399,Délicieux steak de lion
 3400,Bisque de tortue apaisante
+3421,Poison affaiblissant II
 3448,Potion d'Invisibilité inférieure
 3449,Huile des ténèbres
 3450,Élixir de robustesse inférieure
@@ -293,6 +295,7 @@ ID,Name
 6499,Palourdes bouillies
 6500,Palourdes gobelines
 6501,Soupe de palourdes
+6510,Poudre aveuglante
 6517,Dague à perles
 6518,Marteau iridescent
 6521,Cape brodée de perles
@@ -652,6 +655,9 @@ ID,Name
 12908,Fusil-dragon des gobelins
 13028,Thé de dorépine
 13166,Coq de combat
+13228,Poison douloureux II
+13229,Poison douloureux III
+13230,Poison douloureux IV
 13240,Le mortier : rechargé
 13258,Invocation de bombe des gobelins
 13262,Désenchanter
@@ -1143,6 +1149,7 @@ ID,Name
 25084,Enchantement de cape (Discrétion)
 25086,Enchantement de cape (Esquive)
 25146,Transmutation : Feu élémentaire
+25347,Poison mortel V
 25659,Pyro-côtelettes de chimaerok à la Dirge
 25704,Sagerelle fumée
 25954,Délice de sagerelle
@@ -1367,6 +1374,7 @@ ID,Name
 1213740,Épaulières sylvestres
 1214137,Crève-cœur en obsidienne
 1214145,Fusil en obsidienne
+1214168,Poison occulte II
 1214173,Rouleau de soie qiraji
 1214303,Kilt de rêvécaille
 1214306,Brassards de rêvécaille
@@ -2390,7 +2398,10 @@ ID,Name
 1240973,Minage
 1240986,Minage
 8388,Découverte de gisements
+2835,Poison mortel
+2837,Poison mortel II
 3451,Élixir de sang de Troll
+3420,Poison affaiblissant
 439126,Camail en écailles dorées
 439132,Jambières en écailles dorées
 439124,Cuirasse en écailles dorées
@@ -2414,6 +2425,7 @@ ID,Name
 12656,Ingénieur
 20650,Cuir épais
 8243,Bombe éclairante
+5763,Poison de distraction mentale
 12719,Flèche explosive
 439114,Pantalon de gardien
 1244434,Potion de soins supérieure
@@ -2438,6 +2450,10 @@ ID,Name
 9271,Attracteur de poissons aquadynamique
 8238,Délice de déviant
 8339,Dynamite Ev-Lan
+8681,Poison instantané
+8687,Poison instantané II
+8691,Poison instantané III
+8694,Poison de distraction mentale II
 439100,Gilet terrestre
 439098,Ceinture cramoisie en soie
 439091,Ceinture terrestre en soie
@@ -2449,9 +2465,15 @@ ID,Name
 439116,Cuirasse en écailles de tortue
 439108,Robe du grand vaudou
 439105,Masque du grand vaudou
+11341,Poison instantané IV
+11342,Poison instantané V
+11343,Poison instantané VI
+11357,Poison mortel III
+11358,Poison mortel IV
 11466,Don d'Arthas
 11458,Potion de sauvageonne
 11461,Elixir des arcanes
+11400,Poison de distraction mentale III
 11477,Potion de tueur de démons
 12895,Cylindre damasquiné en mithril
 1244435,Potion de soins excellente
@@ -2467,6 +2489,7 @@ ID,Name
 12619,Bombe explosive
 12754,Le Mastoc
 12749,Petit dragon mécanique en mithril
+13220,Poison douloureux
 439134,Baguette mystique supérieure
 15906,Chili de souffle de dragon
 16667,Cuirasse démoniaque
@@ -2549,10 +2572,14 @@ ID,Name
 1251744,Potion de soigneur supérieure
 435964,Bombe à radiations puissante
 439156,Cachet d’innovation
+439500,Poison sébacé
+439505,Poison ankylosant
+439503,Poison atrophiant
 439960,Élixir des arcanes inférieur
 1250791,Élixir des arcanes inférieur
 446243,Cachet des rêves vivants
 1249152,Libram de la sainte rapidité
+458822,Poison occulte I
 1249154,Totem du tonnerre
 463866,Cachet des eaux courantes
 463869,Revêtement de bouclier conducteur

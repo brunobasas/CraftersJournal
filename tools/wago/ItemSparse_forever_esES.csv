@@ -162,8 +162,12 @@ ID,Name
 2886,Costilla de jabalí del risco
 2888,Costillas de jabalí a la cerveza
 2889,Receta: costillas de jabalí a la cerveza
+2892,Veneno mortal
+2893,Veneno mortal 2
 2894,Malta rapsódica
 2924,Carne de crocolisco
+2928,Polvo de Decadencia
+2930,Esencia de dolor
 2934,Restos de cuero estropeado
 2996,Madeja de paño de lino
 2997,Madeja de paño de lana
@@ -256,6 +260,8 @@ ID,Name
 3735,Receta: chuletas de león picantes
 3736,Receta: filete de león sabroso
 3737,Receta: sopa de tortuga reconfortante
+3775,Veneno entorpecedor
+3776,Veneno atroz 2
 3818,Pálida
 3819,Invernalia
 3820,Alga estranguladora
@@ -493,6 +499,8 @@ ID,Name
 5083,Patrón: bolsa de pellejo de kodo
 5095,Atún blanco arco iris
 5116,Pluma de cola larga
+5173,Muerteflor
+5237,Veneno de aturdimiento mental
 5373,Talismán de la suerte
 5465,Pata de araña pequeña
 5466,Aguijón de escórpido
@@ -526,6 +534,7 @@ ID,Name
 5526,Sopa de almejas
 5527,Almejas picantes a la goblin
 5528,Receta: sopa de almejas
+5530,Polvo cegador
 5540,Daga de perlas
 5541,Martillo iridiscente
 5542,Capa con broche de perlas
@@ -697,6 +706,10 @@ ID,Name
 6889,Huevo pequeño
 6890,Carne de oso ahumado
 6892,Receta: carne de oso ahumado
+6947,Veneno instantáneo
+6949,Veneno instantáneo 2
+6950,Veneno instantáneo 3
+6951,Veneno de aturdimiento mental II
 7026,Cinturón de lino
 7027,Botas de oscuridad
 7046,Pantalones de seda azur
@@ -960,12 +973,19 @@ ID,Name
 8839,Carolina
 8845,Champiñón fantasma
 8846,Gromsanguina
+8923,Esencia de agonía
+8924,Polvo de Deterioro
 8925,Vial de cristal
+8926,Veneno instantáneo 4
+8927,Veneno instantáneo 5
+8928,Veneno instantáneo 6
 8949,Elixir de agilidad
 8951,Elixir de defensa
 8956,Aceite de inmolación
 8957,Mero espinoso
 8959,Mero espinoso crudo
+8984,Veneno mortal 3
+8985,Veneno mortal 4
 9030,Poción reconstituyente
 9036,Poción de resistencia a la magia
 9060,Cilindro de mitril taraceado
@@ -977,6 +997,7 @@ ID,Name
 9155,Elixir Arcano
 9172,Poción de invisibilidad
 9179,Elixir de intelecto superior
+9186,Veneno de aturdimiento mental III
 9187,Elixir de agilidad superior
 9197,Jarabe de visión onírica
 9206,Elixir de fuerza superior
@@ -1133,6 +1154,10 @@ ID,Name
 10728,Patrón: camisa negra de aventurero
 10841,Té de espina de oro
 10858,Diseño: gran maza de hierro sólido
+10918,Envenenar herida
+10920,Envenenar herida II
+10921,Envenenar herida III
+10922,Envenenar herida IV
 10938,Esencia mágica inferior
 10939,Esencia mágica superior
 10940,Polvo extraño
@@ -2091,6 +2116,7 @@ ID,Name
 20757,Fórmula: aceite de maná luminoso
 20758,Fórmula: aceite de zahorí menor
 20761,Receta: transmutar Fuego elemental
+20844,Veneno mortal 5
 20867,Ídolo de ónice
 20868,Ídolo luminiscente
 20870,Ídolo de jaspe
@@ -2117,6 +2143,7 @@ ID,Name
 21219,Receta: delicia de sabiolas
 21277,Yeti mecánico tranquilo
 21278,Guantes Velotormenta
+21302,Vademécum de Veneno mortal V
 21340,Faltriquera de almas
 21341,Bolsa de tela de inferi
 21342,Bolsa de tela de inferi del Núcleo
@@ -2301,12 +2328,16 @@ ID,Name
 217286,Diseño: leotardos de escamas doradas
 217287,Varita mística superior
 217308,Sigilo encantado: Innovación
+217345,Veneno sebáceo
+217346,Veneno entumecedor
+217347,Veneno atrófico
 217398,Elixir Arcano inferior
 217399,Receta: elixir Arcano inferior
 220606,Ídolo del Sueño
 220792,Pergamino de alivio espacial
 221336,Esquema: casco de minero goblin
 223163,Fórmula: pergamino de alivio espacial
+226374,Veneno oculto I
 227727,Diseño: martillo de Sulfuron
 227844,Bolsa de paño rúnico reforzada de cuero
 227895,Patrón: manto del Alba dorado
@@ -2368,6 +2399,7 @@ ID,Name
 232610,Fórmula: abrillantador trol magnífico
 232611,Abrillantador trol magnífico
 234012,Cardo de la colmena
+234444,Veneno oculto II
 236754,Receta: piroagua destilada
 236872,Esquema: sensores de censor aterradores
 237023,Arbusto desplegable

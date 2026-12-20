@@ -162,8 +162,12 @@ ID,Name
 2886,Côtes de sanglier des rochers
 2888,Côtes de sanglier à la bière
 2889,Recette : Côtes de sanglier à la bière
+2892,Poison mortel
+2893,Poison mortel II
 2894,Bière au malt Rhapsody
 2924,Viande de crocilisque
+2928,Poudre de délabrement
+2930,Essence de douleur
 2934,Lanières de cuir déchirées
 2996,Rouleau d'étoffe en lin
 2997,Rouleau d'étoffe de laine
@@ -256,6 +260,8 @@ ID,Name
 3735,Recette : Côtelettes de lion épicées
 3736,Recette : Délicieux steak de lion
 3737,Recette : Bisque de tortue apaisante
+3775,Poison affaiblissant
+3776,Poison affaiblissant II
 3818,Pâlerette
 3819,Hivernale
 3820,Etouffante
@@ -493,6 +499,8 @@ ID,Name
 5083,Patron : Sac en peau de kodo
 5095,Thon arc-en-ciel
 5116,Longue plume de queue
+5173,Herbe mortelle
+5237,Poison de distraction mentale
 5373,Charme de chance
 5465,Petite patte d'araignée
 5466,Dard de scorpide
@@ -526,6 +534,7 @@ ID,Name
 5526,Soupe de palourdes
 5527,Palourdes gobelines
 5528,Recette : Soupe de palourdes
+5530,Poudre aveuglante
 5540,Dague à perles
 5541,Marteau iridescent
 5542,Cape brodée de perles
@@ -697,6 +706,10 @@ ID,Name
 6889,Petit oeuf
 6890,Viande d'ours fumée
 6892,Recette : Viande d'ours fumée
+6947,Poison instantané
+6949,Poison instantané II
+6950,Poison instantané III
+6951,Poison de distraction mentale II
 7026,Ceinture en lin
 7027,Bottes des ténèbres
 7046,Pantalon azur en soie
@@ -960,12 +973,19 @@ ID,Name
 8839,Aveuglette
 8845,Champignon fantôme
 8846,Gromsang
+8923,Essence d'agonie
+8924,Poussière de détérioration
 8925,Fiole de cristal
+8926,Poison instantané IV
+8927,Poison instantané V
+8928,Poison instantané VI
 8949,Elixir d'Agilité
 8951,Élixir de défense
 8956,Huile d'immolation
 8957,Flétan épineux
 8959,Flétan épineux cru
+8984,Poison mortel III
+8985,Poison mortel IV
 9030,Potion de restauration
 9036,Potion de résistance à la magie
 9060,Cylindre damasquiné en mithril
@@ -977,6 +997,7 @@ ID,Name
 9155,Elixir des arcanes
 9172,Potion d'invisibilité
 9179,Elixir d'Intelligence supérieure
+9186,Poison de distraction mentale III
 9187,Elixir d'Agilité supérieure
 9197,Breuvage de vision de rêve
 9206,Élixir de Force supérieure
@@ -1133,6 +1154,10 @@ ID,Name
 10728,Patron : Chemise noire de bretteur
 10841,Thé de dorépine
 10858,Plans : Solide maillet en fer
+10918,Poison douloureux
+10920,Poison douloureux II
+10921,Poison douloureux III
+10922,Poison douloureux IV
 10938,Essence de magie inférieure
 10939,Essence de magie supérieure
 10940,Poussière étrange
@@ -2091,6 +2116,7 @@ ID,Name
 20757,Formule : Huile de mana brillante
 20758,Formule : Huile de sorcier mineure
 20761,Recette : Transmutation du feu élémentaire
+20844,Poison mortel V
 20867,Idole d'onyx
 20868,Idole brillante
 20870,Idole de jaspe
@@ -2117,6 +2143,7 @@ ID,Name
 21219,Recette : Délice de sagerelle
 21277,Yéti mécanique paisible
 21278,Gants tempétueux
+21302,Recueil : Poison mortel V
 21340,Bourse d'âme
 21341,Sac en gangrétoffe
 21342,Sac en gangrétoffe du Magma
@@ -2301,12 +2328,16 @@ ID,Name
 217286,Plans : Jambières en écailles dorées
 217287,Baguette mystique supérieure
 217308,Cachet enchanté : innovation
+217345,Poison sébacé
+217346,Poison ankylosant
+217347,Poison atrophiant
 217398,Elixir des arcanes inférieur
 217399,Recette : élixir des arcanes inférieur
 220606,Idole du Rêve
 220792,Parchemin de guérison spatiale
 221336,Schéma : Casque de mineur gobelin
 223163,Formule : parchemin de guérison spatiale
+226374,Poison occulte I
 254103,Gants dorés
 227727,Plans : Marteau en sulfuron
 227844,Sac en étoffe runique renforcé de cuir
@@ -2369,6 +2400,7 @@ ID,Name
 232610,Formule : encaustique troll magnifique
 232611,Encaustique troll magnifique
 234012,Chardon de ruche
+234444,Poison occulte II
 236754,Recette : eau-de-feu distillée
 236872,Schéma : senseur à censeur navrant
 237023,Arbuste improvisé
