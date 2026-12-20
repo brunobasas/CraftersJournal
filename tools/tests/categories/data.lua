@@ -831,7 +831,8 @@ test("Venenos: tope por nivel, solo de pícaro, y cada receta de instructor con 
   expect(data.recipes[8681] and data.recipes[8681].basic, "Instant Poison no es básica")
   local deadly = data.recipes[2835]
   expect(deadly, "falta Deadly Poison (2835)")
-  expect_eq(deadly.fee, 10000, "Deadly Poison: precio")
+  -- (precio de Forever, visto en el instructor: 81s con Honorable = 90s; tools/forever/trainer_fees.csv)
+  expect_eq(deadly.fee, 9000, "Deadly Poison: precio")
   expect_eq(deadly.lvl, 30, "Deadly Poison: nivel de personaje")
   expect_eq(deadly.train, 130, "Deadly Poison: habilidad")
   expect(#(data.trainers or {}) > 0, "Venenos sin instructores (de pícaro)")

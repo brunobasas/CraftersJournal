@@ -4578,9 +4578,6 @@ local LOCAL_NAMES = {
   [202] = { "Engineering", "Ingeniería", "Ingenieria" },
   [185] = { "Cooking", "Cocina" },
   [129] = { "First Aid", "Primeros auxilios" },
-  -- Venenos no sale en GetProfessions (es de clase): solo por su nombre, en los cinco idiomas
-  -- del cliente (SkillLine de Forever en wago.tools)
-  [40] = { "Poisons", "Venenos", "Gifte", "\208\175\208\180\209\139" }, -- (el último, «Яды» en ruso, en bytes: la fuente del código no lleva cirílico)
 }
 
 -- Huella de los niveles y topes de tus profesiones (sin las armas ni la defensa):
