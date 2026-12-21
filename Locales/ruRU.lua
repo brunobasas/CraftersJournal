@@ -221,6 +221,7 @@ ES.Locales.ru = {
   ["Fabricando %d de %d× %s: para el resto te falta %s."] = "Создание %d из %d× %s: для остальных не хватает «%s».",
   ["material"] = "материал",
   ["%s ha llegado al tope (%d): he parado la fabricación. Aprende el siguiente rango en el instructor."] = "Навык «%s» достиг предела (%d): создание остановлено. Изучите следующий ранг у учителя.",
+  ["%s ha llegado al tope de tu nivel (%d): he parado la fabricación. Sube de nivel para seguir (%d puntos por nivel)."] = "Навык «%s» достиг предела для вашего уровня (%d): создание остановлено. Повысьте уровень, чтобы продолжить (%d очков за уровень).",
   ["%s ha llegado al final de la ruta (%d): he parado la fabricación."] = "Навык «%s» достиг конца маршрута (%d): создание остановлено.",
   ["%s: ruta %d-%d"] = "%s: маршрут %d-%d",
   ["Pulsa para comprar la ruta entera de una vez"] = "Нажмите, чтобы купить всё на весь маршрут сразу",

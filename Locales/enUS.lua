@@ -221,6 +221,7 @@ ES.Locales.en = {
   ["Fabricando %d de %d× %s: para el resto te falta %s."] = "Crafting %d of %d× %s: for the rest you're missing %s.",
   ["material"] = "material",
   ["%s ha llegado al tope (%d): he parado la fabricación. Aprende el siguiente rango en el instructor."] = "%s reached its cap (%d): I stopped crafting. Learn the next rank at the trainer.",
+  ["%s ha llegado al tope de tu nivel (%d): he parado la fabricación. Sube de nivel para seguir (%d puntos por nivel)."] = "%s reached the cap for your level (%d): I stopped crafting. Level up to keep going (%d points per level).",
   ["%s ha llegado al final de la ruta (%d): he parado la fabricación."] = "%s reached the end of the route (%d): I stopped crafting.",
   ["%s: ruta %d-%d"] = "%s: route %d-%d",
   ["Pulsa para comprar la ruta entera de una vez"] = "Click to buy the whole route at once",

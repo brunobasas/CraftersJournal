@@ -221,6 +221,7 @@ ES.Locales.fr = {
   ["Fabricando %d de %d× %s: para el resto te falta %s."] = "Création de %d sur %d× %s : pour le reste, il vous manque %s.",
   ["material"] = "composant",
   ["%s ha llegado al tope (%d): he parado la fabricación. Aprende el siguiente rango en el instructor."] = "%s a atteint son plafond (%d) : j'ai arrêté la création. Apprenez le rang suivant auprès du maître.",
+  ["%s ha llegado al tope de tu nivel (%d): he parado la fabricación. Sube de nivel para seguir (%d puntos por nivel)."] = "%s a atteint le plafond de votre niveau (%d) : j'ai arrêté la création. Montez de niveau pour continuer (%d points par niveau).",
   ["%s ha llegado al final de la ruta (%d): he parado la fabricación."] = "%s a atteint la fin du parcours (%d) : j'ai arrêté la création.",
   ["%s: ruta %d-%d"] = "%s : parcours %d-%d",
   ["Pulsa para comprar la ruta entera de una vez"] = "Cliquez pour acheter tout le parcours d'un coup",

@@ -2945,8 +2945,11 @@ function ES:CheckCraftStop()
         local atCap = cap and rank >= cap
         local atEnd = lock and rank >= lock.to
         if (atCap or atEnd) and StopCraftRepeat() then
-          self:Print(atCap and not atEnd
-            and string.format(L["%s ha llegado al tope (%d): he parado la fabricación. Aprende el siguiente rango en el instructor."], self:ProfLabel(p.key), cap)
+          -- (Venenos no tiene rangos: su tope sube con el nivel del personaje, data.levelCap)
+          local capMsg = data.levelCap
+            and string.format(L["%s ha llegado al tope de tu nivel (%d): he parado la fabricación. Sube de nivel para seguir (%d puntos por nivel)."], self:ProfLabel(p.key), cap, data.levelCap)
+            or string.format(L["%s ha llegado al tope (%d): he parado la fabricación. Aprende el siguiente rango en el instructor."], self:ProfLabel(p.key), cap)
+          self:Print(atCap and not atEnd and capMsg
             or string.format(L["%s ha llegado al final de la ruta (%d): he parado la fabricación."], self:ProfLabel(p.key), rank))
         end
       end

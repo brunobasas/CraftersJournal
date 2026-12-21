@@ -3417,3 +3417,22 @@ test("Venenos: a nivel 60, ruta válida de 1 a 300", function()
   end
   note("Venenos 1-300 a nivel 60: %s", table.concat(list, ", "))
 end, { boot = false })
+
+-- Venenos al tope de tu nivel con la fabricación en serie en marcha: el aviso dice que subas de
+-- nivel, no que aprendas el rango siguiente en el instructor (Venenos no tiene rangos)
+test("Venenos: al llegar al tope de tu nivel, el aviso dice que subas de nivel", function()
+  RogueAt(30)
+  C_TradeSkillUI = C_TradeSkillUI or {}
+  C_TradeSkillUI.GetRecipeRepeatCount = function() return 5 end
+  C_TradeSkillUI.StopRecipeRepeat = function() end
+  ES.RouteLock = function(_, k) return k == "Poisons" and { from = 1, to = 300 } or nil end
+  for i = #PRINTS, 1, -1 do PRINTS[i] = nil end
+  SKILLS[40] = { 149, 150 }
+  ES:CheckCraftStop()
+  SKILLS[40] = { 150, 150 }
+  ES:CheckCraftStop()
+  local said = table.concat(PRINTS, "\n")
+  expect(said:find("parado", 1, true), "al tope no avisó: %s", said)
+  expect(said:find("Sube de nivel", 1, true), "el aviso no dice que subas de nivel: %s", said)
+  expect(not said:find("rango", 1, true), "el aviso manda aprender un rango: %s", said)
+end, { boot = false })
