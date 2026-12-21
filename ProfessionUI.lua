@@ -921,7 +921,9 @@ function ES:StableRouteKey(profKey, from, to, cap)
     -- (recetas en enfriamiento: la ruta no las propone hasta que estén listas)
     "cd" .. table.concat(self.Earn and self.Earn.OnCooldown and self.Earn.OnCooldown(profKey) or {}, ","),
     -- (herramientas que llevas: con la vara de oro ya no pide las inferiores)
-    "t" .. self:ToolsStamp(nil, profKey) }, ":")
+    "t" .. self:ToolsStamp(nil, profKey),
+    -- (Venenos: el tope va por el nivel del personaje; con otro nivel, otra ruta)
+    "lv" .. tostring(self.Data[profKey] and self.Data[profKey].levelCap and UnitLevel and UnitLevel("player") or "") }, ":")
 end
 function ES:PlanKey(profKey, from, to, cap, stable)
   return (stable or self:StableRouteKey(profKey, from, to, cap)) .. ":" .. self.planGen .. "." .. (self.planGens[profKey] or 0)
@@ -1121,6 +1123,12 @@ end
 -- Por qué se para un plan, en una frase
 -- settings: los de la profesión (ES.db.prof), para decir si es por lo quitado con la ✕
 local function StopReason(plan, settings)
+  -- Al tope de tu nivel (Venenos): no se puede subir más hasta subir de nivel
+  local levelStop = plan.ctx and plan.ctx.opts and plan.ctx.opts.levelStop
+  if levelStop and (plan.reached or plan.from or 0) >= levelStop.cap then
+    return string.format(L["Tu nivel (%d) solo deja subir esta profesión hasta %d (%d puntos por nivel). Sube de nivel para seguir hasta %d."],
+      levelStop.level, levelStop.cap, levelStop.perLevel, levelStop.target)
+  end
   local short, missing = {}, 0
   for itemID in pairs(plan.shortSupply) do
     short[#short + 1] = (ItemLabel(itemID, L["objeto "] .. itemID))
@@ -2807,6 +2815,8 @@ function ES:DetectSkill(page)
   local rank, maxRank = self:GetProfessionSkill(page.data.skillLine)
   page.from = rank or 1
   page.detected = rank and { rank = rank, cap = maxRank } or nil -- tope real (p. ej. 75 sin Oficial)
+  -- (Venenos: su tope va por el nivel del personaje, ver ES:PlanOptions)
+  page.charLevel = page.data.levelCap and UnitLevel and UnitLevel("player") or nil
   -- Sin la profesión, «No la tienes» en lugar del nivel: «Nivel 1 (no la tienes)» era más
   -- largo y empujaba la casilla del objetivo debajo de los iconos de filtro (Bruno)
   if rank then
@@ -2898,10 +2908,11 @@ function ES:RefreshAfterSkill()
   end
   for _, page in ipairs(self.professionPages or {}) do
     if page.initialized and page:IsVisible() and page.data then
-      local before, capBefore = page.from, page.detected and page.detected.cap
+      local before, capBefore, levelBefore = page.from, page.detected and page.detected.cap, page.charLevel
       self:DetectSkill(page)
-      -- (también al aprender un rango: sube el tope sin subir el nivel)
-      if page.from ~= before or (page.detected and page.detected.cap) ~= capBefore then
+      -- (también al aprender un rango: sube el tope sin subir el nivel; y en Venenos, al subir
+      -- de nivel el personaje: su tope va por nivel)
+      if page.from ~= before or (page.detected and page.detected.cap) ~= capBefore or page.charLevel ~= levelBefore then
         if self:RouteLock(page.profKey) and page.from < self:RouteLock(page.profKey).to then
           self:RenderPlan(page)
         elseif self:RouteLock(page.profKey) then
@@ -2959,8 +2970,18 @@ end
 
 do
   local f, stamp, skills = CreateFrame("Frame"), 0, nil
-  for _, e in ipairs({ "SKILL_LINES_CHANGED", "CHAT_MSG_SKILL" }) do ES.SafeRegister(f, e) end
-  f:SetScript("OnEvent", function()
+  local OnSkill
+  for _, e in ipairs({ "SKILL_LINES_CHANGED", "CHAT_MSG_SKILL", "PLAYER_LEVEL_UP" }) do ES.SafeRegister(f, e) end
+  f:SetScript("OnEvent", function(_, event)
+    -- Al subir de nivel sube el tope de Venenos (nivel x 5), pero el juego puede avisar antes
+    -- de cambiarlo y no volver a avisar (jugador, 2026-12-20: a nivel 31 la ventana del juego
+    -- decía 155 y la ruta seguía en 150). Se vuelve a mirar unas veces en los segundos siguientes
+    if event == "PLAYER_LEVEL_UP" then
+      for _, d in ipairs({ 0.5, 2, 5 }) do C_Timer.After(d, function() OnSkill() end) end
+    end
+    OnSkill()
+  end)
+  OnSkill = function()
     if not ES.db then return end
     -- Solo si cambió el nivel o el tope de una profesión: un punto de arma o defensa
     -- (continuos en combate) no tiene nada que hacer aquí (ES:ProfessionSkillStamp)
@@ -2974,7 +2995,7 @@ do
     stamp = stamp + 1
     local mine = stamp
     C_Timer.After(0.3, function() if mine == stamp then ES:RefreshAfterSkill() end end)
-  end)
+  end
 end
 
 -- Recalcular la ruta (sin empezar) sin hacerlo a cada fabricación: con "usar lo de las

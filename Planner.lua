@@ -4591,7 +4591,9 @@ function ES:ProfessionSkillStamp()
     local data = ES.Data[p.key]
     local rank, cap
     if data and data.skillLine then rank, cap = self:GetProfessionSkill(data.skillLine) end
-    parts[#parts + 1] = tostring(rank) .. "/" .. tostring(cap)
+    -- (Venenos: también el nivel del personaje, del que depende su tope)
+    local level = data and data.levelCap and UnitLevel and UnitLevel("player") or ""
+    parts[#parts + 1] = tostring(rank) .. "/" .. tostring(cap) .. "/" .. tostring(level)
   end
   return table.concat(parts, ",")
 end

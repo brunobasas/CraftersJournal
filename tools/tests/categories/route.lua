@@ -3436,3 +3436,98 @@ test("Venenos: al llegar al tope de tu nivel, el aviso dice que subas de nivel",
   expect(said:find("Sube de nivel", 1, true), "el aviso no dice que subas de nivel: %s", said)
   expect(not said:find("rango", 1, true), "el aviso manda aprender un rango: %s", said)
 end, { boot = false })
+
+-- Venenos al subir de nivel: el tope sube 5 (el juego lo dice con SKILL_LINES_CHANGED) y la ruta
+-- tiene que seguir hasta el tope nuevo sin /reload. Jugador, 2026-12-20: a nivel 31 la ventana
+-- de Venenos del juego decía 155 y el addon seguía en 150
+local function PoisonsPageAt(target)
+  OpenPage("Poisons")
+  local page = ProfessionPage("Poisons")
+  page.toBox._text = tostring(target)
+  if page.toBox._scripts.OnEnterPressed then page.toBox._scripts.OnEnterPressed(page.toBox) end
+  RunTimers()
+  return page
+end
+local function LevelStopCap(page)
+  for _, l in ipairs(page.lines or {}) do
+    local cap = tostring(l.title):find(L_STOP, 1, true) and tostring(l.title):match("(%d+)|r$")
+    if cap then return tonumber(cap) end
+  end
+end
+local function DingTo31()
+  UnitLevel = function() return 31 end
+  SKILLS[40] = { 150, 155 }
+  FireEvent("PLAYER_LEVEL_UP", 31)
+  FireEvent("SKILL_LINES_CHANGED")
+  RunTimers(20)
+end
+
+test("Venenos: al subir de nivel con la página abierta, la ruta sigue hasta el tope nuevo", function()
+  RogueAt(30)
+  SKILLS[40] = { 150, 150 }
+  local page = PoisonsPageAt(300)
+  -- Al tope de tu nivel: sin pasos, y el estado dice que subas de nivel (antes, la página vacía)
+  expect(page.plan and #page.plan.steps == 0, "a 150 de 150 la ruta tiene pasos")
+  local status = tostring(page.status._text)
+  expect(status:find("Tu nivel (30)", 1, true) and status:find("150", 1, true), "a 150 de 150 no dice que es por el nivel: %s", status)
+  DingTo31()
+  expect_eq(LevelStopCap(page), 155, "a nivel 31 (sin /reload), la ruta se para en")
+  expect(page.plan and page.plan.reached == 155, "a nivel 31 la ruta llega a %s", tostring(page.plan and page.plan.reached))
+end, { boot = false })
+
+-- Justo al subir de nivel, UnitLevel puede dar aún el nivel de antes: el juego ya dice tope 155
+-- (y avisa) pero el nivel sigue en 30, y la ruta se quedaba en el tope de nivel 30 (150) sin
+-- nada que la hiciera mirar otra vez. El addon vuelve a mirar en los segundos siguientes
+test("Venenos: si UnitLevel tarda en dar el nivel nuevo, la ruta lo coge igual", function()
+  RogueAt(30)
+  SKILLS[40] = { 150, 150 }
+  local page = PoisonsPageAt(300)
+  SKILLS[40] = { 150, 155 }
+  FireEvent("PLAYER_LEVEL_UP", 31) -- (UnitLevel sigue en 30)
+  FireEvent("SKILL_LINES_CHANGED")
+  RunTimers(0.4)
+  UnitLevel = function() return 31 end -- (sin evento)
+  RunTimers(20)
+  expect(page.plan and page.plan.reached == 155, "con el nivel tardío, la ruta llega a %s", tostring(page.plan and page.plan.reached))
+  expect_eq(LevelStopCap(page), 155, "con el nivel tardío, la ruta se para en")
+end, { boot = false })
+
+-- Y al revés: avisa de la subida antes de cambiar el tope (aún 150) y no vuelve a avisar
+test("Venenos: si el juego sube el tope después de avisar, la ruta lo coge igual", function()
+  RogueAt(30)
+  SKILLS[40] = { 150, 150 }
+  local page = PoisonsPageAt(300)
+  UnitLevel = function() return 31 end
+  FireEvent("PLAYER_LEVEL_UP", 31)
+  FireEvent("SKILL_LINES_CHANGED")
+  RunTimers(0.2)
+  SKILLS[40] = { 150, 155 } -- (sin evento)
+  RunTimers(20)
+  expect(page.plan and page.plan.reached == 155, "con el tope tardío, la ruta llega a %s", tostring(page.plan and page.plan.reached))
+  expect_eq(LevelStopCap(page), 155, "con el tope tardío, la ruta se para en")
+end, { boot = false })
+
+test("Venenos: al subir de nivel con la ventana cerrada, al abrirla la ruta sigue hasta el tope nuevo", function()
+  RogueAt(30)
+  SKILLS[40] = { 150, 150 }
+  PoisonsPageAt(300)
+  ES:GetMainFrame():Hide()
+  DingTo31()
+  local page = PoisonsPageAt(300)
+  expect_eq(LevelStopCap(page), 155, "a nivel 31, al abrir la ventana, la ruta se para en")
+end, { boot = false })
+
+test("Venenos: al subir de nivel con la ruta empezada y acabada en el tope, sigue hasta el tope nuevo", function()
+  RogueAt(30)
+  SKILLS[40] = { 1, 150 }
+  local page = PoisonsPageAt(300)
+  ES:StartRoute(page)
+  RunTimers()
+  expect(ES:RouteLock("Poisons"), "la ruta no se fijó")
+  SKILLS[40] = { 150, 150 }
+  FireEvent("SKILL_LINES_CHANGED")
+  RunTimers(20)
+  DingTo31()
+  page = ProfessionPage("Poisons")
+  expect(page.plan and page.plan.reached == 155, "con la ruta empezada, a nivel 31 llega a %s", tostring(page.plan and page.plan.reached))
+end, { boot = false })
