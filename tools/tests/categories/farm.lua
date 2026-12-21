@@ -1639,6 +1639,74 @@ test("las dos vistas: sus botones cambian las tarjetas y se recuerda la elegida"
   expect(Card(TANARIS + 1 .. ":skinning"), "los de la comunidad")
 end)
 
+-- (farm-list-view, Bruno 12-21: «en pantalla solo caben 3») Modo lista: una fila de una línea por spot
+local function ListRow(key)
+  local page = ES:GetMainFrame().pages.farm
+  for _, r in ipairs(page.dash and page.dash.rows or {}) do
+    if r:IsShown() and r.spot and r.spot.key == key then return r end
+  end
+end
+
+test("modo lista: una fila por spot en vez de tarjetas, se recuerda y el clic abre el detalle", function()
+  ITEM_INFO[LIGHT_LEATHER] = { name = "Light Leather", sell = 10 }
+  SetMapInfo(TANARIS + 1, "Tanaris", 3, 1414)
+  Community(3)
+  local farm = Farm.DB()
+  farm.sessions[1] = Fake(1, TANARIS, "mining", { [COPPER_ORE] = 10 })
+  OpenPage("farm")
+  local dash = ES:GetMainFrame().pages.farm.dash
+  expect(not ES.db.farmView and Card(TANARIS + 1 .. ":skinning") and (dash.shownRows or 0) == 0, "de partida, las fichas")
+  dash.views.list:GetScript("OnClick")(dash.views.list)
+  expect_eq(ES.db.farmView, "list", "vista guardada")
+  expect_eq(dash.shownRows, 3, "una fila por spot")
+  expect(not Card(TANARIS + 1 .. ":skinning"), "sin tarjetas")
+  local row = ListRow(TANARIS + 1 .. ":skinning")
+  expect(row, "la fila del spot")
+  expect_eq(rawget(row, "_height"), FarmUI.LIST_ROW_H, "una sola línea")
+  expect(row.name:GetText():find("Tanaris", 1, true), "la zona: %s", row.name:GetText())
+  expect(row.gold:GetText():find("/h", 1, true), "oro por hora: %s", row.gold:GetText())
+  expect_eq(row.farms:GetText(), "61 farmeos", "cuántos farmeos")
+  expect(row.tag:GetText():find("de la semana", 1, true), "la etiqueta: %s", row.tag:GetText())
+  local ids = { [row.items[1].itemID or 0] = true, [row.items[2].itemID or 0] = true }
+  expect(ids[LIGHT_LEATHER] and ids[8169], "lo que cae")
+  expect(row.items[2]:IsShown() and not row.items[3]:IsShown(), "solo los que hay")
+  -- (la lista entera cabe en el alto que se da a la página)
+  local h = rawget(dash, "_height")
+  expect_eq(h, FarmUI.BAR_H + 8 + 3 * (FarmUI.LIST_ROW_H + FarmUI.LIST_ROW_GAP) - FarmUI.LIST_ROW_GAP, "alto")
+  -- Mis farmeos, también en lista
+  dash.mine:GetScript("OnClick")(dash.mine)
+  expect(ListRow(TANARIS .. ":mining") and dash.shownRows == 1, "tu farmeo, en una fila")
+  expect_eq(ListRow(TANARIS .. ":mining").farms:GetText(), "1 farmeo", "tus sesiones")
+  dash.spots:GetScript("OnClick")(dash.spots)
+  -- (se recuerda al cerrar y volver)
+  ES:SelectPage("home")
+  OpenPage("farm")
+  expect(ListRow(TANARIS + 1 .. ":skinning"), "lista al volver")
+  -- Clic en la fila: su detalle
+  row = ListRow(TANARIS + 2 .. ":skinning")
+  row:GetScript("OnClick")(row)
+  expect_eq(FarmUI.view.detail, TANARIS + 2 .. ":skinning", "detalle")
+  FarmUI.CloseDetail()
+  -- Fichas otra vez
+  dash.views.grid:GetScript("OnClick")(dash.views.grid)
+  expect(ES.db.farmView == nil and dash.shownRows == 0 and Card(TANARIS + 1 .. ":skinning"), "vuelta a las fichas")
+  expect(not ListRow(TANARIS + 1 .. ":skinning"), "sin filas")
+end)
+
+-- (hide-farm-total-nonmembers, Bruno 12-14) El contador de la pestaña cuenta los spots que se ven,
+-- nunca el total publicado: a quien no es miembro solo le llegan los de la semana
+test("sin membresía, el contador de Spots de farmeo no enseña el total publicado", function()
+  Community(3, { total = 57, member = false })
+  OpenPage("farm")
+  local page = ES:GetMainFrame().pages.farm
+  expect_eq(page.dash.spots.text:GetText(), "Spots de farmeo (3)", "los que llegan")
+  for _, list in ipairs({ "grid", "list" }) do
+    page.dash.views[list]:GetScript("OnClick")(page.dash.views[list])
+    local text = AllText() .. " " .. tostring(page.status:GetText())
+    expect(not text:find("57", 1, true), "%s: el total publicado se ve en la pestaña", list)
+  end
+end)
+
 test("pestaña sin la app y con sesiones guardadas: el aviso de la app y su tarjeta en Mis farmeos", function()
   local farm = Farm.DB()
   farm.sessions[1] = Fake(1, TANARIS, "mining", { [COPPER_ORE] = 10 })
@@ -1693,6 +1761,8 @@ test("la barra de Farmeo cabe sin solaparse: vistas, orden, nivel e iconos (farm
   for _, b in ipairs(dash.filters) do icons = icons + W(b) end
   icons = icons + FarmUI.FILTER_GAP * (#dash.filters - 1)
   -- (farm-filters) la primera fila: las vistas y los iconos de actividad
+  -- (farm-list-view) y entre ellos, los botones Lista/Fichas
+  icons = icons + FarmUI.VIEW_GAP + W(dash.views[1]) + 6 + W(dash.views[2])
   local gap = ES.UI.LIST_WIDTH - icons - (W(dash.spots) + 4 + W(dash.mine))
   expect(gap >= 6, "«Mis farmeos» y los iconos se solapan (hueco %d px)", gap)
   -- La segunda fila: los desplegables y, a la izquierda, buscar con al menos SEARCH_MIN_W

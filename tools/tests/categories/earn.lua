@@ -45,10 +45,10 @@ test("las cuentas de cada idea cuadran", function()
       name .. ": beneficio del lote = el de las que fabricas + el de las que ya tienes")
     local e = idea.e
     if idea.sellWhere == "ah" then
-      expect_near(e.ahNet, e.ahPrice * (1 - e.cut) - e.deposit, 0.01, name .. ": neto en la AH = precio - comisión - depósito")
+      expect_near(e.ahNet, e.ahPrice * (1 - e.cut), 0.01, name .. ": neto en la AH = precio - comisión (el depósito se devuelve al vender)")
       expect_near(e.cut, 0.05, 1e-9, name .. ": comisión de la AH de tu facción")
       -- (venta prudente: al precio con el que se cuenta, el de 24 h por defecto; Earn.Pricing)
-      expect_near(idea.sale, (idea.price * (1 - e.cut) - e.deposit) * e.qty, 0.01, name .. ": venta por fabricación")
+      expect_near(idea.sale, idea.price * (1 - e.cut) * e.qty, 0.01, name .. ": venta por fabricación")
       expect(idea.price <= e.ahMin, "%s: se cuenta con %s, más que la más barata (%s)", name, tostring(idea.price), tostring(e.ahMin))
     end
     expect_near(e.profit, math.max(e.vendor, e.ahNet or 0) * e.qty - e.cost, 0.5, name .. ": beneficio por fabricación")
@@ -78,26 +78,27 @@ test("una idea con precios conocidos: la cuenta hecha a mano", function()
   local vendor = ES:VendorSellPrice(kit)
   -- A mano: depósito = venta al vendedor × 5% × horas / 2 (la fórmula de Classic), con
   -- las horas a las que anuncia el lote (2 h por defecto: ver la prueba del depósito);
-  -- neto = precio de venta × 95% - depósito; beneficio = neto - 25
+  -- neto = precio de venta × 95% (el depósito no se resta: se devuelve al vender, Bruno 21-12);
   expect_near(e.deposit, vendor * 0.05 * 24 / 2, 0.01, "depósito de 24 h (anunciar y esperar, el modo por defecto)")
   expect_eq(e.cost, 25, "coste: una Light Leather")
   expect_eq(e.ahMin, 1000, "precio más bajo en la AH")
   note("precio de venta %s, depósito %s (venta al vendedor %s), neto %s, beneficio %s",
     tostring(e.ahPrice), tostring(e.deposit), tostring(vendor), tostring(e.ahNet), tostring(e.profit))
   expect(e.ahPrice <= 1000 and e.ahPrice >= 990, "precio de venta %s: el más bajo de la AH o justo por debajo", tostring(e.ahPrice))
-  expect_near(e.ahNet, e.ahPrice * 0.95 - e.deposit, 0.01, "neto")
+  expect_near(e.ahNet, e.ahPrice * 0.95, 0.01, "neto (sin restar el depósito)")
   expect_near(e.profit, e.ahNet - 25, 0.01, "beneficio por fabricación")
   expect_eq(idea.sellWhere, "ah", "se vende en la AH")
   -- Sin historial ni TSM: se cuenta con el mínimo de ahora (igualando, sin rebajar 1 cobre), avisando de pocos datos
   expect_eq(idea.price, 1000, "precio con el que se cuenta")
   expect_eq(idea.priceSource, "none", "de dónde sale el precio")
-  expect_near(idea.sale, 1000 * 0.95 - e.deposit, 0.01, "venta prudente por fabricación")
+  expect_near(idea.sale, 1000 * 0.95, 0.01, "venta prudente por fabricación")
 end, { state = "full" })
 
--- Discord: al fabricar las de una línea, la cifra de la fila bajaba con cada una (era el
--- beneficio de las que faltan) y parecía que se perdía dinero. La fila enseña el lote
--- entero (las que tienes y las que faltan) y lo que llevas, como "tienes 2/N"
-test("lote: al fabricar, el beneficio de la fila no baja", function()
+-- Bruno 21-12: Ganar dinero es fabricar desde cero y vender. Lo que llevas en las bolsas no
+-- cuenta: con 12 Mana Potion para la raid salía «Ya tienes 12× Mana Potion, anúncialas». Con
+-- kits en las bolsas, el lote propone lo mismo que sin ellos y no sale ninguna fila «Ya tienes»
+-- (antes, «al fabricar, el beneficio de la fila no baja», con lo que llevabas como hecho)
+test("lote desde cero: lo que llevas en las bolsas no cuenta (Bruno 21-12)", function()
   SetPrice(2318, 25, 500)
   SetPrice(2934, 100000, 500) -- Ruined Leather Scraps (caras: la piel se compra)
   local kit = ES.Data.Leatherworking.recipes[2152].out[1]
@@ -110,31 +111,23 @@ test("lote: al fabricar, el beneficio de la fila no baja", function()
   local before = Find()
   expect(before and before.crafts > 2, "el kit no sale en el lote con más de 2: la prueba no prueba nada")
   if not before then return end
-  expect_eq(before.made, 0, "sin kits en las bolsas, ninguno hecho")
-  expect_near(before.lotProfit, before.profit, 0.5, "sin kits en las bolsas, el lote es lo que se fabrica")
-  local total = before.crafts
-  -- Fabricadas 2
-  BAGS[kit] = 2
-  local after = expect(Find(), "con 2 kits en las bolsas el kit sale del lote")
-  if not after then return end
-  note("lote de %d: beneficio %.0f; con 2 hechos, fabrica %d y deja %.0f (el lote, %.0f)",
-    total, before.lotProfit, after.crafts, after.profit, after.lotProfit)
-  expect_eq(after.made, 2, "kits hechos")
-  expect_eq(after.crafts, total - 2, "faltan por fabricar")
-  expect(after.profit < before.profit - 1, "lo que faltan deja lo mismo que el lote: la prueba no prueba nada")
-  expect_near(after.lotProfit, before.lotProfit, 1, "beneficio del lote tras fabricar 2")
-  -- La fila de la pestaña: el beneficio del lote y "tienes 2/N"
+  -- Con más kits en las bolsas de los que pide el lote
+  BAGS[kit] = before.crafts + 5
+  local after = expect(Find(), "con kits en las bolsas el kit sale del lote")
+  if after then
+    expect_eq(after.made, 0, "lo que llevas cuenta como hecho")
+    expect_eq(after.crafts, before.crafts, "lo que llevas quita fabricaciones")
+    expect_near(after.lotProfit, before.lotProfit, 0.5, "beneficio del lote")
+  end
   OpenPage("money")
   ES:RenderEarn()
-  local row
+  local ya = ES.L["Ya tienes %d× %s"]:match("^[^%%]+")
   for _, r in ipairs(ES.earnPage.rows or {}) do
-    if r:IsShown() and r.item == kit and r.value:GetText() ~= "" then row = r break end
+    if r:IsShown() and r.title then
+      expect(not tostring(r.title:GetText()):find(ya, 1, true), "sale una fila de lo que ya llevas: %s", tostring(r.title:GetText()))
+    end
   end
-  expect(row, "no sale la fila del kit en la pestaña")
-  if not row then return end
-  expect_eq(row.value:GetText(), ES.UI.Signed(-after.lotProfit), "cifra de la fila")
-  local want = string.format(ES.L[" · tienes %d/%d"], 2, total)
-  expect(tostring(row.sub:GetText()):find(want, 1, true), "la fila no dice %q: %s", want, tostring(row.sub:GetText()))
+  BAGS[kit] = nil
 end, { state = "full" })
 
 -- (earn-gold-minimum) Dos jugadores, 20-12: «40 pociones para ganar 20s», «¿no hay los
@@ -180,19 +173,19 @@ test("mínimo en oro por receta: la línea sale si deja eso entre todas sus fabr
 end, { state = "full" })
 
 -- Bruno 16-12: un solo control en la cabecera, junto a «Invertir como mucho»; 20-12: en oro
--- (50s por defecto), como antes de la 0.79.0
-test("beneficio mínimo por receta: un solo deslizador en oro en la cabecera (50s por defecto)", function()
+-- (10s por defecto desde el 21-12, como hasta la 0.79.1)
+test("beneficio mínimo por receta: un solo deslizador en oro en la cabecera (10s por defecto)", function()
   OpenPage("money")
   local page = ES.earnPage
   local saved = ES.db.earnMinProfit
   ES.db.earnMinProfit = nil
   ES.Earn:Clear()
   ES:RenderEarn()
-  expect_eq(ES.Earn.MinLineProfit(), 5000, "por defecto, 50s")
+  expect_eq(ES.Earn.MinLineProfit(), 1000, "por defecto, 10s")
   expect(page.minBox and page.minBox:IsShown() and page.minSlider, "no está el deslizador en la cabecera")
   expect(page.minMode == nil, "sigue el botón g / %")
   expect_eq(page.minBox.title:GetText(), ES.L["Beneficio mínimo por receta"], "rótulo")
-  expect_eq(page.minBox.value:GetText(), ES.Money(5000), "no enseña los 50s por defecto")
+  expect_eq(page.minBox.value:GetText(), ES.Money(1000), "no enseña los 10s por defecto")
   for _, o in ipairs(ES.OPTIONS) do expect(o.key ~= "earnMinPct" and o.key ~= "earnMinProfit", "el mínimo sigue también en Opciones") end
   -- En dos pisos (Bruno 16-12: «no cabe todo»): el deslizador debajo del tope, y la línea
   -- de estado debajo de las cifras, sin llegar a la columna de la derecha
@@ -593,7 +586,7 @@ test("soltadas las cachés, la ventana de fabricar calcula sus ideas", function(
   expect(before ~= "", "la ventana de fabricar no tiene ideas: la prueba no comprueba nada")
 end, { state = "full" })
 
--- Las filas pintadas guardan sus funciones de clic, tooltip y − / +, y con ellas la idea
+-- Las filas pintadas guardan sus funciones de clic, tooltip y - / +, y con ellas la idea
 -- (y todo su cálculo): soltada la caché, seguían en memoria mientras no se repintara
 test("soltadas las cachés, las filas de Ganar dinero no se quedan con las ideas", function()
   local res = OpenMoney()
@@ -1154,7 +1147,8 @@ test("las dos ventanas de Ganar dinero enseñan el mismo lote, también al fabri
             or head:find(L["Venta segura al vendedor"], 1, true) and "vendor" or "other"
         elseif (section == "batch" or section == "vendor") and Plain(r.title:GetText()):match("^%d+× ")
           and Plain(r.sub:GetText()):sub(1, #prof) == prof then
-          t[#t + 1] = Plain(r.title:GetText()) .. " = " .. Plain(r.value:GetText())
+          -- (la rentabilidad, «· 12%», solo sale en la pestaña: la ventana pequeña no tiene sitio)
+          t[#t + 1] = Plain(r.title:GetText()) .. " = " .. Plain(r.value:GetText()):gsub("%s*" .. ES.SEP:gsub("%p", "%%%0") .. "%-?%d+%%$", "")
         end
       end
     end
@@ -1181,12 +1175,13 @@ test("las dos ventanas de Ganar dinero enseñan el mismo lote, también al fabri
     local before = Big()
     expect(before:find("Light Armor Kit", 1, true), "el kit no sale en la pestaña: la prueba no prueba nada (%s)", before)
     expect_eq(Small(), before, "al abrir")
-    -- Fabricas 2 kits: las bolsas cambian y las dos ventanas se repintan con el lote nuevo
+    -- Fabricas 2 kits: las bolsas cambian y las dos ventanas se repintan igual (desde el
+    -- 21-12 lo que llevas no cuenta: el lote es desde cero, así que no cambia)
     BAGS[kit] = 2
     FireEvent("BAG_UPDATE_DELAYED")
     RunTimers(1)
     local after = Big()
-    expect(after ~= before, "la pestaña sigue con el lote de antes de fabricar: %s", after)
+    expect_eq(after, before, "lo que llevas en las bolsas cambia el lote")
     expect_eq(Small(), after, "tras fabricar 2")
     -- + en la pestaña: la ventana pequeña dice la cantidad nueva
     local row
@@ -1221,7 +1216,7 @@ test("el depósito de Ganar dinero es el de las subastas de 24 h del lote", func
   expect_eq(ES.Assistant.BatchHours(), 24, "horas a las que anuncia el asistente")
   local deposit = ES.Planner.AuctionCosts(vendor, { hours = 24, neutral = ES:IsNeutralAH() })
   expect_near(e.deposit, deposit, 0.01, "depósito de 24 h")
-  expect_near(e.ahNet, e.ahPrice * (1 - e.cut) - deposit, 0.01, "lo que te queda con subastas de 24 h")
+  expect_near(e.ahNet, e.ahPrice * (1 - e.cut), 0.01, "lo que te queda: el depósito no se resta (se devuelve al vender)")
 end, { state = "full" })
 
 ---------------------------------------------------------------------------
@@ -1256,7 +1251,7 @@ test("precio de 24 h: el mínimo un 40% por encima de lo habitual no se cuenta e
     expect_eq(idea.priceSource, "history", "de dónde sale")
     expect(idea.priceCut, "no dice que ahora está más caro de lo habitual")
     local e = idea.e
-    expect_near(idea.sale, 1000 * 0.95 - e.deposit, 0.01, "venta prudente por fabricación")
+    expect_near(idea.sale, 1000 * 0.95, 0.01, "venta prudente por fabricación")
     expect(idea.saleNow > idea.sale, "al precio de ahora tendría que dejar más")
     expect(idea.lotProfitNow and idea.lotProfitNow > idea.lotProfit, "sin rango: %s / %s", tostring(idea.lotProfitNow), tostring(idea.lotProfit))
   end)
@@ -1283,6 +1278,211 @@ test("precio de 24 h: con TSM manda su venta media; por debajo de lo habitual, s
     local idea = expect(KitIdea(), "el kit no sale en Ganar dinero")
     if idea then expect_eq(idea.price, 1040, "dentro de la banda: igual que la más barata, sin rebajar 1 cobre") end
   end)
+end, { state = "full" })
+
+-- Discord 21-12: filas «good» (0.78.0) u «ojo» (0.80.5) en «Con beneficio pero las alertas
+-- dicen evitar», sin decir por qué. Van ahí por TSM (poca demanda en la región) aunque el
+-- veredicto de las señales no sea «evitar»: la fila y el tooltip dicen el motivo
+test("evitada solo por TSM: la fila dice el motivo, no el veredicto (Discord)", function()
+  local kit = KitBatch()
+  local M = ES.Market
+  local saved = M.TSMDemand
+  M.TSMDemand = function(self, itemID) if itemID == kit then return { rate = 0.01, sold = 0.2 } end return saved(self, itemID) end
+  local ok, err = pcall(function()
+    ES.db.earnMinProfit = 1
+    ES.Earn:Clear()
+    local res = ES.Earn:Ideas()
+    local idea
+    for _, i in ipairs(res.avoided) do if i.e.itemID == kit then idea = i end end
+    expect(idea and idea.tsmAvoid and idea.verdict ~= "avoid", "el kit no va a «alertas dicen evitar» solo por TSM: la prueba no prueba nada")
+    if not idea then return end
+    OpenPage("money")
+    ES:RenderEarn()
+    local row
+    for _, r in ipairs(ES.earnPage.rows or {}) do
+      if r:IsShown() and r.item == kit then row = r end
+    end
+    expect(row, "no sale la fila del kit en la pestaña")
+    if not row then return end
+    local sub = tostring(row.sub:GetText())
+    expect(sub:find(ES.L["TSM: poca demanda"], 1, true), "la fila no dice el motivo: %s", sub)
+    expect(not sub:find(M.LABELS[idea.verdict], 1, true), "la fila dice %q en una sección de evitar: %s", M.LABELS[idea.verdict], sub)
+    local _, long = ES.UI.EarnTSMReason(idea)
+    expect(long and long:find(M.Dec(0.2), 1, true), "el tooltip no dice cuántos se venden al día: %s", tostring(long))
+  end)
+  M.TSMDemand = saved
+  ES.db.earnMinProfit = nil
+  ES.Earn:Clear()
+  if not ok then error(err, 0) end
+end, { state = "full" })
+
+-- Bruno 21-12: el + de una fila de «alertas dicen evitar» la mete en el lote, como en «Más
+-- opciones»; el - por debajo de 1 la devuelve a su sección
+test("«alertas dicen evitar»: el + la mete en el lote y el - la devuelve (Bruno 21-12)", function()
+  local kit = KitBatch()
+  local M = ES.Market
+  local saved = M.TSMDemand
+  M.TSMDemand = function(self, itemID) if itemID == kit then return { rate = 0.01, sold = 0.2 } end return saved(self, itemID) end
+  local ok, err = pcall(function()
+    ES.db.earnMinProfit = 1
+    ES.db.earnQty = nil
+    ES.Earn:Clear()
+    local function Find(list) for _, i in ipairs(list) do if i.e.itemID == kit then return i end end end
+    OpenPage("money")
+    ES:RenderEarn()
+    local row
+    for _, r in ipairs(ES.earnPage.rows or {}) do if r:IsShown() and r.item == kit then row = r end end
+    expect(Find(ES.Earn:Ideas().avoided), "el kit no va a «alertas dicen evitar»: la prueba no prueba nada")
+    expect(row and row.onStep, "la fila de «evitar» no tiene +")
+    if not (row and row.onStep) then return end
+    row.onStep(1)
+    local res = ES.Earn:Ideas()
+    local idea = Find(res.batch)
+    expect(idea, "con el + no entra en el lote")
+    expect(not Find(res.avoided), "con el + sigue en «evitar»")
+    if not idea then return end
+    expect(idea.forced and idea.custom, "no queda como metida por ti")
+    expect_eq(idea.crafts, 1, "el primer + es una fabricación")
+    ES.Earn.StepQuantity(idea, 1)
+    idea = Find(ES.Earn:Ideas().batch)
+    expect(idea and idea.crafts == 2, "el + en el lote no sube a 2")
+    if not idea then return end
+    ES.Earn.StepQuantity(idea, -1)
+    idea = Find(ES.Earn:Ideas().batch)
+    expect(idea and idea.crafts == 1, "el - de 2 la saca del lote en vez de bajar a 1")
+    if not idea then return end
+    ES.Earn.StepQuantity(idea, -1)
+    res = ES.Earn:Ideas()
+    expect(not Find(res.batch) and Find(res.avoided), "el - por debajo de 1 no la devuelve a «evitar»")
+  end)
+  M.TSMDemand = saved
+  ES.db.earnMinProfit, ES.db.earnQty = nil, nil
+  ES.Earn:Clear()
+  if not ok then error(err, 0) end
+end, { state = "full" })
+
+-- Bruno 21-12: el depósito se devuelve al vender, así que en Ganar dinero es un riesgo y no
+-- un coste (Discord: Turtle Scale Gloves, ~21s de depósito por guante, fuera del lote)
+test("el depósito no se resta del beneficio de Ganar dinero (se devuelve al vender)", function()
+  local kit = KitBatch()
+  -- Lo que vale mucho en el vendedor: con el depósito restado perdería dinero
+  local e = { sellWhere = "ah", itemID = kit, ahMin = 1000, cut = 0.05, deposit = 500, vendor = 15, qty = 1, cost = 600 }
+  local p = ES.Earn.Pricing(e)
+  expect(p, "sin precio")
+  if not p then return end
+  expect_near(p.low, 950, 0.01, "lo que te queda por unidad: el precio menos la comisión")
+  expect_near(p.profit, 350, 0.01, "beneficio por fabricación (con el depósito restado serían -150)")
+  expect_eq(p.sellWhere, "ah", "se vende en la AH")
+  -- Lo mismo en las entradas de las recetas (Planner:RecipeMarket con depositRisk)
+  local idea
+  for _, i in ipairs(Ideas().ideas) do if i.e.itemID == kit then idea = i end end
+  expect(idea and idea.e.deposit > 0, "el kit no tiene depósito: la prueba no prueba nada")
+  if idea then expect_near(idea.e.ahNet, idea.e.ahPrice * (1 - idea.e.cut), 0.01, "el neto de la receta resta el depósito") end
+end, { state = "full" })
+
+-- Bruno 21-12: «Earn.lua:703: attempt to call a nil value» en StationName, 17 veces, al
+-- pasar el ratón por una receta con estación. Forever no tiene GetItemInfo global (es un
+-- cliente moderno): C_Item.GetItemInfo
+test("nombre de la estación sin GetItemInfo global (cliente de Forever)", function()
+  local D = ES.Data
+  local id, focus
+  for rid, f in pairs(D.StationRecipes or {}) do
+    if D.Stations and D.Stations[f] and D.Stations[f].item then id, focus = rid, f break end
+  end
+  expect(id, "ninguna receta con estación con objeto: la prueba no prueba nada")
+  if not id then return end
+  local savedGet, savedC = rawget(_G, "GetItemInfo"), rawget(_G, "C_Item")
+  rawset(_G, "GetItemInfo", nil)
+  rawset(_G, "C_Item", { GetItemInfo = function(item) return "Estación " .. item end })
+  local ok, name = pcall(ES.Earn.StationName, nil, id)
+  rawset(_G, "GetItemInfo", savedGet)
+  rawset(_G, "C_Item", savedC)
+  expect(ok, "error sin GetItemInfo global: %s", tostring(name))
+  if ok then expect_eq(name, "Estación " .. D.Stations[focus].item, "el nombre, de C_Item.GetItemInfo") end
+end)
+
+-- Líneas que un tooltip añade (AddLine y AddDoubleLine, la izquierda y la derecha juntas)
+local function TipLines(fn)
+  local lines = {}
+  local add, double = GameTooltip.AddLine, GameTooltip.AddDoubleLine
+  GameTooltip.AddLine = function(_, t) lines[#lines + 1] = tostring(t) end
+  GameTooltip.AddDoubleLine = function(_, a, b) lines[#lines + 1] = tostring(a) .. " | " .. tostring(b) end
+  local ok, err = pcall(fn)
+  GameTooltip.AddLine, GameTooltip.AddDoubleLine = add, double
+  if not ok then error(err, 0) end
+  return table.concat(lines, "\n")
+end
+
+-- CurseForge pedía «un 10% de rentabilidad»; Bruno 21-12: sin opción, el % en el tooltip
+test("la rentabilidad de cada línea del lote sale en su fila y en su tooltip", function()
+  local kit = KitBatch()
+  local idea
+  for _, i in ipairs(Ideas().batch) do if i.e.itemID == kit then idea = i end end
+  expect(idea and idea.invest > 0, "el kit no sale en el lote: la prueba no prueba nada")
+  if not idea then return end
+  local tip = TipLines(function() ES.EarnIdeaTooltip(idea)({}) end)
+  local want = ES.L["Rentabilidad"] .. " | " .. string.format("%d%%", math.floor(idea.profit / idea.invest * 100 + 0.5))
+  expect(tip:find(want, 1, true), "el tooltip no dice %q:\n%s", want, tip)
+  -- Y en la propia fila, junto al beneficio (Bruno 21-12: en el tooltip quedaba escondida)
+  local pct = string.format("%d%%", math.floor(idea.profit / idea.invest * 100 + 0.5))
+  OpenPage("money")
+  ES:RenderEarn()
+  local row
+  for _, r in ipairs(ES.earnPage.rows or {}) do
+    if r:IsShown() and r.item == kit and r.value:GetText() ~= "" then row = r break end
+  end
+  expect(row, "no sale la fila del kit en la pestaña")
+  if row then
+    local v = tostring(row.value:GetText())
+    expect(v:find(ES.UI.Signed(-(idea.lotProfit or idea.profit)), 1, true), "la fila no dice el beneficio: %s", v)
+    expect(v:find(ES.SEP .. pct, 1, true), "la fila no dice la rentabilidad %s: %s", pct, v)
+  end
+end, { state = "full" })
+
+-- Bruno 21-12: «Tus recetas» se quitó por los tirones y Psykaos no sabía por qué sus Turtle
+-- Scale Gloves no salían. Con la profesión abierta, el tooltip de lo que fabrica una receta
+-- que sabes dice qué hace Ganar dinero con ella, una receta cada vez
+test("con la profesión abierta, el tooltip dice por qué una receta no sale en Ganar dinero", function()
+  local kit = KitBatch()
+  local L = ES.L
+  local Craft = ES.CraftWindow
+  local savedOpen = Craft.ProfessionOpen
+  local function Why() return ES.Earn.WhyText(kit) or "" end
+  local ok, err = pcall(function()
+    ES.db.earnMinProfit = 1
+    ES.Earn:Clear()
+    expect(Why():find(L["En el lote de hoy: %d× (%s)."]:match("^[^:]+"), 1, true), "en el lote: %s", Why())
+    -- No llega al mínimo
+    ES.db.earnMinProfit = 200000
+    ES.Earn:Clear()
+    expect(Why():find(L["No llega a tu mínimo: deja %s y pides %s."]:match("^[^:]+"), 1, true) and Why():find(ES.Money(200000), 1, true),
+      "por debajo del mínimo: %s", Why())
+    -- Sin beneficio
+    ES.db.earnMinProfit = 1
+    SetPrice(kit, 20, 40)
+    ES.Earn:Clear()
+    expect_eq(Why(), L["No da beneficio al precio habitual de 24 h."], "a 20c el kit")
+    SetPrice(kit, 1000, 40)
+    -- Quitada con la ✕
+    ES.Earn.SetHidden(2152, true)
+    expect_eq(Why(), L["La quitaste de Ganar dinero (se recupera al final de la pestaña)."], "quitada")
+    ES.Earn.SetHidden(2152, false)
+    -- El tooltip: solo con la profesión abierta; por el objeto y por la receta
+    Craft.ProfessionOpen = function() return false end
+    expect(not ES.UI.EarnWhyTooltip(GameTooltip, kit), "con la profesión cerrada, el tooltip también lo dice")
+    Craft.ProfessionOpen = function() return true end
+    ES.Earn:Clear()
+    local tip = TipLines(function() ES.UI.EarnWhyTooltip(GameTooltip, kit) end)
+    expect(tip:find(L["Ganar dinero: "], 1, true), "el tooltip del objeto no dice nada de Ganar dinero: %s", tip)
+    tip = TipLines(function() ES.UI.EarnWhyTooltip(GameTooltip, 2152, true) end)
+    expect(tip:find(L["Ganar dinero: "], 1, true), "el tooltip de la receta no dice nada de Ganar dinero: %s", tip)
+    expect(not ES.Earn.WhyText(2934), "un material que no fabricas dice algo: %s", tostring(ES.Earn.WhyText(2934)))
+  end)
+  Craft.ProfessionOpen = savedOpen
+  ES.db.earnMinProfit = nil
+  ES.Earn.SetHidden(2152, false)
+  ES.Earn:Clear()
+  if not ok then error(err, 0) end
 end, { state = "full" })
 
 test("margen fino: con un 10% menos de precio la línea ya no llega al mínimo", function()
@@ -1430,7 +1630,7 @@ test("aguanta: un material barato solo hoy deja la receta fuera del lote y en M�
 end, { state = "full" })
 
 -- Bruno (15-12): una receta de «Más opciones» se mete a mano en el lote con el + de su
--- fila (sin botón nuevo); el − no hace nada (aún no está en el lote)
+-- fila (sin botón nuevo); el - no hace nada (aún no está en el lote)
 test("más opciones: el + de la fila mete la receta en el lote", function()
   local kit = KitBatch()
   WithRefs({ [kit] = 1000, [LEATHER] = 2000 }, function()

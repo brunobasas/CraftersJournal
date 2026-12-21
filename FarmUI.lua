@@ -1203,6 +1203,141 @@ local function StyleCard(card, spot)
   return pending
 end
 
+---------------------------------------------------------------------------
+-- (farm-list-view, Bruno 12-21: «en pantalla solo caben 3») Modo lista: una fila de una línea
+-- por spot, como las de Inversiones. Sin mapa ni puntos (lo que más cuesta de la tarjeta):
+--   [⚔][🌿] Zona · Actividades      de la semana   80g 29s/h   3 farmeos   ▢▢▢▢▢▢ +9
+-- Columnas desde la derecha: objetos, farmeos, oro por hora, etiqueta; la zona, lo que queda
+---------------------------------------------------------------------------
+local LIST_ROW_H, LIST_ROW_GAP = 26, 3
+local LIST_ACTS, LIST_ACT = 2, 18          -- iconos de actividad de la fila y su tamaño
+local LIST_ITEM, LIST_ITEM_GAP = 20, 3     -- los objetos de la fila (CARD_ITEMS, sin cifra: en su tooltip)
+local LIST_ITEMS_W = CARD_ITEMS * (LIST_ITEM + LIST_ITEM_GAP) + 26 -- y el «+N»
+local LIST_FARMS_W, LIST_GOLD_W, LIST_TAG_W = 76, 112, 92
+FarmUI.LIST_ROW_H, FarmUI.LIST_ROW_GAP = LIST_ROW_H, LIST_ROW_GAP
+FarmUI.LIST_FARMS_W, FarmUI.LIST_TAG_W = LIST_FARMS_W, LIST_TAG_W
+
+-- La vista de la pestaña: "list" o "grid" (la de siempre). Se recuerda (ES.db.farmView)
+function FarmUI.ListView() return ES.db and ES.db.farmView == "list" or false end
+
+local function CreateListRow(parent)
+  local Label = ES.UI.Label
+  local row = CreateFrame("Button", nil, parent, "BackdropTemplate")
+  row:SetHeight(LIST_ROW_H)
+  Backdrop(row, 0.13, 0.10, 0.07, 0.96)
+  row.actIcons = {}
+  for i = 1, LIST_ACTS do
+    local icon = row:CreateTexture(nil, "ARTWORK")
+    icon:SetSize(LIST_ACT, LIST_ACT)
+    icon:SetPoint("LEFT", 5 + (i - 1) * (LIST_ACT + 2), 0)
+    icon:SetTexCoord(0.07, 0.93, 0.07, 0.93)
+    row.actIcons[i] = icon
+  end
+  -- Los objetos, a la derecha, y el «+N» detrás
+  row.more = Label(row, "", "GameFontDisableSmall")
+  row.more:SetPoint("RIGHT", -6, 0)
+  row.items = {}
+  for i = 1, CARD_ITEMS do
+    local b = CreateFrame("Button", nil, row)
+    b:SetSize(LIST_ITEM, LIST_ITEM)
+    b:SetPoint("RIGHT", row, "RIGHT", -(LIST_ITEMS_W - (i - 1) * (LIST_ITEM + LIST_ITEM_GAP) - LIST_ITEM), 0)
+    b.border = b:CreateTexture(nil, "BACKGROUND")
+    b.border:SetAllPoints()
+    b.icon = b:CreateTexture(nil, "ARTWORK")
+    b.icon:SetPoint("TOPLEFT", 1, -1)
+    b.icon:SetPoint("BOTTOMRIGHT", -1, 1)
+    b.icon:SetTexCoord(0.07, 0.93, 0.07, 0.93)
+    b:SetScript("OnEnter", function(self) ItemTip(self) CardBorder(row, true) end)
+    b:SetScript("OnLeave", function() GameTooltip:Hide() CardBorder(row, false) end)
+    b:SetScript("OnClick", function() if row.onClick then row.onClick(row) end end)
+    row.items[i] = b
+  end
+  row.noItems = Label(row, "", "GameFontDisableSmall")
+  row.noItems:SetPoint("LEFT", row, "RIGHT", -LIST_ITEMS_W, 0)
+  local right = LIST_ITEMS_W + 8
+  row.farms = Label(row, "", "GameFontDisableSmall")
+  row.farms:SetPoint("RIGHT", -right, 0)
+  row.farms:SetWidth(LIST_FARMS_W)
+  row.farms:SetJustifyH("RIGHT")
+  right = right + LIST_FARMS_W + 8
+  row.gold = Label(row, "", "GameFontHighlight")
+  row.gold:SetPoint("RIGHT", -right, 0)
+  row.gold:SetWidth(LIST_GOLD_W)
+  row.gold:SetJustifyH("RIGHT")
+  right = right + LIST_GOLD_W + 10
+  row.tag = Label(row, "", "GameFontNormalSmall")
+  row.tag:SetPoint("RIGHT", -right, 0)
+  row.tag:SetWidth(LIST_TAG_W)
+  row.tag:SetJustifyH("RIGHT")
+  row.tag:SetWordWrap(false)
+  right = right + LIST_TAG_W + 8
+  row.name = Label(row, "", "GameFontNormal")
+  row.name:SetPoint("LEFT", 5 + LIST_ACTS * (LIST_ACT + 2) + 4, 0)
+  row.name:SetPoint("RIGHT", -right, 0)
+  row.name:SetJustifyH("LEFT")
+  row.name:SetWordWrap(false)
+  row:SetScript("OnEnter", function(self)
+    CardBorder(self, true)
+    if self.tooltip then self.tooltip(self) end
+  end)
+  row:SetScript("OnLeave", function(self)
+    CardBorder(self, false)
+    GameTooltip:Hide()
+  end)
+  row:SetScript("OnClick", function(self) if self.onClick then self.onClick(self) end end)
+  return row
+end
+
+-- Llena una fila con su spot; devuelve los objetos que faltan por cargar (como StyleCard)
+local function StyleListRow(row, spot)
+  row.spot = spot
+  row.tooltip = SpotTooltip(spot)
+  local acts = FarmUI.CardActs(spot)
+  for i, icon in ipairs(row.actIcons) do
+    if acts[i] then icon:SetTexture(ACTIVITY_ICON[acts[i]] or ICON) icon:Show() else icon:Hide() end
+  end
+  row.name:SetText(Farm.ZoneName(spot.mapID, spot.own and spot.own.zone) .. GREY .. ES.SEP .. FarmUI.ActivitiesName(spot) .. "|r")
+  -- Una sola etiqueta, como la insignia de la tarjeta; si no, el nivel (solo si no llega a 60)
+  local badge = FarmUI.CardBadge(spot)
+  row.badge = badge
+  local tag = badge == "here" and (GREEN .. L["Estás aquí"] .. "|r")
+    or badge == "week" and (GOLD .. L["de la semana"] .. "|r")
+    or badge == "wanted" and (WANTED_COLOR .. L["Se busca"] .. "|r")
+    or FarmUI.CardLevel(spot.community)
+  row.tag:SetText(tag or "")
+  row.gold:SetText(PerHourText(spot.perHour))
+  local f = spot.community
+  if f then
+    row.farms:SetText(FarmUI.FarmCount(spot.classCount and { sessions = spot.classCount } or f))
+  else
+    row.farms:SetText(FarmUI.FarmCount({ sessions = spot.own and spot.own.sessions or 0 }))
+  end
+  local pending = {}
+  for i, b in ipairs(row.items) do
+    local it = spot.items[i]
+    if it then
+      b.itemID, b.perHour, b.value = it.itemID, it.perHour, it.value
+      b.match = spot.match and spot.match[it.itemID] or nil
+      b.icon:SetTexture(ItemIcon(it.itemID))
+      local quality = FarmUI.ItemQuality(it.itemID)
+      if quality == nil then pending[#pending + 1] = it.itemID end
+      local qc = quality and ITEM_QUALITY_COLORS and ITEM_QUALITY_COLORS[quality]
+      if b.match then b.border:SetColorTexture(1, 0.82, 0.2, 1)
+      elseif qc then b.border:SetColorTexture(qc.r, qc.g, qc.b, 0.9)
+      else b.border:SetColorTexture(0.4, 0.4, 0.4, 0.9) end
+      b:Show()
+    else
+      b.itemID, b.match = nil, nil
+      b:Hide()
+    end
+  end
+  row.noItems:SetText(#spot.items == 0 and L["Solo monedas recogidas"] or "")
+  local rest = #spot.items - CARD_ITEMS
+  row.more:SetText(rest > 0 and ("+" .. rest) or "")
+  CardBorder(row, false)
+  return pending
+end
+
 -- Botón pequeño con icono para filtrar por actividad (nil: todas)
 local function FilterButton(bar, activity, onClick)
   local b = CreateFrame("Button", nil, bar, "BackdropTemplate")
@@ -1232,6 +1367,7 @@ end
 local MODE_W = 146
 FarmUI.MODE_W = MODE_W
 FarmUI.FILTER_GAP, FarmUI.LEVEL_GAP = 2, 8 -- (entre los iconos; entre los iconos y el selector)
+FarmUI.VIEW_SIZE, FarmUI.VIEW_GAP = 20, 12 -- (farm-list-view) los botones Lista/Fichas, a la izquierda de los filtros
 local function ModeButton(bar, mode)
   local b = CreateFrame("Button", nil, bar, "BackdropTemplate")
   b:SetSize(MODE_W, 22)
@@ -1419,6 +1555,41 @@ local function CreateDash(page)
     if right then b:SetPoint("RIGHT", right, "LEFT", -FarmUI.FILTER_GAP, 0) else b:SetPoint("TOPRIGHT", dash, "TOPRIGHT", 0, 0) end
     dash.filters[#dash.filters + 1] = b
   end
+  -- (farm-list-view) Lista o fichas, con los iconos de Inversiones, a la izquierda de los filtros
+  dash.views = {}
+  for i, v in ipairs({
+    { key = "grid", icon = "ViewGrid", title = L["Fichas"], text = L["Tarjetas con el mapa de la zona."] },
+    { key = "list", icon = "ViewList", title = L["Lista"], text = L["Una fila por spot: muchos de un vistazo, con menos scroll."] },
+  }) do
+    local b = CreateFrame("Button", nil, dash)
+    b:SetSize(FarmUI.VIEW_SIZE, FarmUI.VIEW_SIZE)
+    if i == 1 then
+      b:SetPoint("RIGHT", dash.filters[#dash.filters], "LEFT", -FarmUI.VIEW_GAP, 0)
+    else
+      b:SetPoint("RIGHT", dash.views[1], "LEFT", -6, 0)
+    end
+    b.icon = b:CreateTexture(nil, "ARTWORK")
+    b.icon:SetAllPoints()
+    b.icon:SetTexture("Interface\\AddOns\\CraftersJournal\\Media\\Invest\\" .. v.icon)
+    local hl = b:CreateTexture(nil, "HIGHLIGHT")
+    hl:SetPoint("TOPLEFT", -3, 3)
+    hl:SetPoint("BOTTOMRIGHT", 3, -3)
+    hl:SetColorTexture(1, 0.82, 0.25, 0.15)
+    b.view = v.key
+    b:SetScript("OnClick", function(self)
+      ES.db.farmView = self.view == "list" and "list" or nil
+      ES:RenderFarm()
+    end)
+    b:SetScript("OnEnter", function(self)
+      GameTooltip:SetOwner(self, "ANCHOR_TOP")
+      GameTooltip:AddLine(v.title)
+      GameTooltip:AddLine(v.text, 0.8, 0.8, 0.8, true)
+      GameTooltip:Show()
+    end)
+    b:SetScript("OnLeave", function() GameTooltip:Hide() end)
+    dash.views[i], dash.views[v.key] = b, b
+  end
+  dash.rows = {}
   -- (farm-filters, Bruno 12-19: «más filtros» y «mira que la UI quede bonita») La segunda fila: a la
   -- izquierda, buscar un objeto; a la derecha, los desplegables, todos iguales: Clase, Nivel y
   -- Orden (RenderDash los coloca: en Mis farmeos no hay ni Clase ni Nivel)
@@ -1507,11 +1678,17 @@ local function RenderDash(page, spots, counts)
     b:SetBackdropBorderColor(on and 1 or 0.52, on and 0.82 or 0.38, on and 0.25 or 0.17, 1)
     b.icon:SetDesaturated(not on)
   end
+  -- (farm-list-view) Lista o fichas: el botón de la elegida, en dorado
+  local asList = FarmUI.ListView()
+  dash.views.list.icon:SetVertexColor(asList and 1 or 0.55, asList and 0.82 or 0.55, asList and 0.25 or 0.55)
+  dash.views.grid.icon:SetVertexColor(asList and 0.55 or 1, asList and 0.55 or 0.82, asList and 0.55 or 0.25)
   local cols = math.max(1, math.floor((width + CARD_GAP) / (CARD_W + CARD_GAP)))
   local gapX = cols > 1 and (width - cols * CARD_W) / (cols - 1) or 0
   local pending = {}
   local cardH = FarmUI.CardHeight(spots)
-  for i, spot in ipairs(spots) do
+  local nCards, nRows = asList and 0 or #spots, asList and #spots or 0
+  for i = 1, nCards do
+    local spot = spots[i]
     local card = dash.cards[i] or CreateCard(dash)
     dash.cards[i] = card
     local c, r = (i - 1) % cols, math.floor((i - 1) / cols)
@@ -1523,10 +1700,25 @@ local function RenderDash(page, spots, counts)
     for _, id in ipairs(StyleCard(card, spot)) do pending[#pending + 1] = id end
     card:Show()
   end
-  for i = #spots + 1, #dash.cards do
+  for i = nCards + 1, #dash.cards do
     dash.cards[i].spot, dash.cards[i].tooltip, dash.cards[i].onClick = nil, nil, nil
     dash.cards[i]:Hide()
   end
+  for i = 1, nRows do
+    local row = dash.rows[i] or CreateListRow(dash)
+    dash.rows[i] = row
+    row:ClearAllPoints()
+    row:SetPoint("TOPLEFT", 0, -(BAR_H + 8 + (i - 1) * (LIST_ROW_H + LIST_ROW_GAP)))
+    row:SetWidth(width)
+    row.onClick = function(self) FarmUI.OpenDetail(self.spot.key) end
+    for _, id in ipairs(StyleListRow(row, spots[i])) do pending[#pending + 1] = id end
+    row:Show()
+  end
+  for i = nRows + 1, #dash.rows do
+    dash.rows[i].spot, dash.rows[i].tooltip, dash.rows[i].onClick = nil, nil, nil
+    dash.rows[i]:Hide()
+  end
+  dash.shownRows = nRows
   local height
   if #spots == 0 then
     local text
@@ -1556,8 +1748,12 @@ local function RenderDash(page, spots, counts)
     height = BAR_H + 8 + 64
   else
     dash.empty:Hide()
-    local rows = math.ceil(#spots / cols)
-    height = BAR_H + 8 + rows * cardH + (rows - 1) * CARD_GAP
+    if asList then
+      height = BAR_H + 8 + #spots * (LIST_ROW_H + LIST_ROW_GAP) - LIST_ROW_GAP
+    else
+      local rows = math.ceil(#spots / cols)
+      height = BAR_H + 8 + rows * cardH + (rows - 1) * CARD_GAP
+    end
   end
   dash:SetHeight(height)
   return height, pending

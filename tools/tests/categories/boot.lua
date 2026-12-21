@@ -54,7 +54,7 @@ test("Ganar dinero: el % guardado se borra una vez y vuelve el mínimo en oro de
   expect(db.earnMinPct == nil and db.earnMinMode == nil and db.earnMinProfit == nil, "el % de antes sigue guardado")
   expect(db.earnMinGold and db.earnMinInOptions == nil, "sin la marca de la vez")
   expect_eq(ES.Earn.MinLineProfit(), ES.Earn.DEFAULT_MIN_LINE, "el mínimo por defecto")
-  expect_eq(ES.Earn.DEFAULT_MIN_LINE, 5000, "por defecto, 50s por receta")
+  expect_eq(ES.Earn.DEFAULT_MIN_LINE, 1000, "por defecto, 10s por receta (Bruno 21-12, como hasta la 0.79.1)")
   -- (lo que elija después se queda)
   Boot({ scans = {}, earnMinGold = true, earnMinProfit = 50000 })
   expect_eq(ES.Earn.MinLineProfit(), 50000, "el mínimo elegido no sobrevive a /reload")

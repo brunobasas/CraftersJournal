@@ -9,7 +9,7 @@
 -- umbral tiene que cambiar, es una decisión de Bruno: se cambia aquí y se dice por qué.
 
 local SENSE = {
-  MIN_LINE = 5000,           -- 50s: con los ajustes por defecto, ninguna línea del lote deja menos (Bruno 20-12: «sí a todo», 50s por defecto; con 1g casi no salía nada)
+  MIN_LINE = 1000,           -- 10s: con los ajustes por defecto, ninguna línea del lote deja menos (Bruno 21-12: «si y si», 10s por defecto como hasta la 0.79.1; antes 50s)
   MAX_CRAFTS_AH = 10,        -- fabricaciones por línea de la AH (las que ya llevas cuentan)
   MAX_CRAFTS_COOLDOWN = 1,   -- con enfriamiento: una
   MIN_RETURN = 0.04,         -- cada línea deja al menos un 4% de lo que inviertes en ella

@@ -1,5 +1,14 @@
 # Crafter's Journal
 
+## 0.80.6
+
+- **Make money: no more Lua error on recipe tooltips.** Hovering a recipe that needs a station (a Loom, for example) threw a Lua error; it no longer does.
+- **Make money: more recipes make the batch.** The default minimum is 10s per recipe again, and the 24 h deposit no longer comes off the profit (you get it back when the item sells), so recipes such as gear pieces are back.
+- **Make money: return in each row.** Each row shows its return as a % next to the profit.
+- **Make money: the batch starts from scratch.** No more "You already have N× … sell them" lines for what's in your bags.
+- **Make money: why a recipe is left out.** In your profession window, the tooltip of a known recipe that isn't in the batch says why, in a "Make money: …" line. Recipes under "Profitable but the alerts say avoid" say what TSM flagged, and their + adds them to the batch.
+- **Farming: list view.** New List and Cards buttons. In List, each spot takes a single row (zone, activities, gold per hour, runs and its top items), so you see many more at once; Cards brings back the cards with their map. Your choice is remembered.
+
 ## 0.80.5
 
 - **Routes: no more piles of leftover materials.** Since 0.79.0, routes leaned on green recipes to craft things to sell, so they bought more materials and left more over (Leatherworking 1-300: twice the leftovers; with cheap materials, Blacksmithing 1-300 asked for more than twice the gold). Routes pick their recipes as in 0.78.0 again. Everything else added since stays, including crafting Bolts of Mageweave from 140 to 150, while they still give points.

@@ -106,6 +106,14 @@ for _, key in ipairs({ "money", "shopping", "inventory", "invest", "favor", "cal
   end, { boot = false })
 end
 
+-- (farm-list-view) Farmeo en modo lista: una fila por spot, sin mapas
+test("abrir la pestaña farm en modo lista con tus datos", function()
+  Boot()
+  ES.db.farmView = "list"
+  Open("home")
+  Phase("abrir la pestaña farm en lista", function() Open("farm") end)
+end, { boot = false })
+
 -- La página de una profesión con su ruta hasta 300 (como al escribir el objetivo): la
 -- ruta va troceada en fotogramas (Jobs.lua)
 for _, prof in ipairs({ "Alchemy", "Tailoring" }) do

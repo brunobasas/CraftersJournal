@@ -52,6 +52,12 @@ function ES.LocalTimeLabel(when, now)
   return date("%d/%m", when) .. " " .. clock
 end
 
+-- Rentabilidad de una línea: lo que deja sobre lo que inviertes, «12%» (nil sin inversión)
+function ES.UI.EarnReturn(idea)
+  if not idea or (idea.invest or 0) <= 0 or not idea.profit then return nil end
+  return string.format("%d%%", math.floor(idea.profit / idea.invest * 100 + 0.5))
+end
+
 local function IdeaTooltip(idea)
   return function(row)
     local e = idea.e
@@ -85,8 +91,12 @@ local function IdeaTooltip(idea)
       -- Lo mínimo (Bruno): a cuánto se anuncia (el precio de 24 h), cuántas hay y lo que queda
       GameTooltip:AddDoubleLine(L["Se vende en 24 h a"], ES.Money(idea.price or e.ahPrice or e.ahMin), unpack(W))
       GameTooltip:AddDoubleLine(L["A la venta ahora"], string.format(L["%d subastas, %d uds"], e.listings, e.quantity), unpack(W))
-      GameTooltip:AddDoubleLine(string.format(L["Te queda (-%d%%, depósito)"], e.cut * 100),
+      GameTooltip:AddDoubleLine(string.format(L["Te queda (-%d%% de comisión)"], e.cut * 100),
         Sale(idea.pricing and idea.pricing.low or e.ahNet), unpack(W))
+      -- El depósito no se resta (se devuelve al vender): lo que arriesgas si no se vende
+      if (e.deposit or 0) > 0 then
+        GameTooltip:AddDoubleLine(L["Depósito (se devuelve al vender)"], ES.Money(e.deposit * (e.qty or 1)), 0.6, 0.6, 0.6, 0.6, 0.6, 0.6)
+      end
     else
       GameTooltip:AddDoubleLine(L["Vendedor te paga"], Sale(e.vendor), unpack(W))
     end
@@ -94,7 +104,10 @@ local function IdeaTooltip(idea)
     GameTooltip:AddDoubleLine(L["Beneficio por fabricación"], GREEN .. "+" .. ES.Money(unitProfit) .. "|r", unpack(W))
     if idea.crafts then
       GameTooltip:AddLine(" ")
-      if idea.custom then
+      if idea.forced then
+        GameTooltip:AddLine(string.format(L["Fabrica %d: la metiste tú en el lote aunque las alertas dicen evitar. Con el - por debajo de 1 vuelve a su sección."],
+          idea.crafts), 1, 0.6, 0.2, true)
+      elseif idea.custom then
         GameTooltip:AddLine(string.format(L["Fabrica %d: la cantidad la elegiste tú (recomendadas: %d). Vuelve a la recomendada con el siguiente escaneo."],
           idea.crafts, idea.recommended or idea.crafts), 1, 0.82, 0, true)
         if idea.recommended and idea.wanted > idea.recommended then
@@ -131,6 +144,10 @@ local function IdeaTooltip(idea)
         end
         GameTooltip:AddDoubleLine((idea.made or 0) > 0 and L["Beneficio de las que fabricas"] or L["Beneficio si se venden todas"],
           GREEN .. "+" .. ES.Money(idea.profit) .. "|r", unpack(W))
+        -- Lo que deja sobre lo que inviertes (CurseForge: «un 10% de rentabilidad»), sin opción
+        if (idea.invest or 0) > 0 then
+          GameTooltip:AddDoubleLine(L["Rentabilidad"], ES.UI.EarnReturn(idea), unpack(W))
+        end
         -- Con las que ya tienes: el lote entero (la cifra de la fila)
         if (idea.made or 0) > 0 and idea.lotProfit then
           GameTooltip:AddDoubleLine(string.format(L["  más las %d que ya tienes"], idea.made * math.max(1, e.qty or 1)),
@@ -157,6 +174,13 @@ local function IdeaTooltip(idea)
     -- Del mercado, solo el veredicto (las señales, en la pestaña de la AH)
     if idea.sellWhere == "ah" and idea.verdict then
       GameTooltip:AddDoubleLine(L["Mercado"], ES.Market.LABELS[idea.verdict], 1, 0.82, 0, 1, 1, 1)
+      -- Evitada solo por TSM: por qué, que el veredicto puede ser «bien» (Discord 21-12)
+      local _, long = ES.UI.EarnTSMReason(idea)
+      if long then GameTooltip:AddLine(long, 1, 0.6, 0.2, true) end
+      -- (en «las alertas dicen evitar»: el + de la fila la mete en el lote igualmente)
+      if (idea.verdict == "avoid" or idea.tsmAvoid) and not idea.forced and not idea.cooldown and idea.ctx then
+        GameTooltip:AddLine(L["Con el + de la fila la metes en el lote igualmente."], 0.5, 0.8, 1, true)
+      end
     end
     if not idea.learnable and (idea.crafts or 0) > 0 then
       GameTooltip:AddLine(" ")
@@ -213,18 +237,50 @@ local function IdeaAlert(idea)
   return AlertTag(idea.sellWhere == "ah" and fair and fair.inflated, idea.cooldown)
 end
 
+-- Por qué TSM deja una receta fuera del lote (idea.tsmAvoid, Earn:Ideas): texto corto
+-- para la fila y largo para el tooltip, o nil. Las señales pueden decir «bien» y la
+-- receta salir en «las alertas dicen evitar» sin decir por qué (Discord 21-12)
+local function TSMReason(idea)
+  if not idea.tsmAvoid then return nil end
+  local s = idea.signals
+  local d = s and s.demand
+  if d and d.flag then
+    return L["TSM: poca demanda"], string.format(L["Demanda (TSM, región): ~%s vendidos al día, tasa de venta %s"],
+      ES.Market.Dec(d.sold or 0), ES.Market.Dec(d.rate or 0))
+  end
+  local price = idea.price or idea.e.ahPrice or idea.e.ahMin
+  if d and d.avg and price then
+    return L["TSM: se vende más barato"], string.format(L["TSM: en la región se vende de media a %s, bastante menos que los %s con los que se cuenta aquí."],
+      ES.Money(d.avg), ES.Money(price))
+  end
+  return L["TSM: se vende más barato"]
+end
+ES.UI.EarnTSMReason = TSMReason
+
 local function IdeaLineBase(idea, dim)
   local e = idea.e
   local name, texture = ItemLabel(e.itemID, e.recipe.name)
-  -- (en la AH, al precio con el que se cuenta: el de 24 h)
+  -- (en la AH, al precio con el que se cuenta: el de 24 h; evitada por TSM, el motivo)
+  local tsmShort = TSMReason(idea)
   local where = idea.sellWhere == "ah"
-    and (string.format(L["AH %s/u"], ES.Money(idea.price or e.ahPrice or e.ahMin)) .. ES.SEP .. ES.Market.LABELS[idea.verdict]
+    and (string.format(L["AH %s/u"], ES.Money(idea.price or e.ahPrice or e.ahMin)) .. ES.SEP
+      .. (tsmShort and (ORANGE .. tsmShort .. "|r") or ES.Market.LABELS[idea.verdict])
       .. (idea.thin and (ORANGE .. L[" · margen fino"] .. "|r") or ""))
     or string.format(L["vendedor %s/u"], ES.Money(e.vendor))
   local sub = string.format(L["%s · coste %s/u · %s"], ES:ProfLabel(idea.profKey), ES.Money(PerUnit(e, e.cost)), where)
   if dim then
+    -- «Las alertas dicen evitar»: el + la mete en el lote con una fabricación, como en «Más
+    -- opciones» (Bruno 21-12: «¿cómo las vuelvo a poner donde elijo cantidades?»)
+    local onStep
+    if not idea.cooldown and idea.sellWhere == "ah" and idea.ctx then
+      onStep = function(delta)
+        if delta <= 0 then return end
+        ES.Earn.StepQuantity(idea, delta)
+        if ES.RenderEarn then ES:RenderEarn() end
+      end
+    end
     return { icon = texture or 134400, title = GREY .. (name or e.recipe.name) .. "|r" .. IdeaAlert(idea), sub = sub,
-      value = GREY .. "+" .. ES.Money(PerUnit(e, e.profit)) .. "/u|r", item = e.itemID, tooltip = IdeaTooltip(idea) }
+      value = GREY .. "+" .. ES.Money(PerUnit(e, e.profit)) .. "/u|r", item = e.itemID, tooltip = IdeaTooltip(idea), onStep = onStep }
   end
   if idea.crafts == 0 then
     -- Ya tienes las que tocan: no hay que fabricar, solo anunciarlas
@@ -277,8 +333,13 @@ local function IdeaLineBase(idea, dim)
     local q = math.max(1, e.qty or 1)
     sub = sub .. GREEN .. string.format(L[" · tienes %d/%d"], idea.made * q, (idea.made + idea.crafts) * q) .. "|r"
   end
+  -- La rentabilidad, en la propia fila junto al beneficio («+34s · 12%»; Bruno 21-12: en el
+  -- tooltip quedaba escondida). Sin opción: el mínimo sigue siendo el de oro por receta
+  local value = ES.UI.Signed(-(idea.lotProfit or idea.profit))
+  local pct = ES.UI.EarnReturn(idea)
+  if pct then value = value .. "|cff999999" .. ES.SEP .. pct .. "|r" end
   return { icon = texture or 134400, title = CraftsTitle(e, idea.crafts, name or e.recipe.name) .. IdeaAlert(idea), sub = sub,
-    value = ES.UI.Signed(-(idea.lotProfit or idea.profit)), item = e.itemID, tooltip = IdeaTooltip(idea), onClick = onClick,
+    value = value, item = e.itemID, tooltip = IdeaTooltip(idea), onClick = onClick,
     onRightClick = onRightClick, onStep = onStep }
 end
 
@@ -1332,5 +1393,48 @@ do
     -- (solo con una profesión abierta: sin ella no sale y no hay nada que repintar)
     local cw = self.CraftWindow
     if cw and cw.Refresh and cw.ProfessionOpen and cw.ProfessionOpen() then cw:Refresh() end
+  end
+end
+
+---------------------------------------------------------------------------
+-- Con la profesión abierta, el tooltip de lo que fabrica una receta que sabes (o el de la
+-- receta) dice en una línea qué hace Ganar dinero con ella: en el lote, o por qué no sale
+-- (Earn.WhyText). Bruno 21-12: «Tus recetas» se quitó por los tirones y un jugador no sabía
+-- por qué Turtle Scale Gloves no salía. Una receta cada vez, solo al pasar el ratón
+---------------------------------------------------------------------------
+function ES.UI.EarnWhyTooltip(tooltip, id, isRecipe)
+  if tooltip ~= GameTooltip or not id or not ES.db then return end
+  if not (ES.CraftWindow and ES.CraftWindow.ProfessionOpen()) then return end
+  local itemID = id
+  if isRecipe then
+    local r = ES.RecipeByID and ES:RecipeByID(id)
+    itemID = r and r.out and r.out[1]
+  end
+  local text, good = ES.Earn.WhyText(itemID)
+  if not text then return false end
+  if good then
+    tooltip:AddLine(L["Ganar dinero: "] .. text, 0.4, 1, 0.4, true)
+  else
+    tooltip:AddLine(L["Ganar dinero: "] .. text, 1, 0.82, 0, true)
+  end
+  return true
+end
+
+do
+  local T = Enum and Enum.TooltipDataType
+  if TooltipDataProcessor and TooltipDataProcessor.AddTooltipPostCall and T then
+    if T.Item then
+      TooltipDataProcessor.AddTooltipPostCall(T.Item, function(tt, data) ES.UI.EarnWhyTooltip(tt, data and data.id) end)
+    end
+    for _, kind in ipairs({ "Spell", "Recipe", "RecipeRankInfo" }) do
+      if T[kind] then
+        TooltipDataProcessor.AddTooltipPostCall(T[kind], function(tt, data) ES.UI.EarnWhyTooltip(tt, data and data.id, true) end)
+      end
+    end
+  elseif GameTooltip and GameTooltip.HookScript then
+    GameTooltip:HookScript("OnTooltipSetItem", function(tt)
+      local _, link = tt:GetItem()
+      ES.UI.EarnWhyTooltip(tt, link and tonumber(tostring(link):match("item:(%d+)")))
+    end)
   end
 end

@@ -4497,11 +4497,13 @@ function Planner:RecipeMarket(data, opts)
           listings = ah and ah.listings or 0, quantity = ah and ah.quantity or 0,
         }
         -- Lo que te queda por unidad en la AH al precio realista (el mínimo, o la
-        -- referencia del histórico si el mínimo está inflado): - comisión - depósito
+        -- referencia del histórico si el mínimo está inflado): - comisión - depósito.
+        -- opts.depositRisk (Ganar dinero, Bruno 21-12): el depósito se devuelve al vender,
+        -- así que no se resta; queda en e.deposit como lo que se arriesga si no se vende
         e.fair = itemID and not r.bop and ES.Market:FairPrice(itemID, e.ahMin) or nil -- ligado: sin AH
         if e.fair then
           e.ahPrice = e.fair.price
-          e.ahNet = e.ahPrice * (1 - cut) - deposit
+          e.ahNet = e.ahPrice * (1 - cut) - (opts.depositRisk and 0 or deposit)
         end
         if cost and itemID then
           local best = e.vendor

@@ -42,10 +42,10 @@ Earn.STALE_POST_MIN = 30
 -- Beneficio mínimo de una línea (lo que dejan todas sus fabricaciones juntas, no
 -- cada una): por debajo no compensa el viaje a la AH. Lo elige el jugador en la
 -- cabecera (ES.db.earnMinProfit), en oro (openspec earn-gold-minimum, dos jugadores
--- 20-12: «¿no hay los mínimos de precio de antes?»); por defecto, 50s (Bruno 20-12: con 1g
--- casi no salía nada)
+-- 20-12: «¿no hay los mínimos de precio de antes?»); por defecto, 10s como hasta la 0.79.1 (Bruno 21-12;
+-- en la 0.80.5 eran 50s y «Más opciones» casi se vaciaba)
 Earn.MIN_LINE_STEPS = { 0, 100, 1000, 2500, 5000, 10000, 25000, 50000, 100000, 200000 } -- 0, 1s, 10s, 25s, 50s, 1g, 2g50s, 5g, 10g, 20g
-Earn.DEFAULT_MIN_LINE = 5000
+Earn.DEFAULT_MIN_LINE = 1000
 Earn.SMALL_CAP = 100000 -- (tope por debajo de 10g: suelo de 1s por receta)
 Earn.SMALL_MIN_LINE = 100
 Earn.POOR_GOLD = 1000000 -- (con menos de 100g encima, botones 1 · 5 · 10 · 25)
@@ -277,12 +277,21 @@ end
 function Earn.StepQuantity(idea, delta)
   if type(ES.db.earnQty) ~= "table" then ES.db.earnQty = {} end
   local haveCrafts = math.floor((idea.have or 0) / math.max(1, idea.e.qty))
-  local crafts = math.max(1, math.min(Earn.MAX_CUSTOM, (idea.crafts or 1) + delta))
+  -- (una de «evitar», aún sin costear: el primer + es una fabricación)
+  local crafts = math.max(1, math.min(Earn.MAX_CUSTOM, (idea.crafts or 0) + delta))
   local wanted = crafts + haveCrafts
   local scanTime = ScanTime()
   -- (lo que se pasó de escaneos anteriores, fuera)
   for id, o in pairs(ES.db.earnQty) do if o.scan ~= scanTime then ES.db.earnQty[id] = nil end end
-  if wanted == (idea.recommended or idea.wanted) and idea.custom then
+  if idea.forced then
+    -- Una de «evitar» metida en el lote: no tiene cantidad recomendada a la que volver;
+    -- el − por debajo de 1 la devuelve a su sección
+    if (idea.crafts or 0) + delta < 1 then
+      ES.db.earnQty[idea.e.itemID] = nil
+    else
+      ES.db.earnQty[idea.e.itemID] = { n = wanted, scan = scanTime }
+    end
+  elseif wanted == (idea.recommended or idea.wanted) and idea.custom then
     ES.db.earnQty[idea.e.itemID] = nil
   else
     ES.db.earnQty[idea.e.itemID] = { n = wanted, scan = scanTime }
@@ -354,12 +363,14 @@ local function VendorCrafts(idea)
   return lo, stop, At(lo)
 end
 
--- Coste de una idea para las fabricaciones que quiere (idea.wanted), descontando
--- lo que ya llevas fabricado. El coste de 1 es el de las subastas más baratas;
+-- Coste de una idea para las fabricaciones que quiere (idea.wanted), desde cero: lo que
+-- ya llevas en las bolsas NO cuenta (Bruno 21-12: «es para fabricar de cero y vender»;
+-- sus 12 pociones de maná son para la raid y salía «Ya tienes 12×, anúncialas»). El lote
+-- empezado sigue su avance por su cuenta (Earn.StartBatch: have0). El coste de 1 es el de las subastas más baratas;
 -- para N hay que subir por la escalera: si a N ya no compensa, se reduce a la mitad.
 function Earn.CostIdea(idea)
   local e = idea.e
-  idea.have = ES:ItemCount(e.itemID)
+  idea.have = 0
   idea.craftSecs = idea.craftSecs or Earn.CraftSeconds(e.id)
   if idea.sellWhere == "vendor" then
     -- Lo que ya llevas también se lo vendes: no quita fabricaciones
@@ -457,8 +468,10 @@ local marketMemo = {}
 -- vender en un día y esperar, sin perseguir a la más barata (Discord: 17g proyectados que
 -- se quedaron en menos de 5g a base de undercuts). Las mismas a las que anuncia el
 -- asistente del lote (ES.Assistant.BatchHours). Turtle Scale Helm, 77s 80c en el vendedor:
--- 46s 68c de depósito por casco a 24 h; por eso se cuenta
+-- 46s 68c de depósito por casco a 24 h. Desde el 21-12 no se resta (se devuelve al vender):
+-- se enseña como lo que se arriesga (Earn.DEPOSIT_RISK)
 Earn.WAIT_HOURS = 24
+Earn.DEPOSIT_RISK = true -- (pruebas y tooltip: el depósito no se resta del beneficio)
 function Earn.DepositHours()
   return Earn.WAIT_HOURS
 end
@@ -483,8 +496,9 @@ end
 function Earn.Pricing(e)
   if e.sellWhere ~= "ah" or not e.ahMin then return nil end
   local list, now, p24 = Earn.ListPriceFor(e.itemID, e.ahMin, e.fair)
-  local cut, deposit = e.cut or 0.05, e.deposit or 0
-  local function Net(x) return x * (1 - cut) - deposit end
+  -- (el depósito no se resta: se devuelve al vender; es un riesgo, no un coste)
+  local cut = e.cut or 0.05
+  local function Net(x) return x * (1 - cut) end
   local p = { list = list, now = now, source = p24 and p24.source or "none", cut = p24 and p24.cut or nil,
     usual = p24 and p24.usual, low = Net(list), high = Net(now), low90 = Net(list * 0.9) }
   p.sellWhere = p.low > (e.vendor or 0) and "ah" or "vendor"
@@ -518,7 +532,7 @@ function Earn.HoldsUp(e)
     end
     cost = cost + c
   end
-  local sale = (ref * (1 - (e.cut or 0.05)) - (e.deposit or 0)) * (e.qty or 1)
+  local sale = ref * (1 - (e.cut or 0.05)) * (e.qty or 1) -- (sin depósito: se devuelve al vender)
   return sale - cost >= math.max(MIN_PROFIT, cost * Earn.Margin())
 end
 
@@ -628,7 +642,10 @@ function Earn.StationName(r, id)
   local focus = D.StationRecipes and D.StationRecipes[id] or r and r.station
   if not focus then return nil end
   local st = D.Stations and D.Stations[focus]
-  local name = st and st.item and GetItemInfo(st.item)
+  -- (Forever es un cliente moderno sin GetItemInfo global: C_Item.GetItemInfo. Con la
+  -- global a secas, error al pasar el ratón por una receta con estación, Bruno 21-12)
+  local GetInfo = (C_Item and C_Item.GetItemInfo) or GetItemInfo
+  local name = st and st.item and GetInfo and GetInfo(st.item)
   if name then return name end
   local f = D.StationFoci and D.StationFoci[focus]
   return f and f[2] and not f[2]:find("?", 1, true) and f[2] or nil
@@ -662,6 +679,9 @@ local function RecipeMarketFor(profKey, data, scan)
     -- casi ninguna épica en 0.78.0 (seguidor: «ya no me ofrece recetas azules ni épicas»;
     -- openspec earn-known-station-recipes). El tooltip dice qué estación piden
     keepStation = KeepStation,
+    -- El depósito, como riesgo y no como coste: se devuelve al vender (Bruno 21-12; Discord:
+    -- Turtle Scale Gloves, ~21s de depósito por guante, fuera del lote). Earn.Pricing igual
+    depositRisk = true,
   })
   -- (si faltaba algún precio de vendedor, se guarda igual y se tira cuando el juego
   -- mande objetos: abajo. Sin guardar, un objeto que no llegue nunca la dejaba sin caché)
@@ -1236,7 +1256,13 @@ function Earn:Ideas()
   -- profs: las encendidas (las que cuentan); allProfs: todas las tuyas (los iconos de la cabecera)
   local res = { stamp = stamp, ideas = {}, avoided = {}, vendor = {}, learnable = {}, scanTime = scan and scan.time,
     profs = Earn.ActiveProfessions(), allProfs = Earn.MyProfessions(), known = 0, knownBy = {},
-    minLine = minLine, minText = Earn.MinText(), hidden = 0, removed = 0, cdProfit = {} }
+    minLine = minLine, minText = Earn.MinText(), hidden = 0, removed = 0, cdProfit = {},
+    -- Por qué no sale cada receta que sabes (Earn.WhyText): { [itemID] = { code, valor } }.
+    -- Solo se apunta: no se pinta nada (las filas de «Tus recetas» daban tirones)
+    why = {} }
+  local function Why(e, code, value)
+    if e.itemID and not res.why[e.itemID] then res.why[e.itemID] = { code = code, value = value } end
+  end
   for _, profKey in ipairs(res.profs) do
     local data = ES.Data[profKey]
     local rank = ES:GetProfessionSkill(data.skillLine) or 0
@@ -1254,6 +1280,7 @@ function Earn:Ideas()
       end
       if Earn.IsHidden(e.id) then
         res.removed = res.removed + 1
+        Why(e, "removed")
       elseif LEARNABLE[e.learnSource] then
         Earn.AddLearnable(res, e, profKey, rank, minLine, cooldown)
       elseif e.learnSource == "known" then
@@ -1284,7 +1311,16 @@ function Earn:Ideas()
             -- opciones: con los de ahora sí da beneficio). Earn.HoldsUp
             idea.shaky = not Earn.HoldsUp(e) or nil
           end
-          if idea.verdict == "avoid" or idea.tsmAvoid then
+          -- Las de «evitar» que metiste tú en el lote con el + de su fila (Bruno 21-12, como en
+          -- «Más opciones»): entran como cualquier otra, con tu cantidad, hasta el siguiente
+          -- escaneo. La fila sigue diciendo el veredicto o el motivo de TSM
+          local avoid = idea.verdict == "avoid" or idea.tsmAvoid
+          if avoid and not cooldown and idea.sellWhere == "ah" and Earn.CustomQuantity(e.itemID) then
+            idea.forced, avoid = true, false
+          end
+          if avoid then
+            idea.ctx = ctx -- (para el + de su fila)
+            Why(e, "avoid")
             -- (sin costear: con lo más que se fabricaría, ¿llegaría al mínimo?)
             if e.profit * (cooldown and 1 or MAX_BATCH) >= minLine then
               res.avoided[#res.avoided + 1] = idea
@@ -1295,7 +1331,7 @@ function Earn:Ideas()
             -- La de hoy: 1 fabricación aunque ya lleves alguna hecha (el enfriamiento se
             -- pierde si no se usa), sin botones de cantidad
             idea.ctx = ctx
-            idea.wanted = math.floor(ES:ItemCount(e.itemID) / math.max(1, e.qty)) + 1
+            idea.wanted = 1 -- (desde cero: lo que llevas no cuenta, CostIdea)
             idea.why = L["receta con enfriamiento, una cada vez."]
             idea.sale = pricing.low * e.qty
           else
@@ -1305,13 +1341,14 @@ function Earn:Ideas()
             local custom = idea.sellWhere == "ah" and Earn.CustomQuantity(e.itemID)
             if custom then
               idea.recommended, idea.wanted, idea.custom = idea.wanted, custom, true
+              if idea.forced then idea.recommended = nil end -- (las alertas dicen evitar: no hay recomendada)
             end
             idea.sale = (idea.sellWhere == "ah" and pricing.low or e.vendor) * e.qty -- por fabricación (prudente)
           end
           if idea.sellWhere == "vendor" then
             -- Se costea después del lote (con lo que el lote ya compra)
             res.vendor[#res.vendor + 1] = idea
-          elseif idea.verdict ~= "avoid" and not idea.tsmAvoid then
+          elseif not avoid then
             Earn.CostIdea(idea)
             -- (la que elegiste tú se queda aunque baje del mínimo: si no, desaparecía al pulsar −)
             if idea.custom or Earn.MeetsMin(idea) then
@@ -1320,8 +1357,15 @@ function Earn:Ideas()
               res.ideas[#res.ideas + 1] = idea
             else
               res.hidden = res.hidden + 1
+              Why(e, "min", Earn.LineValue(idea))
             end
           end
+        elseif not usable then
+          Why(e, "cooldown")
+        elseif not (e.cost and unitProfit) then
+          Why(e, "noprice")
+        else
+          Why(e, "loss", unitProfit)
         end
       end
     end
@@ -1380,8 +1424,10 @@ function Earn:Ideas()
   end
   res.budget = budget
   local maxLines = budget and BATCH_SIZE_BUDGET or BATCH_SIZE
+  local seen = {}
   for _, idea in ipairs(fill) do
     if #res.batch >= maxLines then res.full = true break end
+    seen[idea] = true
     idea.budgetCut, idea.overBudget = nil, nil
     Earn.CostIdea(idea)
     local station = Earn.ChargeStation(idea, charged)
@@ -1420,6 +1466,16 @@ function Earn:Ideas()
     if not order.rank[id] then order.n = order.n + 1 order.rank[id] = order.n end
   end
   table.sort(res.batch, function(a, b) return order.rank[a.e.itemID] < order.rank[b.e.itemID] end)
+  -- (por qué no entró en el lote cada una de las que sí dan beneficio)
+  for _, idea in ipairs(res.ideas) do
+    if not idea.inBatch then
+      if idea.sharedWith then Why(idea.e, "shared")
+      elseif not seen[idea] then Why(idea.e, "full")
+      elseif idea.overBudget then Why(idea.e, "budget")
+      elseif idea.shaky then Why(idea.e, "shaky")
+      else Why(idea.e, "min", Earn.LineValue(idea)) end
+    end
+  end
   res.shopping = Earn.Shopping(res.batch)
 
   -- Venta al vendedor (venta segura): aparte del lote, cada línea por su cuenta con
@@ -1436,13 +1492,70 @@ function Earn:Ideas()
       -- (no compensa el tiempo: no se cuenta en "por debajo del mínimo", que habla
       -- del beneficio mínimo de la cabecera)
       res.slow = (res.slow or 0) + 1
+      Why(idea.e, "slow")
     else
       res.hidden = res.hidden + 1
+      if idea.crafts > 0 then Why(idea.e, "min", idea.profit) else Why(idea.e, "loss", 0) end
     end
   end
   table.sort(res.vendor, function(a, b) return a.profit > b.profit end)
   cache = res
   return res
+end
+
+-- Qué hace Ganar dinero con lo que fabrica una receta que sabes (`itemID`), en una línea
+-- corta: si está en el lote, al vendedor, en «evitar», o por qué no sale (res.why). Para
+-- el tooltip del objeto con la profesión abierta (Bruno 21-12: «¿por qué no sale?», el
+-- caso de Psykaos). Nil si no es de una receta que sabes. Usa la caché de Earn:Ideas
+function Earn.WhyText(itemID)
+  if not itemID then return nil end
+  local ok, res = pcall(Earn.Ideas, Earn)
+  if not ok or not res then return nil end
+  for _, idea in ipairs(res.batch or {}) do
+    if idea.itemID == itemID then
+      return string.format(L["En el lote de hoy: %d× (%s)."], (idea.crafts or 0) + (idea.made or 0), ES.Money(idea.lotProfit or idea.profit or 0)), true
+    end
+  end
+  for _, idea in ipairs(res.vendor or {}) do
+    if idea.itemID == itemID then return string.format(L["Venta segura al vendedor: %d× (%s)."], idea.crafts or 0, ES.Money(idea.profit or 0)), true end
+  end
+  local w = res.why and res.why[itemID]
+  if not w then
+    -- (de una profesión que apagaste con su icono)
+    for _, key in ipairs(res.allProfs or {}) do
+      if not Earn.ProfOn(key) then
+        for _, r in pairs(ES.Data[key] and ES.Data[key].recipes or {}) do
+          if r.out and r.out[1] == itemID then return L["Has apagado esta profesión en Ganar dinero."] end
+        end
+      end
+    end
+    return nil
+  end
+  local c = w.code
+  if c == "min" then
+    return string.format(L["No llega a tu mínimo: deja %s y pides %s."], ES.Money(math.max(0, math.floor(w.value or 0))), ES.Money(Earn.MinLineProfit()))
+  elseif c == "loss" then
+    return L["No da beneficio al precio habitual de 24 h."]
+  elseif c == "noprice" then
+    return L["Falta el precio de algún material o del objeto: escanea la AH."]
+  elseif c == "avoid" then
+    return L["Las alertas del mercado dicen evitar: con el + de su fila la metes en el lote."]
+  elseif c == "shaky" then
+    return L["No da beneficio con los precios de siempre: sale en «Más opciones»."]
+  elseif c == "budget" then
+    return L["No cabe en tu tope de inversión: sale en «Más opciones»."]
+  elseif c == "full" then
+    return L["El lote ya está lleno: sale en «Más opciones»."]
+  elseif c == "shared" then
+    return L["Comparte enfriamiento con otra que deja más."]
+  elseif c == "cooldown" then
+    return L["Está en enfriamiento."]
+  elseif c == "slow" then
+    return L["Al vendedor no compensa el tiempo de fabricar."]
+  elseif c == "removed" then
+    return L["La quitaste de Ganar dinero (se recupera al final de la pestaña)."]
+  end
+  return nil
 end
 
 -- La receta no cabe entera en lo que queda del tope (`left`): las más fabricaciones que

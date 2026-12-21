@@ -42,6 +42,15 @@ ES.APP_HINT = { icon = "Interface\\Icons\\INV_Misc_Spyglass_03", top = true, tit
   image = { file = SHOTS .. "App", w = 1531, h = 1024 } }
 ES.WHATS_NEW = {
   {
+    version = "0.80.6",
+    items = {
+      { icon = "Interface\\Icons\\INV_Misc_Coin_02", top = true, title = "Ganar dinero: más recetas en el lote",
+        text = "El mínimo por defecto vuelve a 10s por receta y el depósito ya no resta del beneficio, así que vuelven recetas como las piezas de equipo. Cada fila dice su rentabilidad en %." },
+      { icon = "Interface\\Icons\\INV_Misc_Map_01", title = "Farmeo en modo lista",
+        text = "Con el botón Lista, cada spot ocupa una sola fila y ves muchos más de un vistazo. El botón Fichas vuelve a las tarjetas con mapa." },
+    },
+  },
+  {
     version = "0.80.5",
     items = {
       { icon = "Interface\\Icons\\INV_Misc_Coin_02", top = true, title = "Ganar dinero: tu mínimo, en oro",
