@@ -506,12 +506,14 @@ def forever_unavailable():
 
 FOREVER_VENDORS = PRIVATE / "forever_scroll_vendors.csv"
 FOREVER_NPCS = PRIVATE / "forever_npcs.csv"
+# Pergaminos que en Classic vendía un PNJ y en Forever solo suelta una criatura
+SCROLL_DROPS = HERE / "forever" / "scroll_drops.csv"
 _forever_sold = None
 
 
 def forever_sold():
     """Pergaminos que vende algún PNJ de Forever con sitio en el mapa (FOREVER_VENDORS),
-    o None si no están esos datos"""
+    sin los que ya solo son botín (SCROLL_DROPS), o None si no están esos datos"""
     global _forever_sold
     if _forever_sold is None and FOREVER_VENDORS.exists() and FOREVER_NPCS.exists():
         with open(FOREVER_NPCS, encoding="utf-8") as f:
@@ -519,6 +521,8 @@ def forever_sold():
         with open(FOREVER_VENDORS, encoding="utf-8") as f:
             _forever_sold = {int(r["item"]) for r in csv.DictReader(l for l in f if not l.startswith("#"))
                           if int(r["npc"]) in placed}
+        with open(SCROLL_DROPS, encoding="utf-8") as f:
+            _forever_sold -= {int(r["item"]) for r in csv.DictReader(l for l in f if not l.startswith("#"))}
     return _forever_sold
 
 

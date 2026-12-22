@@ -81,7 +81,7 @@ ES.Data.Cooking = {
     [15861] = { name = "Jungle Stew", t = { 1, 215, 235, 255 }, scroll = 12231, train = 175, scrollPrice = 3000, sq = 1, r = { { 12202, 1 }, { 159, 1 }, { 4536, 2 } }, out = { 12212, 2 }, oq = 1 },
     [15863] = { name = "Carrion Surprise", t = { 1, 215, 235, 255 }, scroll = 12232, train = 175, scrollPrice = 5000, sq = 1, r = { { 12037, 1 }, { 2692, 1 } }, out = { 12213, 1 }, oq = 1 },
     [15865] = { name = "Mystery Stew", t = { 1, 215, 235, 255 }, scroll = 12233, train = 175, scrollPrice = 3000, sq = 1, r = { { 12037, 1 }, { 2596, 1 } }, out = { 12214, 1 }, oq = 1 },
-    [15906] = { name = "Dragonbreath Chili", t = { 1, 240, 260, 280 }, scroll = 12239, train = 200, scrollPrice = 7000, sq = 1, r = { { 12037, 1 }, { 4402, 1 }, { 2692, 1 } }, out = { 12217, 1 }, oq = 1 },
+    [15906] = { name = "Dragonbreath Chili", t = { 1, 240, 260, 280 }, scroll = 12239, train = 200, sq = 1, r = { { 12037, 1 }, { 4402, 1 }, { 2692, 1 } }, out = { 12217, 1 }, oq = 1 },
     [15910] = { name = "Heavy Kodo Stew", t = { 1, 240, 260, 280 }, scroll = 12240, train = 200, scrollPrice = 7000, sq = 1, r = { { 12204, 2 }, { 3713, 1 }, { 159, 1 } }, out = { 12215, 2 }, oq = 1 },
     [15915] = { name = "Spiced Chili Crab", t = { 1, 265, 285, 305 }, scroll = 16111, train = 225, scrollPrice = 12000, sq = 1, r = { { 12206, 1 }, { 2692, 2 } }, out = { 12216, 1 }, oq = 1 },
     [15933] = { name = "Monster Omelet", t = { 1, 265, 285, 305 }, scroll = 16110, train = 225, scrollPrice = 12000, sq = 1, r = { { 12207, 1 }, { 3713, 2 } }, out = { 12218, 1 }, oq = 1 },

@@ -124,6 +124,47 @@ test("la flecha pasa a otro PNJ del paso si queda claramente más cerca", functi
   expect_eq(f.nav.go(), 778, "destino con 778 mucho más cerca")
 end)
 
+-- Discord (0.80.0): para entrenar Experto en Darnassus decía solo «Boat in Wetlands»; en
+-- Forever hay barco de Ventormenta a Auberdine
+test("otro continente: a Darnassus, barco en Ventormenta; a Theramore, en los Humedales; la Horda, zepelín", function()
+  local NAMES = { [1414] = "Kalimdor", [1415] = "Eastern Kingdoms", [1453] = "Stormwind City", [1437] = "Wetlands",
+    [1439] = "Darkshore", [1445] = "Dustwallow Marsh", [1420] = "Tirisfal Glades", [1434] = "Stranglethorn Vale",
+    [1411] = "Durotar" }
+  local function Setup(faction)
+    FACTION = faction
+    Boot("scan")
+    UseRealMaps()
+    C_Map.GetMapInfo = function(m)
+      if m == 1414 or m == 1415 then return { mapID = m, mapType = 2, name = NAMES[m] } end
+      local r = MAP_RECTS[m]
+      return r and { mapID = m, mapType = 3, name = NAMES[m] or tostring(m), parentMapID = r[1] == 1 and 1414 or 1415 }
+    end
+  end
+  local function Crossing(npc) return (select(2, ES.Assistant.TravelHint(npc))) end
+  local function Text(key, a, b)
+    return string.format(ES.L[key], b and (a .. ES.L[" o "] .. b) or a)
+  end
+  Setup("Alliance")
+  -- Los instructores de la Alianza en Darnassus, Teldrassil y Costa Oscura, de todas las profesiones
+  local seen = 0
+  for key, data in pairs(ES.Data) do
+    for _, row in ipairs(type(data) == "table" and type(key) == "string" and data.trainers or {}) do
+      local npc = ES.Waypoints.NPC(row[1])
+      if npc and npc.side ~= "H" and (npc.map == 1457 or npc.map == 1438 or npc.map == 1439) then
+        seen = seen + 1
+        expect_eq(Crossing(npc), Text("Barco en %s", "Stormwind City", "Wetlands"), key .. ", instructor " .. row[1])
+      end
+    end
+  end
+  expect(seen > 5, "pocos instructores en Darnassus y alrededores: %d", seen)
+  -- (justo después de Darnassus: no se queda con el texto anterior)
+  expect_eq(Crossing({ map = 1445, x = 0.66, y = 0.45 }), Text("Barco en %s", "Wetlands"), "a Theramore")
+  expect_eq(Crossing({ map = 1453, x = 0.5, y = 0.5 }), Text("Barco en %s", "Darkshore", "Dustwallow Marsh"), "a Ventormenta")
+  Setup("Horde")
+  expect_eq(Crossing({ map = 1411, x = 0.5, y = 0.5 }), Text("Zepelín en %s", "Tirisfal Glades", "Stranglethorn Vale"), "Horda a Kalimdor")
+  expect_eq(Crossing({ map = 1420, x = 0.5, y = 0.5 }), Text("Zepelín en %s", "Durotar"), "Horda a los Reinos")
+end, { boot = false })
+
 test("ojeando una compra de la AH con la AH abierta: el clic compra", function()
   A = ES.Assistant
   SecretNav()

@@ -273,12 +273,16 @@ end
 -- la zona que da el juego (sale en tu idioma). Mapas: 1414 Kalimdor, 1415 Reinos del Este
 local CROSSINGS = {
   Alliance = {
-    [1414] = { kind = "boat", from = { 1437 } },        -- a Kalimdor: barco en los Humedales (Menethil)
-    [1415] = { kind = "boat", from = { 1439, 1445 } },  -- a los Reinos: barco en Costa Oscura o Marjal Revolcafango
+    -- a Kalimdor, según a qué puerto (lands) le queda más cerca el destino: a Auberdine
+    -- (Darnassus), barco en Ventormenta (nuevo en Forever) o en los Humedales (Menethil);
+    -- a Theramore, solo en los Humedales
+    [1414] = { kind = "boat", from = { { 1453, 1437 }, { 1437 } },
+      lands = { { 1439, 0.32, 0.44 }, { 1445, 0.71, 0.56 } } },
+    [1415] = { kind = "boat", from = { { 1439, 1445 } } },  -- a los Reinos: barco en Costa Oscura o Marjal Revolcafango
   },
   Horde = {
-    [1414] = { kind = "zeppelin", from = { 1420, 1434 } }, -- a Kalimdor: zepelín en Tirisfal o Tuercespina
-    [1415] = { kind = "zeppelin", from = { 1411 } },       -- a los Reinos: zepelín en Durotar (Orgrimmar)
+    [1414] = { kind = "zeppelin", from = { { 1420, 1434 } } }, -- a Kalimdor: zepelín en Tirisfal o Tuercespina
+    [1415] = { kind = "zeppelin", from = { { 1411 } } },       -- a los Reinos: zepelín en Durotar (Orgrimmar)
   },
 }
 
@@ -289,19 +293,22 @@ end
 
 -- "Está en Kalimdor" y "Barco en Humedales", o nil si no se sabe
 -- (los textos del último cruce se guardan: la flecha los pide varias veces por segundo)
-local hintRoute, hintLang, hintPlace, hintCrossing
+local hintRoute, hintNpc, hintMap, hintLang, hintPlace, hintCrossing
 function A.TravelHint(npc)
   local to = npc and Continent(npc.map)
   local route = to and CROSSINGS[UnitFactionGroup and UnitFactionGroup("player") or ""]
   route = route and route[to]
   if not route then return nil end
-  if route == hintRoute and ES.lang == hintLang then return hintPlace, hintCrossing end
+  if route == hintRoute and npc == hintNpc and npc.map == hintMap and ES.lang == hintLang then
+    return hintPlace, hintCrossing
+  end
   local places = {}
-  for _, map in ipairs(route.from) do places[#places + 1] = MapName(map) end
+  local from = route.from[route.lands and ES.Waypoints.NearestSpot(npc, route.lands) or 1]
+  for _, map in ipairs(from) do places[#places + 1] = MapName(map) end
   local where = table.concat(places, L[" o "])
   local place = string.format(L["Está en %s"], MapName(to))
   local crossing = string.format(route.kind == "boat" and L["Barco en %s"] or L["Zepelín en %s"], where)
-  hintRoute, hintLang, hintPlace, hintCrossing = route, ES.lang, place, crossing
+  hintRoute, hintNpc, hintMap, hintLang, hintPlace, hintCrossing = route, npc, npc.map, ES.lang, place, crossing
   return place, crossing
 end
 

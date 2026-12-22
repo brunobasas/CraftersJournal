@@ -474,6 +474,35 @@ for _, case in ipairs({ { "Legionite deja más", 20000, 30000, LEGIONITE, ARCANI
   end, { state = "full" })
 end
 
+-- Bruno 22-12: Arcanite «+10g 73s, en el lote» y Legionite «+14g 19s, comparte enfriamiento
+-- con Arcanite, que deja más». Se elegía con el precio de 24 h y se enseñaba el de ahora
+test("enfriamiento compartido: la cifra de cada fila es con la que se elige", function()
+  local legionite = ES.Data.Alchemy.recipes[LEGIONITE].out[1]
+  local M = ES.Market
+  local savedRef = M.ReferencePrice
+  -- (Legionite, hoy a 2g 80s y lo habitual 1g 90s, sin llegar a inflado; Arcanite, a 2g)
+  M.ReferencePrice = function(self, itemID)
+    if itemID == legionite then return 19000, 3, 0 end
+    return savedRef(self, itemID)
+  end
+  local ok, err = pcall(function()
+    local _, found = TwoTransmutes(20000, 28000)
+    local best, other = found[ARCANITE], found[LEGIONITE]
+    expect(best and other, "las dos transmutaciones no salen en Ganar dinero: la prueba no prueba nada")
+    if not (best and other) then return end
+    expect(other.e.profit > best.e.profit, "al precio de ahora Legionite no deja más: la prueba no prueba nada")
+    expect(other.sharedWith == best, "no se elige Arcanite, la que más deja al precio de 24 h")
+    local cd = {}
+    for _, c in ipairs(ES.Earn:Cooldowns()) do cd[c.id] = c end
+    expect(cd[ARCANITE].profit > cd[LEGIONITE].profit, "elige Arcanite (%s) y enseña más en Legionite (%s)",
+      tostring(cd[ARCANITE].profit), tostring(cd[LEGIONITE].profit))
+    expect_near(cd[ARCANITE].profit, best.profit, 0.01, "la cifra de Arcanite no es la del lote")
+  end)
+  M.ReferencePrice = savedRef
+  ES.Earn:Clear()
+  if not ok then error(err, 0) end
+end, { state = "full" })
+
 test("enfriamiento compartido: fabricar una pone en marcha el de la otra", function()
   TwoTransmutes(30000, 20000)
   GetSpellCooldown = function() return 0, 0, 1 end

@@ -467,6 +467,8 @@ Todo texto visible como `L["..."]` con su traducción en `Locales/` (enUS, deDE,
    propios (`Pin`, `Edge`). **Sin probar en el juego.**
 7. [x] Otro continente: "Está en Kalimdor" y "Barco en Humedales" / "Zepelín en Durotar",
    según tu bando (`CROSSINGS` en Assistant.lua; nombres de zona del juego, en tu idioma).
+   La Alianza a Kalimdor, según el destino: hacia Auberdine y Darnassus, "Barco en Ventormenta
+   o Humedales" (el de Ventormenta es nuevo en Forever); hacia Theramore, "Barco en Humedales".
 8. [x] Opciones en la ventana de opciones (categoría "Asistente de ruta", la añade
    Assistant.lua; "Route Assistant" en inglés): sacarlo solo al empezar una ruta (si
    no, solo con el botón o /cj mini), bloquearlo, mostrar la flecha GPS (con ella van

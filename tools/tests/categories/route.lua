@@ -2568,13 +2568,14 @@ test("con el pergamino en las bolsas, la receta sigue diciendo de dónde se comp
 end, { state = "scan" })
 
 -- GitHub #14 y Discord (SeptilSyren, con la 0.73.1): «Get Pattern: Raptor Hide Harness»
--- mandaba a Androd Fadran (Alianza), que no la vende. En Forever solo la vende Tunkk
--- (Horda). Con el código y los datos de ahora, la fila, su tooltip y su clic, en los dos bandos
-test("Raptor Hide Harness: la fila de conseguirla no lleva a Androd Fadran", function()
+-- mandaba a Androd Fadran (Alianza), que no la vende. En Forever no la vende nadie
+-- (Wowhead Forever: la suelta Dragonmaw Centurion; en Classic, Tunkk, de la Horda). La fila,
+-- su tooltip y su clic, en los dos bandos: a la AH, sin vendedor
+test("Raptor Hide Harness: la fila de conseguirla no lleva a ningún vendedor", function()
   ES:SetLanguage("en")
   local HARNESS, TUNKK, ANDROD = 4096, 2819, 2816
   local r = ES.Data.Leatherworking.recipes[HARNESS]
-  -- (en la AH, como en la captura: 19 a la venta; si no, la Alianza no tendría fila)
+  -- (en la AH, como en la captura: 19 a la venta; si no, no habría fila)
   ES.db.scans[ES:RealmKey()].items[r.scroll] = { listings = 19, quantity = 19, minUnit = 42299, avgUnit = 42299,
     median = 42299, ladder = { 42299 } }
   for _, side in ipairs({ "Alliance", "Horde" }) do
@@ -2587,15 +2588,11 @@ test("Raptor Hide Harness: la fila de conseguirla no lleva a Androd Fadran", fun
     local npc = line.go and line.go()
     note("%s: vendedores {%s} · mejor %s · clic %s", side, table.concat(src.vendors, ", "), tostring(src.best and src.best.kind),
       tostring(npc))
-    expect(not tip:find("Androd", 1, true), "%s: el tooltip nombra a Androd Fadran:\n    %s", side, tip:gsub("\n", "\n    "))
-    expect(npc ~= ANDROD, "%s: el clic lleva a Androd Fadran", side)
-    if side == "Alliance" then
-      expect(#src.vendors == 0, "Alianza: vendedores {%s}", table.concat(src.vendors, ", "))
-      expect_eq(src.best and src.best.kind, "ah", "Alianza: mejor fuente")
-    else
-      expect_eq(table.concat(src.vendors, ", "), tostring(TUNKK), "Horda: vendedores")
-      expect_eq(npc, TUNKK, "Horda: el clic lleva a")
-    end
+    expect(not tip:find("Androd", 1, true) and not tip:find("Tunkk", 1, true), "%s: el tooltip nombra a un vendedor:\n    %s", side,
+      (tip:gsub("\n", "\n    ")))
+    expect(npc ~= ANDROD and npc ~= TUNKK, "%s: el clic lleva a un vendedor (%s)", side, tostring(npc))
+    expect(#src.vendors == 0, "%s: vendedores {%s}", side, table.concat(src.vendors, ", "))
+    expect_eq(src.best and src.best.kind, "ah", side .. ": mejor fuente")
   end
 end, { state = "scan" })
 

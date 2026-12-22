@@ -1,5 +1,12 @@
 # Crafter's Journal
 
+## 0.80.7
+
+- **Calculator: the sale price is the Auction House price.** When an item was selling for well above its usual price, the Calculator used a lower estimate (its usual price plus 15%) but still labelled it "AH", so the sale and the profit looked wrong while the materials were right. It now uses the cheapest auction from your last scan, like the materials. Hover the sale price to see what the item cost over the last few days. (Discord)
+- **Make money: cooldowns show the profit they're chosen by.** With two recipes that share a cooldown (Arcanite Bar and Legionite Bar), the one left out could show more profit than the one picked. The pick used the 24 h price and the row showed the current one; both now use the 24 h price.
+- **Route Assistant: the Stormwind boat.** For a trainer or vendor in or near Darnassus, the assistant only said "Boat in Wetlands". It now names Stormwind City first, where WoW Forever has a boat to Auberdine. Theramore still says Wetlands, which is where its boat leaves from. (Discord)
+- **Recipes: 24 that vendors no longer sell in WoW Forever.** The addon still sent you to their Classic vendor. In Forever they drop from one kind of creature instead, and the addon now shows which one and where: Pattern: Herbalist's Gloves drops from Shadethicket Raincaller in Ashenvale, not from Harlown Darkweave. Also Runecloth Bag, Dragonbreath Chili, Raptor Hide Harness and Belt, Devilsaur Gauntlets, Mechanical Dragonling and Enchant Chest - Major Stamina, among others. Routes only count on them if they're on the Auction House. (Discord)
+
 ## 0.80.6
 
 - **Make money: no more Lua error on recipe tooltips.** Hovering a recipe that needs a station (a Loom, for example) threw a Lua error; it no longer does.

@@ -302,7 +302,7 @@ end
 
 -- Todo el cálculo de una receta guardada:
 -- { recipe, rows = { { itemID, qty, price, source ("manual"/"vendor"/"ah"), total } },
---   made, display (el orden de la hoja: ver Expand), cost, missing, outID, outN, sale, saleSource, revenue, cut, cutRate, deposit,
+--   made, display (el orden de la hoja: ver Expand), cost, missing, outID, outN, sale, saleSource, saleUsual, revenue, cut, cutRate, deposit,
 --   profit, discount, city }; nil si la receta ya no existe en los datos
 function Calc:Compute(c)
   local data = ES.Data[c.prof]
@@ -355,7 +355,10 @@ function Calc:Compute(c)
     res.rows[#res.rows + 1] = row
   end
 
-  -- Venta: a mano, o la subasta más barata menos 1c; sin subastas, al vendedor
+  -- Venta: a mano, o la subasta más barata, tal cual (como los materiales: la hoja dice
+  -- «AH»); sin subastas, al vendedor. Nada de Market:FairPrice aquí: con el mínimo muy por
+  -- encima del habitual ponía el habitual + 15 % como si fuera el de la AH (Discord 21-12).
+  -- El habitual va aparte (saleUsual), en el tooltip del precio
   res.outID = recipe.out and recipe.out[1]
   res.outN = res.outID and (recipe.out[2] or 1) * (c.qty or 1) or 0
   if res.outID then
@@ -364,7 +367,8 @@ function Calc:Compute(c)
     else
       local ahMin, ahSource = Calc.AHPrice(res.outID, scan)
       if ahMin then
-        res.sale, res.saleSource = ES.Market.ListPrice(ES.Market:FairPrice(res.outID, ahMin)), ahSource
+        res.sale, res.saleSource = ahMin, ahSource
+        res.saleUsual = ES.Market:ReferencePrice(res.outID)
       else
         res.sale, res.saleSource = ES:VendorSellPrice(res.outID), "vendor"
       end

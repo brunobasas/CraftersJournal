@@ -246,8 +246,7 @@ def main():
                     if r["stock"].strip().startswith("Limited"):
                         limited.add((int(r["item"]), int(r["npc"])))
         # (Raptor Hide Harness / Raptor Hide Belt: aquí se les cambiaba el vendedor por dos
-        # avisos de jugadores, y era al revés. Los datos están bien: la Harness la vende
-        # Tunkk (Horda) y el Belt Androd Fadran (Alianza). GitHub #14)
+        # avisos de jugadores (GitHub #14). En Forever no las vende nadie: scroll_drops.csv)
         for item_id in scrolls:
             book = fv_vendors.get(item_id)
             vendors, qs = items.get(item_id, ([], []))
@@ -264,6 +263,18 @@ def main():
         with open(PRIVATE / "forever_trainers.csv", encoding="utf-8") as f:
             npcs_needed.update(int(r["npc"]) for r in csv.DictReader(l for l in f if not l.startswith("#"))
                                if int(r["npc"]) in fv_npcs)
+
+    # Pergaminos que en Classic vendía un PNJ y en Forever solo suelta una criatura
+    # (tools/forever/scroll_drops.csv; Discord: Pattern: Herbalist's Gloves ya no la vende
+    # Harlown Darkweave): sin vendedor y con ese botín
+    with open(HERE / "forever" / "scroll_drops.csv", encoding="utf-8") as f:
+        for r in csv.DictReader(l for l in f if not l.startswith("#")):
+            item_id, mob = int(r["item"]), int(r["npc"])
+            if item_id in scrolls:
+                items[item_id] = ([], items.get(item_id, ([], []))[1])
+                drops[item_id] = ([mob], 1, 0, None)
+                npcs_needed.add(mob)
+                droppers.add(mob)
 
     # Subastadores (para "poner en la AH" desde la vista Profit) y posaderos: hay
     # uno en cada pueblo y, como cualquier vendedor, compran lo que fabricas

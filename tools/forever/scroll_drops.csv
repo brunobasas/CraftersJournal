@@ -1,0 +1,32 @@
+# Pergaminos que en Classic vendía un PNJ y en WoW Forever ya no: los suelta una sola criatura (~1 %).
+# Fuente (2026-12-22): ficha de cada pergamino en Wowhead Forever: sin «Sold by» y con «Dropped by» esa criatura
+# (looted = veces visto / criaturas despojadas). La mochila de Harlown Darkweave en Forever tampoco trae el suyo.
+# Mandan sobre forever_scroll_vendors.csv y QuestieDB, que dan los vendedores de Classic: gen_sources.py les pone el
+# botín en vez del vendedor y gen_profession.py no les pone precio de vendedor.
+# Fuera por dudosos (se quedan con su vendedor): Living Shoulders (15734, visto 1 vez de 6466) y los cinco frascos
+# de alquimia (13518-13522) de Pix Xizzix, que además ya tienen su botín.
+item,profession,recipe,npc,creature,looted
+4355,Tailoring,Icy Cloak,4844,Shadowforge Surveyor,182/18469
+6346,Enchanting,Enchant Chest - Lesser Intellect,3715,Wrathtail Sea Witch,104/10237
+7289,Leatherworking,Black Whelp Cloak,423,Redridge Mongrel,515/49446
+7290,Leatherworking,Red Whelp Gloves,2103,Dragonmaw Scout,125/12351
+7361,Leatherworking,Herbalist's Gloves,3783,Shadethicket Raincaller,42/3504
+10318,Tailoring,Admiral's Hat,4506,Bloodsail Swabby,99/8867
+10609,Engineering,Mithril Mechanical Dragonling,8504,Dark Iron Sentry,30/3061
+12239,Cooking,Dragonbreath Chili,4323,Searing Hatchling,269/24855
+13287,Leatherworking,Raptor Hide Harness,1036,Dragonmaw Centurion,64/4340
+13288,Leatherworking,Raptor Hide Belt,2368,Daggerspine Shorestalker,134/8941
+13311,Engineering,Mechanical Dragonling,677,Venture Co. Tinkerer,19/2616
+14468,Tailoring,Runecloth Bag,7458,Ice Thistle Yeti,445/47358
+14635,Leatherworking,Gem-studded Leather Belt,6427,Haunting Phantasm,51/5775
+14639,Engineering,Minor Recombobulator,1032,Black Ooze,222/23822
+15726,Leatherworking,Green Dragonscale Breastplate,5259,Atal'ai Witch Doctor,173/22677
+15735,Leatherworking,Ironfeather Shoulders,2644,Vilebranch Hideskinner,67/8181
+15751,Leatherworking,Blue Dragonscale Breastplate,6148,Cliff Walker,18/2211
+15758,Leatherworking,Devilsaur Gauntlets,6498,Devilsaur,17/1234
+16221,Enchanting,Enchant Chest - Major Stamina,7026,Blackrock Sorcerer,47/4193
+16224,Enchanting,Enchant Cloak - Superior Defense,11444,Gordok Mage-Lord,29/5841
+18239,Leatherworking,Shadowskin Gloves,2318,Argus Shadow Mage,70/6543
+18656,Engineering,Powerful Seaforium Charge,1827,Scarlet Sentinel,9/798
+18949,Leatherworking,Barbaric Bracers,3919,Withered Ancient,30/3966
+20576,Leatherworking,Black Whelp Tunic,441,Black Dragon Whelp,791/76919

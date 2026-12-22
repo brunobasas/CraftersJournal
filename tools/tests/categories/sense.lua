@@ -235,7 +235,11 @@ local function CheckRoute(prof, from, to)
   return plan, cushion
 end
 
--- Las profesiones del alquimista, como las tiene (los ajustes de su ruta son los suyos)
+-- Las profesiones del alquimista, como las tiene (los ajustes de su ruta son los suyos).
+-- Referencia de Enchanting, 2026-12-22: el colchón pasa de 5g a 9g (materiales, de 56,90g a
+-- 63,22g) porque Enchant Cloak - Superior Defense, con la que acababa la ruta, en Forever ya
+-- no la vende nadie (tools/forever/scroll_drops.csv); acaba con Enchant Shield - Greater
+-- Stamina, que gasta Dream Dust
 for _, prof in ipairs({ "Alchemy", "Tailoring", "Blacksmithing", "Leatherworking", "Engineering", "Enchanting", "Cooking", "FirstAid" }) do
   test("ruta 1-300 de " .. prof .. " con tus precios: compra lo que gastan sus pasos y todo tiene precio", function()
     BootReal({ skills = { [prof] = { 1, 300 } } })

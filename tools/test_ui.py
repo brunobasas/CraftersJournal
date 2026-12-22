@@ -1152,9 +1152,9 @@ step("aviso de recetas de botín en la AH: una vez al día por receta", function
   ES.db.scrollAlerts = savedAlerts
 end)
 step("recetas de vendedor con stock limitado (lim)", function()
-  -- Raptor Hide Harness: solo la vende Tunkk, 1 y repone con el tiempo (GitHub #14)
+  -- Earthen Leather Shoulders: solo la vende Zixil, 1 y repone con el tiempo
   local src = ES.Data.ItemSources
-  assert(src[13287] and src[13287].lim == true, "Raptor Hide Harness debería marcarse con stock limitado")
+  assert(src[7362] and src[7362].lim == true, "Earthen Leather Shoulders debería marcarse con stock limitado")
   -- Hilo y tintes de los vendedores de materiales: siempre hay
   assert(src[2320] and not src[2320].lim, "Coarse Thread no tiene stock limitado")
   -- Solo se marca lo que tiene vendedor
@@ -1168,24 +1168,22 @@ step("recetas de vendedor con stock limitado (lim)", function()
   log[#log+1] = "     " .. n .. " objetos con stock limitado en todos sus vendedores"
   -- Opción: por defecto se cuenta con el vendedor (lo más barato); desactivada, no
   local WP = ES.Waypoints
-  local harness = ES.Data.Leatherworking.recipes[4096]
+  local limited = ES.Data.Leatherworking.recipes[9147]
   -- Misiones que dan recetas: qué piden entregar y cuántas hay antes (CurseForge:
   -- Wild Leather Leggings pide 2 Turtle Scale Helms, 2 Bracers y 2 Wildvines)
   local wl = ES.Data.Quests[2859]
   assert(wl and tostring(wl[5]):find("Turtle Scale Helms") and wl[6] == 4, "Wild Leather Leggings: falta lo que pide o su cadena")
   assert(ES.Waypoints.Quest(2859).asks == wl[5], "la misión no lleva lo que pide")
-  -- Su vendedor es Tunkk (Horda), y el del Belt Androd Fadran (Alianza): GitHub #14
-  assert(src[13287].v[1] == 2819 and src[13288].v[1] == 2816, "Raptor Hide Harness la vende Tunkk y el Belt, Androd Fadran")
-  local VENDOR = src[13287].v[1]
+  local VENDOR = src[7362].v[1]
   local savedSide = ES.Data.NPCs[VENDOR][2]
   ES.Data.NPCs[VENDOR][2] = "" -- (de los dos bandos para la prueba)
-  local prices = { [13287] = { minUnit = 150000, listings = 2 } }
-  local on = WP.RecipeSource(harness, prices, nil, nil)
+  local prices = { [7362] = { minUnit = 150000, listings = 2 } }
+  local on = WP.RecipeSource(limited, prices, nil, nil)
   if on and on.vendors[1] then
     assert(on.limited and on.best.kind == "vendor", "con la opción por defecto, la receta se compra al vendedor (lo más barato)")
-    local off = WP.RecipeSource(harness, prices, nil, true)
+    local off = WP.RecipeSource(limited, prices, nil, true)
     assert(off.vendorsOff and off.best.kind == "ah", "sin vendedores de stock limitado, la receta sale de la AH")
-    local none = WP.RecipeSource(harness, {}, nil, true)
+    local none = WP.RecipeSource(limited, {}, nil, true)
     assert(not none.best, "sin vendedor ni AH no hay de dónde sacarla")
     log[#log+1] = "     opción: vendedor por defecto (" .. on.best.kind .. "), sin stock limitado: " .. off.best.kind
   else

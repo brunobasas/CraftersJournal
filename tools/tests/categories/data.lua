@@ -496,20 +496,42 @@ test("fuentes: vendedores y misiones que existen", function()
   Report(bad, "fuentes que apuntan a lo que no existe")
 end, { boot = false })
 
--- GitHub #14: Pattern: Raptor Hide Harness es de la Horda (Tunkk, Hammerfall) y Pattern:
--- Raptor Hide Belt de la Alianza (Androd Fadran, Refuge Pointe), como dicen los datos de
--- Forever y QuestieDB. tools/gen_sources.py los cambiaba de vendedor
--- (VENDOR_FIXES) y la ruta de la Alianza mandaba a comprar la Harness
-test("Raptor Hide Harness la vende Tunkk (Horda) y Raptor Hide Belt Androd Fadran (Alianza)", function()
-  local function Only(item, name, npc, side)
-    local s = expect(ES.Data.ItemSources[item], "%s (%d) sin fuentes", name, item)
-    local v = s.v or {}
-    expect(#v == 1 and v[1] == npc, "%s: vendedores {%s}, se esperaba solo %d", name, table.concat(v, ", "), npc)
-    local e = expect(ES.Data.NPCs[npc], "%s: el PNJ %d no está en ES.Data.NPCs", name, npc)
-    expect_eq(e[2], side, name .. ": bando de " .. tostring(e[1]))
+-- Discord (Octani), 2026-12-20: el addon mandaba a Harlown Darkweave a por Pattern:
+-- Herbalist's Gloves y en Forever no la vende: la suelta Shadethicket Raincaller. Como esa,
+-- otras 23 que en Classic vendía un PNJ, según Wowhead Forever (también las dos de Raptor
+-- Hide de GitHub #14). tools/forever/scroll_drops.csv las lista: sin vendedor, sin precio
+-- de vendedor y con su criatura
+test("recetas que en Forever ya no vende nadie: su botín, sin vendedor (scroll_drops.csv)", function()
+  local f = assert(io.open(ADDON_DIR .. "/tools/forever/scroll_drops.csv", "rb"))
+  local mobs, n = {}, 0
+  for line in f:lines() do
+    local item, mob = line:match("^(%d+),%a+,.-,(%d+),")
+    if item then mobs[tonumber(item)], n = tonumber(mob), n + 1 end
   end
-  Only(13287, "Pattern: Raptor Hide Harness", 2819, "H")
-  Only(13288, "Pattern: Raptor Hide Belt", 2816, "A")
+  f:close()
+  expect(n >= 24, "scroll_drops.csv: %d filas", n)
+  expect_eq(mobs[7361], 3783, "Herbalist's Gloves: Shadethicket Raincaller")
+  local bad, seen = {}, {}
+  for item, mob in pairs(mobs) do
+    local s = ES.Data.ItemSources[item] or {}
+    local npc = ES.Data.NPCs[mob]
+    if s.v or s.lim then bad[#bad + 1] = string.format("%d: sigue con vendedor", item) end
+    if not (s.d and #s.d == 1 and s.d[1] == mob) then bad[#bad + 1] = string.format("%d: no lleva a la criatura %d", item, mob) end
+    if not (npc and npc[3] and ES.Data.NPCLevels[mob]) then bad[#bad + 1] = string.format("%d: la criatura %d, sin sitio o sin nivel", item, mob) end
+  end
+  Each(function(prof, id, r)
+    if r.scroll and mobs[r.scroll] then
+      seen[r.scroll] = true
+      if r.scrollPrice or r.gone then bad[#bad + 1] = string.format("%s %d %s: con precio de vendedor o como desaparecida", prof, id, r.name) end
+    end
+  end)
+  for item in pairs(mobs) do
+    if not seen[item] then bad[#bad + 1] = string.format("%d: no es pergamino de ninguna receta", item) end
+  end
+  Report(bad, "recetas que en Forever solo son botín")
+  -- Las que sí se venden en Forever siguen con su vendedor
+  expect_eq((ES.Data.ItemSources[7362].v or {})[1], 3537, "Earthen Leather Shoulders: Zixil")
+  note("%d recetas", n)
 end, { boot = false })
 
 test("los pergaminos de receta tienen de dónde salir", function()

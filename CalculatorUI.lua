@@ -90,6 +90,7 @@ local function PriceField(parent, commit)
     GameTooltip:SetOwner(self, "ANCHOR_TOP")
     GameTooltip:AddLine(L["Clic: escribir el precio por unidad"])
     GameTooltip:AddLine(L["Por ejemplo 6.5 (6s 50c) o 1g 20s. Vacío vuelve al precio automático; Escape no cambia nada."], 0.8, 0.8, 0.8, true)
+    if self.usual then GameTooltip:AddDoubleLine(L["Precio de los últimos días"], Money(self.usual), 0.8, 0.8, 0.8, 1, 1, 1) end
     GameTooltip:Show()
   end)
   f:SetScript("OnLeave", function() GameTooltip:Hide() end)
@@ -875,6 +876,7 @@ function ES:RenderCalculator()
     local outLabel = ES.UI.ItemLabel(res.outID, L["Objeto "] .. res.outID)
     page.saleLine.label:SetText(string.format(L["Venta: %s × %s"], Qty(res.outN), outLabel))
     page.saleBox:SetValue(res.sale, SourceText(res, res.saleSource))
+    page.saleBox.usual = res.saleSource == "ah" and res.saleUsual or nil
     page.saleBox:Show()
     page.saleLine.value:SetText(Signed(-res.revenue))
   else

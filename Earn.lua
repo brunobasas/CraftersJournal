@@ -1273,7 +1273,12 @@ function Earn:Ideas()
       -- fabricación; en marcha, solo en su sección (Enfriamientos)
       local cooldown = e.recipe and ES.Planner.Cooldown(e.recipe, e.id)
       local cdLeft = cooldown and Earn.CooldownLeft(e.id)
-      if cooldown and e.profit then res.cdProfit[e.id] = e.profit end
+      -- Lo que enseña Enfriamientos: con el precio de 24 h, el mismo con el que se elige entre
+      -- las que comparten enfriamiento (con el de ahora, la descartada enseñaba más: Bruno 22-12)
+      if cooldown and e.profit then
+        local p = e.cost and Earn.Pricing(e)
+        res.cdProfit[e.id] = p and p.profit or e.profit
+      end
       local usable = not cooldown or (e.sellWhere == "ah" and not (cdLeft and cdLeft > 0))
       if cooldown and cdLeft and cdLeft > 0 then
         res.cdNext = math.min(res.cdNext or math.huge, time() + math.ceil(cdLeft))
@@ -1350,6 +1355,7 @@ function Earn:Ideas()
             res.vendor[#res.vendor + 1] = idea
           elseif not avoid then
             Earn.CostIdea(idea)
+            if cooldown then res.cdProfit[e.id] = idea.profit end -- (ya costeada: la cifra que se compara)
             -- (la que elegiste tú se queda aunque baje del mínimo: si no, desaparecía al pulsar −)
             if idea.custom or Earn.MeetsMin(idea) then
               -- (margen fino: como «ojo», un pequeño undercut se lo come)

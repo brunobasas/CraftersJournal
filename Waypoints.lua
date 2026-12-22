@@ -362,6 +362,18 @@ local function MapWorld(map, x, y)
   return { instance, position:GetXY() }
 end
 
+-- De unos sitios { mapa, x, y }, el número del más cercano a un PNJ; 1 si no se sabe
+function WP.NearestSpot(npc, spots)
+  local w = npc and MapWorld(npc.map, npc.x, npc.y)
+  local best, bestD = 1, math.huge
+  for i, s in ipairs(w and spots or {}) do
+    local p = MapWorld(s[1], s[2], s[3])
+    local d = p and p[1] == w[1] and (p[2] - w[2]) ^ 2 + (p[3] - w[3]) ^ 2
+    if d and d < bestD then best, bestD = i, d end
+  end
+  return best
+end
+
 -- Posición en el mundo de un PNJ { instancia, x, y } (o false), guardada en el PNJ
 local function WorldPos(npc)
   if not npc.map or not CanMeasure() then return false end

@@ -55,6 +55,44 @@ test("una receta con precios conocidos: la cuenta hecha a mano", function()
   expect_near(res.profitVendor, ES:VendorSellPrice(kit) * res.outN - 250, 0.5, "beneficio al vendedor")
 end, { state = "full" })
 
+-- Discord 21-12 (Thorium Grenade): los materiales salían al precio de la AH, pero la venta a
+-- otro más bajo (el habitual + 15 %, Market:FairPrice) con la etiqueta «AH»
+test("la venta es la subasta más barata, aunque esté por encima del precio habitual", function()
+  local kit = ES.Data.Leatherworking.recipes[2152].out[1]
+  SetPrice(2318, 25, 500)
+  SetPrice(kit, 1000, 40)
+  local M = ES.Market
+  local saved = M.ReferencePrice
+  M.ReferencePrice = function(self, id) if id == kit then return 300, 3, 0 end return saved(self, id) end
+  local ok, err = pcall(function()
+    expect(M:FairPrice(kit, 1000).inflated, "la prueba no llega al caso: el precio no sale inflado")
+    local c = ES.Calc:Add("Leatherworking", 2152)
+    local res = ES.Calc:Compute(c)
+    expect_eq(res.sale, 1000, "venta por unidad (la más barata de la AH)")
+    expect_eq(res.saleSource, "ah", "fuente")
+    expect_near(res.profitAH, 1000 * res.outN * 0.95 - 25, 0.5, "beneficio en la AH")
+    expect_eq(res.saleUsual, 300, "precio de los últimos días (para el tooltip)")
+    -- El habitual, en el tooltip del precio de venta; con tu precio a mano, no
+    OpenPage("calc")
+    local box = ES:GetMainFrame().pages.calc.saleBox
+    local function Usual()
+      local found
+      local add = GameTooltip.AddDoubleLine
+      GameTooltip.AddDoubleLine = function(self, l, r, ...) if l == ES.L["Precio de los últimos días"] then found = r end return add(self, l, r, ...) end
+      local okTip, errTip = pcall(box:GetScript("OnEnter"), box)
+      GameTooltip.AddDoubleLine = add
+      if not okTip then error(errTip, 0) end
+      return found
+    end
+    expect_eq(Usual(), ES.Money(300), "el tooltip no dice el precio de los últimos días")
+    c.sale, c.saleTime = 700, time() + 3600
+    ES:RenderCalculator()
+    expect_eq(Usual(), nil, "con un precio a mano no toca")
+  end)
+  M.ReferencePrice = saved
+  if not ok then error(err, 0) end
+end, { state = "full" })
+
 test("materiales de la AH: se compran subiendo por la escalera, como en las rutas", function()
   -- Light Armor Kit pide 1 Light Leather: 20 a la venta a 25c y 1000 a 40c
   local scan = ES.db.scans[ES:RealmKey()]
