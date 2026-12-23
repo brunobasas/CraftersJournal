@@ -1,7 +1,7 @@
 -- Generado por tools/gen_containers.py (CMaNGOS classic-db, GPL-2.0; y las cajas que solo tiene Forever,
 -- de EG Link: Data from Efficient Games (https://efficient.games), licensed under CC BY 4.0). No editar a mano.
 -- Lo que trae de media cada objeto que se abre (container-contents-value): m = cobre, i = { [objeto] = cantidad }.
-local _, ES = ...
+local ES = CraftersJournal -- (el núcleo, Core.lua: este es otro addon, split-farming-module)
 ES.Data = ES.Data or {}
 ES.Data.Containers = {
   [5335] = { m = 1500, i = { [4957] = 0.996 } }, -- A Sack of Coins

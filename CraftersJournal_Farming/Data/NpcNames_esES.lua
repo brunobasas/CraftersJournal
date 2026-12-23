@@ -1,5 +1,5 @@
 -- Generado por scripts/gen-npc-names.ts de CraftersJournal-Services desde QuestieDB (X-l10n-esES-Npc). No editar a mano.
-local _, ES = ...
+local ES = CraftersJournal -- (el núcleo, Core.lua: este es otro addon, split-farming-module)
 ES.Data = ES.Data or {}
 ES.Data.NpcNames = ES.Data.NpcNames or {}
 

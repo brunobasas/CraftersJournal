@@ -116,12 +116,22 @@ ES = lua.eval("{}")
 loader = lua.eval("function(src, name, ES) assert(loadstring(src, '@' .. name))('CraftersJournal', ES) end")
 for f in files:
     loader((ADDON / f.replace("\\", "/")).read_text(encoding="utf-8"), f, ES)
+# El módulo de Farmeo (split-farming-module, otro addon): cargado desde el principio, como antes
+FARM = ADDON / "CraftersJournal_Farming"
+farm_toc = (FARM / "CraftersJournal_Farming.toc").read_text(encoding="utf-8")
+farm_files = [l.strip() for l in farm_toc.splitlines() if l.strip() and not l.startswith("#")]
+farm_loader = lua.eval("function(src, name) assert(loadstring(src, '@' .. name))('CraftersJournal_Farming', {}) end")
+for f in farm_files:
+    farm_loader((FARM / f.replace("\\", "/")).read_text(encoding="utf-8"), f)
 lua.globals().ES = ES
 lua.globals().TOC_TEXT = toc  # (para comprobar lo que no se publica)
 lua.execute("SOURCES, SOURCE_NAMES = {}, {}")
 for f in files:
     lua.eval("function(s, n) SOURCES[#SOURCES + 1] = s SOURCE_NAMES[#SOURCES] = n end")(
         (ADDON / f.replace("\\", "/")).read_text(encoding="utf-8"), f)
+for f in farm_files:
+    lua.eval("function(s, n) SOURCES[#SOURCES + 1] = s SOURCE_NAMES[#SOURCES] = n end")(
+        (FARM / f.replace("\\", "/")).read_text(encoding="utf-8"), f)
 print("cargados:", ", ".join(files))
 
 lua.execute(r"""

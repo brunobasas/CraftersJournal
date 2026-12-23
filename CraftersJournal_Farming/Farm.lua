@@ -1,4 +1,4 @@
-local _, ES = ...
+local ES = CraftersJournal -- (el núcleo, Core.lua: este es otro addon, split-farming-module)
 
 ---------------------------------------------------------------------------
 -- Farmeo: graba sesiones de farmeo (Start / Stop; sin pausa) y apunta cada
@@ -975,6 +975,8 @@ frame:SetScript("OnEvent", function(_, event, a1, _, a3)
   elseif event == "PLAYER_LOGOUT" then OnLogout()
   end
 end)
+-- (módulo cargado después de entrar, al abrir la pestaña: PLAYER_LOGIN ya pasó, split-farming-module)
+if IsLoggedIn and IsLoggedIn() then frame:GetScript("OnEvent")(frame, "PLAYER_LOGIN") end
 
 ---------------------------------------------------------------------------
 -- Sesiones guardadas: borrar (todas se comparten: la app sube las paradas en cuanto
@@ -1118,11 +1120,12 @@ Farm.ALSO_SHARE = 0.25
 
 -- De { [actividad] = segundos compartidos } y el tiempo total: las actividades que llegan a
 -- ALSO_SHARE, de la que más comparte a la que menos (en el orden de ACTIVITIES si empatan)
-function Farm.AlsoOf(co, time)
+-- keep = { [actividad] = true }: salen aunque no lleguen (one-spot-per-dungeon)
+function Farm.AlsoOf(co, time, keep)
   local out = {}
   if type(co) ~= "table" or not time or time <= 0 then return out end
   for _, a in ipairs(Farm.ACTIVITIES) do
-    if (co[a] or 0) / time >= Farm.ALSO_SHARE then out[#out + 1] = a end
+    if co[a] and (co[a] / time >= Farm.ALSO_SHARE or (keep and keep[a])) then out[#out + 1] = a end
   end
   local rank = {}
   for i, a in ipairs(out) do rank[a] = i end
@@ -1163,6 +1166,26 @@ function Farm.CountsAsFarm(s)
   return Farm.SessionSeconds(s) >= Farm.MIN_FARM_SESSION
 end
 
+-- (one-spot-per-dungeon, Bruno 12-23: «tendría que salir una única de Zul'Farrak») Con qué actividad
+-- va un farmeo en su spot. Una mazmorra (mapID negativo) es un solo spot, se haga lo que se haga
+-- dentro; en el mundo abierto, matar y desollar al mismo bicho es el mismo farmeo. En los dos casos
+-- «mobs»; lo que se hizo de verdad va en `also`. Igual que spotActivity de la web (Services)
+function Farm.SpotActivity(mapID, act)
+  if (tonumber(mapID) or 0) < 0 or act == "skinning" then return "mobs" end
+  return act
+end
+
+-- Las actividades de un tramo que son de un spot (activity ya es la del spot): { { actividad, datos } }
+local function SpotActs(seg, mapID, activity)
+  local out = {}
+  if type(seg) ~= "table" or seg.mapID ~= mapID or type(seg.acts) ~= "table" then return out end
+  for _, act in ipairs(Farm.ACTIVITIES) do
+    local a = seg.acts[act]
+    if type(a) == "table" and Farm.SpotActivity(mapID, act) == activity then out[#out + 1] = { act, a } end
+  end
+  return out
+end
+
 function Farm.Zones()
   local farm = Farm.DB()
   local byKey, list = {}, {}
@@ -1179,14 +1202,26 @@ function Farm.Zones()
   end
   for mapID, acts in pairs(farm.totals) do
     if type(mapID) == "number" and type(acts) == "table" then
+      -- (one-spot-per-dungeon) cada actividad de totals apuntó el tiempo entero de sus tramos: las que
+      -- van al mismo spot no lo suman otra vez, cuenta el mayor (y las veces que se entró)
+      local best = {}
       for act, t in pairs(acts) do
         if type(t) == "table" then
-          local row = Row(mapID, act)
-          row.time = row.time + (t.time or 0)
+          local row = Row(mapID, Farm.SpotActivity(mapID, act))
+          local b = best[row] or { time = 0, runs = 0 }
+          best[row] = b
+          b.time, b.runs = math.max(b.time, t.time or 0), math.max(b.runs, t.runs or 0)
           row.money = row.money + (t.money or 0)
-          if (t.runs or 0) > 0 then row.runs = (row.runs or 0) + t.runs end -- (farm-dungeons)
           for itemID, n in pairs(t.items or {}) do row.items[itemID] = (row.items[itemID] or 0) + n end
+          if act ~= row.activity then
+            row.co, row.keep = row.co or {}, row.keep or {}
+            row.co[act], row.keep[act] = (row.co[act] or 0) + (t.time or 0), true
+          end
         end
+      end
+      for row, b in pairs(best) do
+        row.time = row.time + b.time
+        if b.runs > 0 then row.runs = (row.runs or 0) + b.runs end -- (farm-dungeons)
       end
     end
   end
@@ -1196,12 +1231,17 @@ function Farm.Zones()
     local main = Farm.CountsAsFarm(s) and Farm.MainActivity(s) -- (farm-min-session) las cortas, fuera
     for _, seg in ipairs(s.segs or {}) do
       if main and next(seg.acts or {}) then
-        local row = Row(seg.mapID, main, seg.zone)
+        local row = Row(seg.mapID, Farm.SpotActivity(seg.mapID, main), seg.zone)
         for other in pairs(seg.acts) do
-          if other ~= main then
+          if other ~= row.activity then
             row.co = row.co or {}
             row.co[other] = (row.co[other] or 0) + (seg.time or 0)
           end
+        end
+        -- (one-spot-per-dungeon) la principal de verdad sale siempre en «también»
+        if main ~= row.activity then
+          row.co, row.keep = row.co or {}, row.keep or {}
+          row.co[main], row.keep[main] = row.co[main] or 0, true
         end
         row.time = row.time + (seg.time or 0)
         if (seg.runs or 0) > 0 then row.runs = (row.runs or 0) + seg.runs end -- (farm-dungeons)
@@ -1220,8 +1260,8 @@ function Farm.Zones()
   for _, row in ipairs(list) do
     row.value = Farm.Value(row.items, row.money)
     row.perHour = Farm.PerHour(row.value, row.time)
-    row.also = Farm.AlsoOf(row.co, row.time)
-    row.co, row.last = nil, nil
+    row.also = Farm.AlsoOf(row.co, row.time, row.keep)
+    row.co, row.last, row.keep = nil, nil, nil
     -- (farm-dungeons) en una mazmorra: runs por hora, lo que da un run y cuánto dura (con el
     -- tiempo fuera entre runs: Farm.OUTSIDE_MAX)
     if (row.runs or 0) > 0 and row.time > 0 then
@@ -1264,7 +1304,8 @@ end
 -- Los despojos de tus sesiones guardadas en un spot (zona y actividad), para el % de
 -- botín de la vista de detalle: { loots, time, items = { [itemID] = n }, kills (bichos
 -- matados, farm-kill-counts) }. Solo cuentan los tramos que apuntan sus despojos
--- (acts.loots > 0); los de totals no los tienen
+-- (acts.loots > 0); los de totals no los tienen. En un spot de bichos (one-spot-per-dungeon), los
+-- despojos son los de `mobs`: desollar o robar al mismo no es otro; lo que cayó, de todo el tramo
 function Farm.SpotLoots(mapID, activity)
   local out = { loots = 0, time = 0, items = {}, kills = 0 }
   local farm = Farm.DB()
@@ -1275,7 +1316,9 @@ function Farm.SpotLoots(mapID, activity)
         out.loots = out.loots + a.loots
         out.time = out.time + (seg.time or 0)
         out.kills = out.kills + Farm.KillCount(activity, a)
-        for itemID, n in pairs(a.items or {}) do out.items[itemID] = (out.items[itemID] or 0) + n end
+        for _, x in ipairs(SpotActs(seg, mapID, activity)) do
+          for itemID, n in pairs(x[2].items or {}) do out.items[itemID] = (out.items[itemID] or 0) + n end
+        end
       end
     end
   end
@@ -1283,7 +1326,8 @@ function Farm.SpotLoots(mapID, activity)
 end
 
 -- Las criaturas que despojaste en un spot (acts.mobs de tus sesiones y de totals):
--- { [npcID] = despojos }, o nil si ninguna sesión lo apunta (las de antes no lo tienen)
+-- { [npcID] = despojos }, o nil si ninguna sesión lo apunta (las de antes no lo tienen). De las
+-- actividades de un mismo tramo, el mayor de cada una: matar y desollar al mismo no son dos
 function Farm.SpotKills(mapID, activity)
   local farm = Farm.DB()
   if not farm then return nil end
@@ -1297,13 +1341,20 @@ function Farm.SpotKills(mapID, activity)
       end
     end
   end
-  local zone = farm.totals[mapID]
-  local t = type(zone) == "table" and zone[activity]
-  if type(t) == "table" then Add(t.mobs) end
+  -- (one-spot-per-dungeon) lo de todas las actividades del spot en un tramo, sin contar dos veces
+  local function AddActs(seg)
+    local most = {}
+    for _, x in ipairs(SpotActs(seg, mapID, activity)) do
+      for npcID, n in pairs(type(x[2].mobs) == "table" and x[2].mobs or {}) do
+        if type(n) == "number" and n > (most[npcID] or 0) then most[npcID] = n end
+      end
+    end
+    Add(most)
+  end
+  AddActs({ mapID = mapID, acts = farm.totals[mapID] })
   for _, s in ipairs(farm.sessions) do
     for _, seg in ipairs(type(s) == "table" and Farm.CountsAsFarm(s) and s.segs or {}) do -- (farm-min-session)
-      local a = seg.mapID == mapID and type(seg.acts) == "table" and seg.acts[activity]
-      if type(a) == "table" then Add(a.mobs) end
+      AddActs(seg)
     end
   end
   return out
@@ -1314,7 +1365,8 @@ end
 -- que cayeron, con hours = 0: ninguno es raro, tu media tampoco los aparta), hours = 0, samples = { { day, level, seconds, moneyPerHour, money, items =
 -- { { itemID, perHour, count } }, sessionID, kills = { x, y, npcID, ... } o nil, killed (bichos matados, solo en
 -- `mobs`; farm-kill-counts) } } }, de la más nueva a la más vieja. Cada muestra,
--- lo que hizo esa sesión en la zona con esa actividad; las de menos de MIN_RATE_TIME, fuera, y las
+-- lo que hizo esa sesión en la zona con las actividades del spot (one-spot-per-dungeon: en una
+-- mazmorra, todas; `killed` solo si la sesión apuntó `mobs`); las de menos de MIN_RATE_TIME, fuera, y las
 -- sesiones de menos de MIN_FARM_SESSION en total (farm-min-session)
 function Farm.SpotRuns(mapID, activity)
   local out = { items = {}, hours = 0, samples = {} }
@@ -1323,14 +1375,14 @@ function Farm.SpotRuns(mapID, activity)
   local sessions = farm and farm.sessions or {}
   for i = #sessions, 1, -1 do
     local s = sessions[i]
-    local time, money, items, found, kills, killed = 0, 0, {}, false, nil, 0
+    local time, money, items, found, kills, killed = 0, 0, {}, false, nil, nil
     for _, seg in ipairs(type(s) == "table" and s.segs or {}) do
-      local a = seg.mapID == mapID and type(seg.acts) == "table" and seg.acts[activity]
-      if type(a) == "table" then
+      for k, x in ipairs(SpotActs(seg, mapID, activity)) do
+        local act, a = x[1], x[2]
         found = true
-        time = time + (seg.time or 0)
+        if k == 1 then time = time + (seg.time or 0) end -- (el tiempo del tramo, una vez)
         money = money + (a.money or 0)
-        killed = killed + Farm.KillCount(activity, a)
+        if act == "mobs" then killed = (killed or 0) + Farm.KillCount(act, a) end
         for itemID, n in pairs(a.items or {}) do items[itemID] = (items[itemID] or 0) + n end
         -- (dónde mataste en esa sesión, farm-run-kill-map)
         if type(a.kills) == "table" then
@@ -1357,7 +1409,7 @@ function Farm.SpotRuns(mapID, activity)
       end)
       out.samples[#out.samples + 1] = { day = tonumber(s.started) or 0, level = tonumber(s.level) or 0,
         seconds = time, moneyPerHour = money * 3600 / time, money = money, items = list, sessionID = s.id,
-        kills = kills, killed = activity == "mobs" and killed or nil,
+        kills = kills, killed = killed,
         class = ES.FarmData and ES.FarmData.IsClass(s.class) and s.class or nil, -- (farm-filters)
         name = ES.FarmData and ES.FarmData.CharName(s.char) or nil }
     end

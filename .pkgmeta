@@ -2,6 +2,11 @@
 # publica y qué no.
 package-as: CraftersJournal
 
+# Farmeo es un módulo aparte (split-farming-module): otro addon, LoadOnDemand, que el zip trae
+# al lado del núcleo (como los módulos de DBM). En el repo está dentro de la carpeta del addon
+move-folders:
+  CraftersJournal/CraftersJournal_Farming: CraftersJournal_Farming
+
 # Notas de la versión que se ven en CurseForge
 manual-changelog:
   filename: CHANGELOG.md
@@ -33,4 +38,4 @@ ignore:
   # Bancos del asistente de ruta (A.BANK, apagado): aún solo en la copia de desarrollo.
   # Su línea del .toc también va dentro de #@do-not-package@. El asistente se publica (beta)
   - Data/Bankers.lua
-  # (Data/FarmSpawns.lua y Data/MapOverlays.lua, los datos de Farmeo, sí van desde la 0.79.0)
+  # (Farmeo y sus datos sí van desde la 0.79.0: en CraftersJournal_Farming/, move-folders)

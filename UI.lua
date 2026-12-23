@@ -262,7 +262,9 @@ local function CreateMainFrame()
 
   ES:CreateHomePage(AddPage("home", L["Subir profesiones"]))
   ES:CreateEarnPage(AddPage("money", ""))
-  if ES.FarmEnabled() then ES:CreateFarmPage(AddPage("farm", "")) end -- (en desarrollo: Core.lua)
+  -- (Farmeo, solo si su módulo ya está cargado; si no, la página se hace al abrir la pestaña:
+  -- ES:SelectPage y ES.LoadFarm, split-farming-module)
+  if ES.FarmEnabled() then ES:CreateFarmPage(AddPage("farm", "")) end
   ES:CreateInventoryPage(AddPage("inventory", ""))
   ES:CreateInvestPage(AddPage("invest", ""))
   ES:CreateInvestItemPage(AddPage("investItem", ""))
@@ -318,8 +320,9 @@ local TABS = ES.Localize({
     desc = "Lo que pide tu ruta empezada (sale sola) y lo que añades desde Ganar dinero o la calculadora; con la AH abierta, se compra desde aquí." },
   { key = "money",    label = "Ganar dinero",         icon = "Interface\\Icons\\INV_Misc_Coin_02",
     desc = "Qué fabricar hoy con tus recetas porque da beneficio." },
-  -- (en desarrollo: solo con Farmeo encendido, ES.FarmEnabled en Core.lua)
-  { key = "farm",     label = "Farmeo",               icon = ES.FarmUI.ICON, available = function() return ES.FarmEnabled() end,
+  -- (solo con el módulo de Farmeo activado en la lista de addons, aunque aún no esté cargado:
+  -- ES.FarmAvailable en Core.lua)
+  { key = "farm",     label = "Farmeo",               icon = ES.FARM_ICON, available = function() return ES.FarmAvailable() end,
     desc = "Graba tus sesiones de farmeo: qué sacas en cada zona y cuánto vale por hora." },
   { key = "inventory", label = "Inventario",          icon = "Interface\\Icons\\INV_Misc_Bag_08",
     desc = "Qué vender de tus bolsas, dónde y cuánto sacas; y lo que ha subido de precio." },
@@ -694,7 +697,7 @@ local function PlaceFarmTip(tip, tab)
 end
 
 function ES:FarmTabIsNew()
-  return ES.FarmEnabled() and not (self.db and self.db.farmTabSeen) and not Tabs.IsHidden("farm")
+  return ES.FarmAvailable() and not (self.db and self.db.farmTabSeen) and not Tabs.IsHidden("farm")
 end
 
 -- Pone o quita la etiqueta y el globo (al crear y colocar las pestañas y al cambiar de página)
@@ -796,6 +799,10 @@ end
 ES.tabLastPage = {} -- [pestaña] = última página vista en ella (solo esta sesión)
 function ES:SelectPage(key)
   if key == "lw" or key == "profit" then key = "Leatherworking" end -- nombres de versiones anteriores
+  -- Farmeo sin cargar: se carga ahora y se hace su página (split-farming-module)
+  if key == "farm" and main and not main.pages.farm and ES.LoadFarm() then
+    ES:CreateFarmPage(main.AddPage("farm", ""))
+  end
   -- (también pestañas que ya no existen: a la de inicio, la primera visible)
   if not main or not main.pages[key] then key = Tabs.StartKey() end
   self.db.lastPage = key
@@ -1595,4 +1602,4 @@ function ES:Confirm(opts)
     d.ok:SetPoint("BOTTOMRIGHT", d, "BOTTOM", -4, 18)
   end
   d:Show()
-end
+end

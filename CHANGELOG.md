@@ -1,5 +1,13 @@
 # Crafter's Journal
 
+## 0.80.8
+
+- **Make money: the batch tells you to buy the station.** If a recipe needs a camp station (Tanning Rack, Fermenter, Loom...), it was on the shopping list before you started the batch and disappeared once you started it. The started batch's list and the assistant now ask for one until you've placed it. A batch you've already started doesn't have it: start a new one. (CurseForge)
+- **Farming: one entry per dungeon.** Zul'Farrak could show up as several spots (one per kind of mob, or one for chests or pickpocketing). Every dungeon is now a single spot with all its runs inside. Killing and skinning the same mobs in a zone are also one spot now. The activity filters still find them.
+- **Farming: smoother scrolling.** Scrolling down the spots could make the game stutter, because every spot was drawn even when it was off screen. Now only the ones you can see are drawn, in both List and Cards, and the mouse wheel does less work inside a spot too.
+- **Farming: cleaner list rows.** Each row shows its activities as icons only, all of them, instead of repeating them as text. Hover the row for their names.
+- **Farming is now a separate module that only loads when you use it.** The Farming tab, its session panel and its data (about a quarter of the addon's memory) now live in "Crafter's Journal - Farming", which comes in the same download. It only loads when you open the Farming tab or type /cj farm, or when you log in with a farming session running. If you don't farm, untick it in the AddOns list and the tab goes away; the rest of the addon works the same. Your saved sessions stay where they were and keep uploading as before. (Reddit)
+
 ## 0.80.7
 
 - **Calculator: the sale price is the Auction House price.** When an item was selling for well above its usual price, the Calculator used a lower estimate (its usual price plus 15%) but still labelled it "AH", so the sale and the profit looked wrong while the materials were right. It now uses the cheapest auction from your last scan, like the materials. Hover the sale price to see what the item cost over the last few days. (Discord)

@@ -1,6 +1,6 @@
 -- Generado por tools/gen_map_overlays.py desde el CASC de WoW Forever (1.60.1.71346). No editar a mano.
 -- Mapas © Blizzard Entertainment: solo para pintar el mapa del detalle de Farmeo.
-local _, ES = ...
+local ES = CraftersJournal -- (el núcleo, Core.lua: este es otro addon, split-farming-module)
 ES.Data = ES.Data or {}
 
 -- [mapa de zona] = { { ancho, alto, x, y, fdid, ... } }: las capas de exploración (todas,

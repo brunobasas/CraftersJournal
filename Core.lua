@@ -290,6 +290,13 @@ function ES:NpcLabel(english)
   return map[english] or english
 end
 
+-- Olvida los idiomas convertidos (y los nombres por inglés): al cargar el módulo de Farmeo
+-- llegan los nombres de sus criaturas (Data/NpcNames_*.lua, split-farming-module)
+function ES.ForgetExpandedNames()
+  for lang in pairs(expandedNames) do expandedNames[lang] = nil end
+  for lang in pairs(npcsByEnglish) do npcsByEnglish[lang] = nil end
+end
+
 -- ¿Está convertido en tabla ese idioma? (pruebas y /cj mem)
 function ES.NamesExpanded(lang) return expandedNames[lang] ~= nil end
 
@@ -1010,14 +1017,53 @@ ES.SafeRegister(events, "AUCTION_HOUSE_SHOW")
 ES.SafeRegister(events, "AUCTION_HOUSE_CLOSED")
 ES.SafeRegister(events, "UPDATE_FACTION")
 
--- Farmeo (pestaña, panel, aviso de zona, opción y grabación: Farm.lua, FarmUI.lua): se
--- publica desde la 0.79.0 (release-0-79-0), siempre encendido para los jugadores, aunque
--- haya un devFarm guardado. En la copia del desarrollador (la que carga DevTools.lua, que
--- no se publica) se puede apagar con /cj farmeo off (ES.db.devFarm = false) para probar
--- el addon sin él. Se decide al cargar (ES.farmOn, en ADDON_LOADED: para entonces ya se
--- han cargado todos los archivos, DevTools.lua también): el cambio vale tras /reload.
--- Apagado, nada de Farmeo se crea, se escucha ni se graba
-function ES.FarmEnabled() return ES.farmOn == true end
+-- Farmeo (pestaña, panel y grabación) es un addon aparte, CraftersJournal_Farming
+-- (split-farming-module, Bruno 2026-12-22: «lo mete todo», Reddit): LoadOnDemand, va en el
+-- mismo zip y solo se carga al usarlo (ES.LoadFarm): al abrir la pestaña, con /cj farm o al
+-- entrar con una sesión en marcha o el panel abierto. Quien no farmea no carga sus ~3 MB; quien
+-- no lo quiere lo desmarca en la lista de addons y no hay pestaña. Guarda en lo del núcleo
+-- (CraftersJournalDB.farm: la app de Windows lo lee ahí).
+-- En la copia del desarrollador (la que carga DevTools.lua, que no se publica) se puede
+-- apagar además con /cj farmeo off (ES.db.devFarm = false; ES.farmOn, en ADDON_LOADED).
+ES.FARM_ADDON = "CraftersJournal_Farming"
+ES.FARM_ICON = "Interface\\Icons\\INV_Pick_02"
+
+local function AddOnAPI(name) return (C_AddOns and C_AddOns[name]) or _G[name] end
+
+-- ¿Está el módulo cargado (y Farmeo encendido)? Lo que hace falta para usar ES.Farm y ES.FarmUI
+function ES.FarmEnabled() return ES.farmOn == true and ES.Farm ~= nil end
+
+-- ¿Se puede tener Farmeo? El módulo está instalado y activado en la lista de addons (cargado o
+-- por cargar). Con esto sale la pestaña
+function ES.FarmAvailable()
+  if ES.farmOn ~= true then return false end
+  if ES.Farm then return true end
+  local info = AddOnAPI("GetAddOnInfo")
+  if not info then return false end
+  local ok, _, _, _, loadable, reason = pcall(info, ES.FARM_ADDON)
+  if not ok then return false end
+  return loadable == true or reason == "DEMAND_LOADED"
+end
+
+-- Carga el módulo si no lo está (una vez). true si Farmeo queda listo
+function ES.LoadFarm()
+  if ES.Farm then return ES.FarmEnabled() end
+  if not ES.FarmAvailable() then return false end
+  local load = AddOnAPI("LoadAddOn")
+  if load then pcall(load, ES.FARM_ADDON) end
+  if not ES.Farm then return false end
+  -- (los nombres de criaturas llegan con el módulo: los idiomas ya convertidos se rehacen)
+  ES.ForgetExpandedNames()
+  return ES.FarmEnabled()
+end
+
+-- ¿Hay que cargarlo al entrar? Con una sesión en marcha (para seguir grabando y cerrarla si
+-- entras con otro personaje) o con el panel de la sesión abierto
+local function FarmNeededAtLogin(db)
+  local farm = type(db.farm) == "table" and db.farm or nil
+  if farm and type(farm.current) == "table" then return true end
+  return type(db.farmPanel) == "table" and db.farmPanel.shown == true
+end
 
 -- Exportar la ruta a la web (Export.lua: botón de la cabecera, su ventana y su opción):
 -- publicado desde la 0.79.0, con la web ya en producción (Export.URL)
@@ -1080,6 +1126,9 @@ events:SetScript("OnEvent", function(_, event, arg1)
     ES.db.investPerChar, ES.db.investPriceTotal = nil, nil
     ES.ApplyLocalization()
     ES:LocalizeRecipeNames()
+    -- Farmeo con una sesión en marcha o el panel abierto: el módulo se carga ya, antes de
+    -- PLAYER_LOGIN (retoma la sesión como siempre). Si no, espera a que lo abras
+    if ES.farmOn and FarmNeededAtLogin(ES.db) then ES.LoadFarm() end
   elseif event == "PLAYER_LOGOUT" then
     SaveCharacterData()
   elseif event == "PLAYER_LOGIN" then
@@ -1153,7 +1202,7 @@ SlashCmdList.CRAFTERSJOURNAL = function(msg)
     end
   elseif msg == "opciones" or msg == "options" or msg == "config" then
     ES:OpenOptions()
-  elseif (msg == "farm" or msg == "farmeo") and ES.FarmEnabled() then
+  elseif (msg == "farm" or msg == "farmeo") and ES.LoadFarm() then
     -- El panel de la sesión de farmeo (FarmUI.lua), desplegado aunque lo dejaras plegado; si ya
     -- está a la vista, lo cierra
     ES.FarmUI.CommandPanel()
@@ -1161,7 +1210,7 @@ SlashCmdList.CRAFTERSJOURNAL = function(msg)
     -- Los comandos (farm-panel-essentials, Bruno 12-18)
     ES:Print(L["Comandos:"])
     print("  /cj — " .. L["abre o cierra la ventana del addon"])
-    if ES.FarmEnabled() then print("  /cj farm — " .. L["abre el panel de la sesión de farmeo"]) end
+    if ES.FarmAvailable() then print("  /cj farm — " .. L["abre el panel de la sesión de farmeo"]) end
     print("  /cj scan — " .. L["escanea la Casa de Subastas (con ella abierta)"])
     print("  /cj cancel — " .. L["cancela el escaneo en curso"])
     print("  /cj opciones — " .. L["abre las opciones"])

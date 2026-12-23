@@ -1,4 +1,4 @@
-local _, ES = ...
+local ES = CraftersJournal -- (el núcleo, Core.lua: este es otro addon, split-farming-module)
 
 -- Generado por tools/gen_dungeons.py desde QuestieDB: no editar a mano.
 -- Mazmorras y bandas por instanceID (farm-dungeons): nombre en inglés (el del juego sale de

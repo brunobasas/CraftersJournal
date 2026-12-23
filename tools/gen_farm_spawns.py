@@ -32,7 +32,7 @@ from questie import ITEM, NPC, all_ids, field, ids, load_store, row, seq, zone_t
 
 HERE = Path(__file__).resolve().parent
 ADDON = HERE.parent
-DEST = ADDON / "Data" / "FarmSpawns.lua"
+DEST = ADDON / "CraftersJournal_Farming" / "Data" / "FarmSpawns.lua"  # (módulo de Farmeo, split-farming-module)
 
 TRADE_GOODS = 7
 HERB_SUBCLASS = 9

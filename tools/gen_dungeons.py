@@ -26,7 +26,7 @@ from questie import ZONES, zone_tables  # noqa: E402
 
 HERE = Path(__file__).resolve().parent
 ADDON = HERE.parent
-DEST = ADDON / "Data" / "Dungeons.lua"
+DEST = ADDON / "CraftersJournal_Farming" / "Data" / "Dungeons.lua"  # (módulo de Farmeo, split-farming-module)
 WEB = ADDON.parent.parent / "CraftersJournal-Services" / "server" / "src" / "data" / "dungeons.json"
 ENUM = ZONES.parents[2] / "src" / "corrections" / "enum" / "zones.lua"
 

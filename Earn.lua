@@ -796,7 +796,9 @@ end
 --     (por unidad: el de anunciar o el del vendedor), have0 (lo que llevabas al
 --     empezar), sale, invest, profit,
 --     buy = { { itemID, per, source, unit } } (lo que compra cada fabricación),
---     made = { { itemID, recipeID, per } } (los intermedios de cada fabricación) } } }
+--     made = { { itemID, recipeID, per } } (los intermedios de cada fabricación),
+--     station = { itemID, unit } (la estación de campamento que pide, si el lote compra una) } },
+--     stationHad = { [itemID] = true } (estaciones que ya has llevado: Earn.NoteStations) }
 -- El avance (done) cuenta fabricaciones (Earn.BatchCrafted), no lo que llevas: anunciar
 -- o vender lo fabricado no lo deshace. Lo que pide su Lista de compra: Shopping.BatchList
 ---------------------------------------------------------------------------
@@ -961,6 +963,13 @@ end
 -- entre sus fabricaciones): aquí solo hacen falta cantidades (D1)
 function Earn.BatchLinesFrom(ideas)
   local lines = {}
+  -- La estación de campamento la paga una línea (Earn.ChargeStation) y la usan todas las que
+  -- la piden: cada una la apunta, por si la que la pagaba se queda sin fabricaciones. No va
+  -- en `buy`, que es por fabricación: es una para todo el lote (Shopping.BatchList)
+  local stationCost = {}
+  for _, idea in ipairs(ideas or {}) do
+    if idea.stationItem and (idea.stationCost or 0) > 0 then stationCost[idea.stationItem] = idea.stationCost end
+  end
   for _, idea in ipairs(ideas or {}) do
     local e, crafts = idea.e, idea.crafts or 0
     if crafts > 0 and e and e.id and e.itemID then
@@ -972,6 +981,8 @@ function Earn.BatchLinesFrom(ideas)
         -- (el aviso de la fila, como al empezarlo: EarnUI AlertTag)
         inflated = idea.sellWhere == "ah" and e.fair and e.fair.inflated and true or nil,
         cooldown = idea.cooldown and true or nil }
+      local station = Earn.StationItem(e.recipe, e.id)
+      if station and stationCost[station] then line.station = { itemID = station, unit = stationCost[station] } end
       local buyOf, madeOf = {}, {}
       local function Buy(itemID, source, qty, cost)
         local b = buyOf[itemID]
@@ -1095,6 +1106,39 @@ function Earn.BatchLeft(line)
   return math.max(0, (line.crafts or 0) - (line.done or 0))
 end
 
+-- Estaciones de campamento que aún hay que tener para el lote: { { itemID, unit } }, una de
+-- cada aunque la pidan varias líneas. Se gasta al ponerla: si ya la llevaste y no está en
+-- las bolsas, o ya has fabricado algo con ella, está puesta y no se compra otra
+function Earn.BatchStations(batch)
+  local list, seen, used = {}, {}, {}
+  for _, line in ipairs(batch.lines) do
+    local st = line.station
+    if type(st) == "table" and st.itemID and (line.done or 0) > 0 then used[st.itemID] = true end
+  end
+  local had = type(batch.stationHad) == "table" and batch.stationHad or {}
+  for _, line in ipairs(batch.lines) do
+    local st = line.station
+    if type(st) == "table" and type(st.itemID) == "number" and not seen[st.itemID] and Earn.BatchLeft(line) > 0 then
+      seen[st.itemID] = true
+      local placed = (used[st.itemID] or had[st.itemID]) and (ES:ItemCount(st.itemID) or 0) == 0
+      if not placed then list[#list + 1] = { itemID = st.itemID, unit = tonumber(st.unit) or 0 } end
+    end
+  end
+  return list
+end
+
+-- Apunta las estaciones del lote que llevas en las bolsas (Earn.BatchStations)
+function Earn.NoteStations()
+  local batch = Earn.ActiveBatch()
+  for _, line in ipairs(batch and batch.lines or {}) do
+    local id = type(line.station) == "table" and line.station.itemID
+    if id and (ES:ItemCount(id) or 0) > 0 then
+      if type(batch.stationHad) ~= "table" then batch.stationHad = {} end
+      batch.stationHad[id] = true
+    end
+  end
+end
+
 -- Una fabricación con éxito de una receta (UNIT_SPELLCAST_SUCCEEDED del jugador,
 -- ProfessionUI.lua): suma a su línea del lote, hasta sus fabricaciones. true si contó
 function Earn.BatchCrafted(spellID)
@@ -1174,7 +1218,10 @@ end
 do
   local f = CreateFrame("Frame")
   ES.SafeRegister(f, "BAG_UPDATE_DELAYED")
-  f:SetScript("OnEvent", function() Earn.CheckBatchEnd() end)
+  f:SetScript("OnEvent", function()
+    Earn.NoteStations()
+    Earn.CheckBatchEnd()
+  end)
 end
 
 -- Recetas que no sabes pero puedes conseguir (instructor, vendedor, pergamino en la

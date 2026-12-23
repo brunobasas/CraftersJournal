@@ -16,9 +16,10 @@ Antes de empezar: `python tools/run_tests.py` en verde (incluidas `sense` y `per
 | 4 | Casa de Subastas | Abre la AH. Ve a la pestaña Vender de Auctionator y espera 30 s sin tocar nada. Luego Escanear desde el addon. | El botón de publicar de Auctionator no parpadea ni se pone gris solo. El escaneo acaba y la cabecera dice «Precios de hace X · tu escaneo». | 3 |
 | 5 | Vender | Ventana «Vender en la AH» del addon: un clic en un objeto barato de tus bolsas, luego publicarlo. | El primer clic dice el precio de ahora en el chat; el segundo publica a ese precio. | 1 |
 | 6 | Ruta | Página de una profesión con ruta empezada: Materiales y el asistente. Compra en la AH un material que pida. | Las cantidades tienen sentido (nada pide el doble de lo que gastan los pasos). Lo comprado llega al correo y el asistente pasa al paso siguiente al recogerlo. | 2 |
-| 7 | Cerrar | Cierra la AH, `/reload`. | Tus ajustes y el lote siguen igual. Sin errores. | — |
+| 7 | Farmeo (módulo) | En la lista de addons sale «Crafter's Journal - Farmeo», activado. Entra sin abrir Farmeo: `/dump C_AddOns.IsAddOnLoaded("CraftersJournal_Farming")` dice false; pulsa la pestaña Farmeo, luego `/cj farm`. Después desmárcalo en la lista y `/reload`. | Al pulsar la pestaña se carga al momento y se ve; el panel se abre. Desmarcado: no hay pestaña ni errores y el resto funciona igual. Vuelve a marcarlo. | 2 |
+| 8 | Cerrar | Cierra la AH, `/reload`. | Tus ajustes y el lote siguen igual. Sin errores. | — |
 
-Total: ~10 minutos. Apunta el resultado en la línea de la versión de `docs/CHECKLIST.md` (CraftersJournal-Services):
+Total: ~12 minutos. Apunta el resultado en la línea de la versión de `docs/CHECKLIST.md` (CraftersJournal-Services):
 «prueba en el juego hecha, todo bien» o qué falló.
 
 Si en la prueba aparece algo que las pruebas automáticas deberían haber parado, se añade una regla a

@@ -30,16 +30,9 @@ Data\FirstAid.lua
 Data\Mining.lua
 Data\Stations.lua
 Data\Sources.lua
-Data\FarmSpawns.lua
-Data\Dungeons.lua
-Data\FishingPools.lua
-Data\Containers.lua
-Data\MapOverlays.lua
 Data\MatVendors.lua
 Data\Crates.lua
 Data\Names_esES.lua
-Data\NpcNames_esES.lua
-Data\NpcNames_enUS.lua
 Data\Names_deDE.lua
 Data\Names_frFR.lua
 Data\Names_ruRU.lua
@@ -68,9 +61,6 @@ PriceHistory.lua
 Invest.lua
 InvestMail.lua
 GoldBook.lua
-Farm.lua
-FarmData.lua
-FarmUI.lua
 UI.lua
 ProfessionUI.lua
 HomeUI.lua

@@ -31,7 +31,7 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 ADDON = HERE.parent
-DEST = ADDON / "Data" / "Containers.lua"
+DEST = ADDON / "CraftersJournal_Farming" / "Data" / "Containers.lua"  # (módulo de Farmeo, split-farming-module)
 TABLES = ("item_loot_template", "reference_loot_template", "item_template")
 MIN_EXPECTED = 0.001
 EG_MIN_WINDOWS = 10

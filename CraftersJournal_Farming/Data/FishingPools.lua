@@ -1,5 +1,5 @@
 -- Generado por tools/gen_fishing_pools.py desde la base del mundo de VMaNGOS (GPL-2.0). No editar a mano.
-local _, ES = ...
+local ES = CraftersJournal -- (el núcleo, Core.lua: este es otro addon, split-farming-module)
 ES.Data = ES.Data or {}
 
 -- names[banco] = nombre; loot[banco] = { objetos que da }; zones[mapa de zona][banco] = sitios

@@ -705,10 +705,11 @@ end, { boot = false })
 -- Data/MapOverlays.lua (tools/gen_map_overlays.py): las capas de exploración de los mapas
 -- de zona, para pintar el mapa de Farmeo sin niebla de guerra
 test("MapOverlays: va en el .toc y tiene las zonas de farmeo con sus piezas completas", function()
-  local f = assert(io.open(ADDON_DIR .. "/CraftersJournal.toc", "r"))
+  -- (en el .toc del módulo de Farmeo, split-farming-module)
+  local f = assert(io.open(ADDON_DIR .. "/CraftersJournal_Farming/CraftersJournal_Farming.toc", "r"))
   local toc = f:read("*a")
   f:close()
-  expect(toc:find("Data\\MapOverlays.lua", 1, true), "Data\\MapOverlays.lua no está en el .toc")
+  expect(toc:find("Data\\MapOverlays.lua", 1, true), "Data\\MapOverlays.lua no está en el .toc de Farmeo")
   local data = ES.Data.MapOverlays
   expect(type(data) == "table" and data[1446] and data[1451], "sin las capas de Tanaris y Silithus")
   local maps, layers, bad = 0, 0, 0
@@ -730,10 +731,11 @@ end, { boot = false })
 -- Data/FarmSpawns.lua (tools/gen_farm_spawns.py): dónde salen los bichos y nodos de lo
 -- que se farmea, para el mapa grande de la vista de detalle de Farmeo
 test("FarmSpawns: va en el .toc y cada sitio está dentro del mapa", function()
-  local f = assert(io.open(ADDON_DIR .. "/CraftersJournal.toc", "r"))
+  -- (en el .toc del módulo de Farmeo, split-farming-module)
+  local f = assert(io.open(ADDON_DIR .. "/CraftersJournal_Farming/CraftersJournal_Farming.toc", "r"))
   local toc = f:read("*a")
   f:close()
-  expect(toc:find("Data\\FarmSpawns.lua", 1, true), "Data\\FarmSpawns.lua no está en el .toc")
+  expect(toc:find("Data\\FarmSpawns.lua", 1, true), "Data\\FarmSpawns.lua no está en el .toc de Farmeo")
   local spawns, drops = ES.Data.FarmSpawns, ES.Data.FarmDrops
   expect(type(spawns) == "table" and next(spawns), "sin ES.Data.FarmSpawns")
   expect(type(drops) == "table" and next(drops), "sin ES.Data.FarmDrops")
@@ -784,7 +786,7 @@ test("FarmSpawns: va en el .toc y cada sitio está dentro del mapa", function()
   expect(others > 1000, "criaturas que no sueltan objetos de comercio: %d", others)
   expect(spawns[1451] and spawns[1451].npc and spawns[1451].npc[11738], "Sand Skitterer en Silithus")
   -- (y el archivo no se dispara: lo carga el juego al entrar)
-  local fs = assert(io.open(ADDON_DIR .. "/Data/FarmSpawns.lua", "rb"))
+  local fs = assert(io.open(ADDON_DIR .. "/CraftersJournal_Farming/Data/FarmSpawns.lua", "rb"))
   local size = fs:seek("end")
   fs:close()
   expect(size < 900 * 1024, "Data/FarmSpawns.lua pesa %d KB", math.floor(size / 1024))

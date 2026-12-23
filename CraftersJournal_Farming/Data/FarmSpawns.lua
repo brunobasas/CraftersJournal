@@ -1,5 +1,5 @@
 -- Generado por tools/gen_farm_spawns.py desde QuestieDB (Forever). No editar a mano.
-local _, ES = ...
+local ES = CraftersJournal -- (el núcleo, Core.lua: este es otro addon, split-farming-module)
 ES.Data = ES.Data or {}
 
 -- [objeto de comercio] = { npc = { criaturas que lo sueltan }, obj = { vetas o hierbas que lo dan } }

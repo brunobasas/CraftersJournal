@@ -1,4 +1,4 @@
-local _, ES = ...
+local ES = CraftersJournal -- (el núcleo, Core.lua: este es otro addon, split-farming-module)
 local L = ES.L
 
 ---------------------------------------------------------------------------
@@ -430,6 +430,35 @@ function FarmUI.ActivitiesName(spot)
   -- (farm-dungeons) «Mazmorra · Bichos»
   if type(spot.mapID) == "number" and spot.mapID < 0 then text = L["Mazmorra"] .. ES.SEP .. text end
   return text
+end
+
+-- (farm-card-text-fit, Bruno 12-21: «que no se corten los textos en las tarjetas») La línea de las
+-- actividades de la tarjeta, la más larga que cabe: fits(texto) dice si cabe. Quita, por orden, lo que
+-- ya se ve en otro sitio: el farmeo padre (en el detalle y el tooltip), «Mazmorra ·» (lo dice la zona)
+-- y, al final, las actividades de detrás de la primera, que pasan a «+N» (sus iconos están en el mapa)
+-- El ancho entero de un texto, aunque se corte al pintarlo
+function FarmUI.TextWidth(fs)
+  local w = fs.GetUnboundedStringWidth and fs:GetUnboundedStringWidth() or fs:GetStringWidth()
+  return tonumber(w) or 0
+end
+
+function FarmUI.CardActText(spot, fits)
+  local names = { FarmUI.ActivityName(spot.activity) }
+  for _, a in ipairs(spot.also or {}) do names[#names + 1] = FarmUI.ActivityName(a) end
+  local acts = table.concat(names, " + ")
+  local dungeon = type(spot.mapID) == "number" and spot.mapID < 0
+  local tries = { FarmUI.ActivitiesName(spot) }
+  if spot.groupName then
+    tries[#tries + 1] = dungeon and (L["Mazmorra"] .. ES.SEP .. acts) or acts
+  end
+  if dungeon then tries[#tries + 1] = acts end
+  for n = #names - 1, 1, -1 do
+    tries[#tries + 1] = table.concat(names, " + ", 1, n) .. " +" .. (#names - n)
+  end
+  for _, text in ipairs(tries) do
+    if fits(text) then return text end
+  end
+  return tries[#tries]
 end
 local TOOLTIP_ITEMS = 8 -- objetos en el tooltip de la tarjeta
 
@@ -1122,7 +1151,11 @@ local function StyleCard(card, spot)
     card.zone:SetFontObject(GameFontNormal)
     if (tonumber(card.zone:GetStringWidth()) or 0) > room then card.zone:SetFontObject(GameFontNormalSmall) end
   end
-  card.act:SetText(FarmUI.ActivitiesName(spot))
+  -- (farm-card-text-fit) sin «…»: la más larga que cabe
+  card.act:SetText(FarmUI.CardActText(spot, function(text)
+    card.act:SetText(text)
+    return FarmUI.TextWidth(card.act) <= room
+  end))
   card.weekTag:SetText(spot.weekly and ("|cff2a1805" .. L["de la semana"] .. "|r") or "")
   for _, part in ipairs({ card.weekEdge, card.weekBg, card.weekShine }) do
     if spot.weekly then part:Show() else part:Hide() end
@@ -1206,16 +1239,21 @@ end
 ---------------------------------------------------------------------------
 -- (farm-list-view, Bruno 12-21: «en pantalla solo caben 3») Modo lista: una fila de una línea
 -- por spot, como las de Inversiones. Sin mapa ni puntos (lo que más cuesta de la tarjeta):
---   [⚔][🌿] Zona · Actividades      de la semana   80g 29s/h   3 farmeos   ▢▢▢▢▢▢ +9
+--   [⚔][🌿] Zona                    de la semana   80g 29s/h   3 farmeos   ▢▢▢▢▢▢ +9
+-- (farm-list-icons-only, Bruno 12-23) Las actividades, solo con sus iconos (todas: hasta CARD_ACTS); sus
+-- nombres, en el tooltip. Detrás de la zona, en gris, solo el farmeo padre: distingue dos spots de una zona
 -- Columnas desde la derecha: objetos, farmeos, oro por hora, etiqueta; la zona, lo que queda
 ---------------------------------------------------------------------------
 local LIST_ROW_H, LIST_ROW_GAP = 26, 3
-local LIST_ACTS, LIST_ACT = 2, 18          -- iconos de actividad de la fila y su tamaño
+local LIST_ACTS, LIST_ACT = CARD_ACTS, 18          -- iconos de actividad de la fila y su tamaño
 local LIST_ITEM, LIST_ITEM_GAP = 20, 3     -- los objetos de la fila (CARD_ITEMS, sin cifra: en su tooltip)
 local LIST_ITEMS_W = CARD_ITEMS * (LIST_ITEM + LIST_ITEM_GAP) + 26 -- y el «+N»
 local LIST_FARMS_W, LIST_GOLD_W, LIST_TAG_W = 76, 112, 92
 FarmUI.LIST_ROW_H, FarmUI.LIST_ROW_GAP = LIST_ROW_H, LIST_ROW_GAP
 FarmUI.LIST_FARMS_W, FarmUI.LIST_TAG_W = LIST_FARMS_W, LIST_TAG_W
+-- Dónde empieza el nombre y cuánto ocupan las columnas de su derecha
+FarmUI.LIST_NAME_X = 5 + LIST_ACTS * (LIST_ACT + 2) + 4
+FarmUI.LIST_NAME_RIGHT = LIST_ITEMS_W + 8 + LIST_FARMS_W + 8 + LIST_GOLD_W + 10 + LIST_TAG_W + 8
 
 -- La vista de la pestaña: "list" o "grid" (la de siempre). Se recuerda (ES.db.farmView)
 function FarmUI.ListView() return ES.db and ES.db.farmView == "list" or false end
@@ -1270,10 +1308,9 @@ local function CreateListRow(parent)
   row.tag:SetWidth(LIST_TAG_W)
   row.tag:SetJustifyH("RIGHT")
   row.tag:SetWordWrap(false)
-  right = right + LIST_TAG_W + 8
   row.name = Label(row, "", "GameFontNormal")
-  row.name:SetPoint("LEFT", 5 + LIST_ACTS * (LIST_ACT + 2) + 4, 0)
-  row.name:SetPoint("RIGHT", -right, 0)
+  row.name:SetPoint("LEFT", FarmUI.LIST_NAME_X, 0)
+  row.name:SetPoint("RIGHT", -FarmUI.LIST_NAME_RIGHT, 0)
   row.name:SetJustifyH("LEFT")
   row.name:SetWordWrap(false)
   row:SetScript("OnEnter", function(self)
@@ -1296,7 +1333,11 @@ local function StyleListRow(row, spot)
   for i, icon in ipairs(row.actIcons) do
     if acts[i] then icon:SetTexture(ACTIVITY_ICON[acts[i]] or ICON) icon:Show() else icon:Hide() end
   end
-  row.name:SetText(Farm.ZoneName(spot.mapID, spot.own and spot.own.zone) .. GREY .. ES.SEP .. FarmUI.ActivitiesName(spot) .. "|r")
+  local zone = Farm.ZoneName(spot.mapID, spot.own and spot.own.zone)
+  row.name:SetText(spot.groupName and (zone .. GREY .. ES.SEP .. ES:NpcLabel(spot.groupName) .. "|r") or zone)
+  -- (farm-card-text-fit) sin «…»: si no cabe, la zona sola (el padre está en el tooltip y en el detalle)
+  local room = ES.UI.LIST_WIDTH - FarmUI.LIST_NAME_X - FarmUI.LIST_NAME_RIGHT
+  if spot.groupName and FarmUI.TextWidth(row.name) > room then row.name:SetText(zone) end
   -- Una sola etiqueta, como la insignia de la tarjeta; si no, el nivel (solo si no llega a 60)
   local badge = FarmUI.CardBadge(spot)
   row.badge = badge
@@ -1635,6 +1676,62 @@ local function CreateDash(page)
   return dash
 end
 
+-- (farm-scroll-stalls, Bruno 12-23: «haciendo scroll hacia abajo se va parando el juego») Las tarjetas o
+-- filas, solo las que caben a la vista (más una fila), como la lista de Patrones: antes existían todas y
+-- el juego las recolocaba enteras (cientos de texturas cada una) con cada golpe de rueda. Cada spot va
+-- siempre en el mismo hueco (su número módulo los huecos): al bajar una fila solo se rellena la que
+-- entra. force: rellenarlas todas (los datos han cambiado). Devuelve los objetos que faltan por cargar
+local function PlaceSpots(page, force)
+  local dash, scroll = page.dash, page.listScroll
+  local w = dash.window
+  local pool, other = dash.cards, dash.rows
+  if w.asList then pool, other = other, pool end
+  local offset = math.max(0, (tonumber(scroll:GetVerticalScroll()) or 0) - (BAR_H + 8))
+  local size = (math.ceil((tonumber(scroll:GetHeight()) or 0) / w.step) + 1) * w.cols
+  if size ~= dash.windowSize then dash.windowSize, force = size, true end
+  local first = math.floor(offset / w.step) * w.cols + 1
+  local pending = {}
+  local function Clear(f)
+    f.spot, f.tooltip, f.onClick, f.index = nil, nil, nil, nil
+    f:Hide()
+  end
+  for i = first, first + size - 1 do
+    local k = (i - 1) % size + 1
+    local f, spot = pool[k], w.spots[i]
+    if not spot then
+      if f and f.index then Clear(f) end
+    elseif force or not f or f.index ~= i then
+      if not f then
+        f = w.asList and CreateListRow(dash) or CreateCard(dash)
+        pool[k] = f
+      end
+      f.index = i
+      f:ClearAllPoints()
+      local r = math.floor((i - 1) / w.cols)
+      f:SetPoint("TOPLEFT", (i - 1) % w.cols * (CARD_W + w.gapX), -(BAR_H + 8 + r * w.step))
+      if w.asList then f:SetWidth(w.width) else f:SetHeight(w.cardH) end
+      -- (clic: su vista de detalle)
+      f.onClick = function(self) FarmUI.OpenDetail(self.spot.key) end
+      for _, id in ipairs((w.asList and StyleListRow or StyleCard)(f, spot)) do pending[#pending + 1] = id end
+      f:Show()
+    end
+  end
+  for k = size + 1, #pool do if pool[k].index then Clear(pool[k]) end end
+  for _, f in ipairs(other) do if f.index then Clear(f) end end
+  return pending
+end
+
+-- Al desplazarse (o cambiar el alto de la ventana): las filas que entran a la vista. Los objetos suyos que
+-- faltan por cargar se suman a los que espera la página
+function FarmUI.OnScroll(page)
+  local dash = page.dash
+  if not (dash and dash.window and dash:IsVisible()) then return end
+  for _, id in ipairs(PlaceSpots(page)) do
+    page.pendingItemIDs = page.pendingItemIDs or {}
+    page.pendingItemIDs[id], page.pendingItems = true, true
+  end
+end
+
 -- Pinta las tarjetas de la vista y devuelve su alto y los objetos que faltan por cargar.
 -- counts: cuántas tarjetas tiene cada vista (con el filtro), para sus botones
 local function RenderDash(page, spots, counts)
@@ -1684,41 +1781,10 @@ local function RenderDash(page, spots, counts)
   dash.views.grid.icon:SetVertexColor(asList and 0.55 or 1, asList and 0.55 or 0.82, asList and 0.55 or 0.25)
   local cols = math.max(1, math.floor((width + CARD_GAP) / (CARD_W + CARD_GAP)))
   local gapX = cols > 1 and (width - cols * CARD_W) / (cols - 1) or 0
-  local pending = {}
   local cardH = FarmUI.CardHeight(spots)
-  local nCards, nRows = asList and 0 or #spots, asList and #spots or 0
-  for i = 1, nCards do
-    local spot = spots[i]
-    local card = dash.cards[i] or CreateCard(dash)
-    dash.cards[i] = card
-    local c, r = (i - 1) % cols, math.floor((i - 1) / cols)
-    card:SetHeight(cardH)
-    card:ClearAllPoints()
-    card:SetPoint("TOPLEFT", c * (CARD_W + gapX), -(BAR_H + 8 + r * (cardH + CARD_GAP)))
-    -- (clic: su vista de detalle)
-    card.onClick = function(self) FarmUI.OpenDetail(self.spot.key) end
-    for _, id in ipairs(StyleCard(card, spot)) do pending[#pending + 1] = id end
-    card:Show()
-  end
-  for i = nCards + 1, #dash.cards do
-    dash.cards[i].spot, dash.cards[i].tooltip, dash.cards[i].onClick = nil, nil, nil
-    dash.cards[i]:Hide()
-  end
-  for i = 1, nRows do
-    local row = dash.rows[i] or CreateListRow(dash)
-    dash.rows[i] = row
-    row:ClearAllPoints()
-    row:SetPoint("TOPLEFT", 0, -(BAR_H + 8 + (i - 1) * (LIST_ROW_H + LIST_ROW_GAP)))
-    row:SetWidth(width)
-    row.onClick = function(self) FarmUI.OpenDetail(self.spot.key) end
-    for _, id in ipairs(StyleListRow(row, spots[i])) do pending[#pending + 1] = id end
-    row:Show()
-  end
-  for i = nRows + 1, #dash.rows do
-    dash.rows[i].spot, dash.rows[i].tooltip, dash.rows[i].onClick = nil, nil, nil
-    dash.rows[i]:Hide()
-  end
-  dash.shownRows = nRows
+  dash.window = { spots = spots, asList = asList, cols = asList and 1 or cols, gapX = gapX, width = width, cardH = cardH,
+    step = asList and (LIST_ROW_H + LIST_ROW_GAP) or (cardH + CARD_GAP) }
+  dash.shownRows = asList and #spots or 0 -- (las filas de la lista, se vean o no)
   local height
   if #spots == 0 then
     local text
@@ -1756,21 +1822,29 @@ local function RenderDash(page, spots, counts)
     end
   end
   dash:SetHeight(height)
-  return height, pending
+  dash.window.height = height
+  -- (con el filtro quedan menos: no se queda la vista más abajo de la última fila)
+  local scroll = page.listScroll
+  local last = math.max(0, height - (tonumber(scroll:GetHeight()) or 0))
+  if (tonumber(scroll:GetVerticalScroll()) or 0) > last then scroll:SetVerticalScroll(last) end
+  return height, PlaceSpots(page, true)
 end
 
--- Lo de una sesión que cae en un spot: el tiempo y el valor de sus tramos en esa zona
--- con esa actividad, o nil si no farmeó allí
+-- Lo de una sesión que cae en un spot: el tiempo y el valor de sus tramos en esa zona con las
+-- actividades del spot (one-spot-per-dungeon, Farm.SpotActivity: en una mazmorra, todas; desollar va con
+-- matar), o nil si no farmeó allí. El tiempo de un tramo, una vez
 local function SessionPart(s, mapID, activity)
   local time, money, items, found = 0, 0, {}, false
   for _, seg in ipairs(s.segs or {}) do
-    local a = seg.mapID == mapID and type(seg.acts) == "table" and seg.acts[activity]
-    if type(a) == "table" then
-      found = true
-      time = time + (seg.time or 0)
-      money = money + (a.money or 0)
-      for itemID, n in pairs(a.items or {}) do items[itemID] = (items[itemID] or 0) + n end
+    local here = false
+    for act, a in pairs(seg.mapID == mapID and type(seg.acts) == "table" and seg.acts or {}) do
+      if type(a) == "table" and Farm.SpotActivity(mapID, act) == activity then
+        here = true
+        money = money + (a.money or 0)
+        for itemID, n in pairs(a.items or {}) do items[itemID] = (items[itemID] or 0) + n end
+      end
     end
+    if here then found, time = true, time + (seg.time or 0) end
   end
   if not found then return nil end
   return time, Farm.Value(items, money)
@@ -3534,6 +3608,18 @@ function ES:CreateFarmPage(page)
   -- Sin la franja de cifras de arriba (remove-farm-stats-strip): solo la línea de aviso y las tarjetas
   ES.UI.ListPage(page, L["Farmeo"], ICON, {})
   page.subtitle:SetText(L["Los spots de farmeo: dónde farmear, cuánto rinde y lo que cae."])
+  -- (farm-scroll-stalls) La rueda, sin UpdateScrollChildRect: ese recálculo mide todo lo que hay dentro
+  -- (en el detalle, cientos de pines) con cada golpe, varias veces por fotograma si se gira deprisa. Aquí
+  -- el alto se sabe: el que da el pintado (page.contentHeight)
+  local scroll = page.listScroll
+  scroll:SetScript("OnMouseWheel", function(self, delta)
+    local range = math.max(0, (page.contentHeight or 0) - (tonumber(self:GetHeight()) or 0))
+    local cur = tonumber(self:GetVerticalScroll()) or 0
+    local to = math.max(0, math.min(range, cur - delta * 40))
+    if to ~= cur then self:SetVerticalScroll(to) end
+  end)
+  scroll:HookScript("OnVerticalScroll", function() FarmUI.OnScroll(page) end)
+  scroll:HookScript("OnSizeChanged", function() FarmUI.OnScroll(page) end)
   -- Sin la app, «Spots de farmeo: disponibles con la app» se pulsa y da el enlace para descargarla
   -- (farm-app-note-clickable; ES.RenderFarm lo enseña solo entonces). Sin membresía ni pagos
   local hit = CreateFrame("Button", nil, page)
@@ -3625,7 +3711,9 @@ RenderFarmNow = function(page)
     page.dash:Show()
   end
   page.content:SetWidth(ES.UI.LIST_WIDTH)
-  page.content:SetHeight(math.max(1, height))
+  page.contentHeight = math.max(1, height)
+  page.content:SetHeight(page.contentHeight)
+  if page.listScroll.UpdateScrollChildRect then page.listScroll:UpdateScrollChildRect() end
   -- (los objetos que faltaban por cargar, de las tarjetas: su llegada repinta)
   local waiting = {}
   for _, id in ipairs(pending) do waiting[id] = true end
@@ -4613,6 +4701,8 @@ do
     ES.SafeRegister(zoneFrame, "PLAYER_ENTERING_WORLD")
     if ES.db and type(ES.db.farmPanel) == "table" and ES.db.farmPanel.shown then FarmUI.ShowPanel() end
   end)
+  -- (módulo cargado después de entrar, al abrir la pestaña: PLAYER_LOGIN ya pasó, split-farming-module)
+  if IsLoggedIn and IsLoggedIn() then f:GetScript("OnEvent")(f, "PLAYER_LOGIN") end
 end
 
 ---------------------------------------------------------------------------

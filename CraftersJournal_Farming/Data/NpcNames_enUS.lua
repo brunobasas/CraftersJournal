@@ -1,5 +1,5 @@
 -- Generado por scripts/gen-npc-names.ts de CraftersJournal-Services desde QuestieDB (X-Npc-<id>). No editar a mano.
-local _, ES = ...
+local ES = CraftersJournal -- (el núcleo, Core.lua: este es otro addon, split-farming-module)
 ES.Data = ES.Data or {}
 
 -- Nombres en inglés de las criaturas que Data/FarmSpawns.lua no tiene (las de mazmorra, dungeon-npc-names),

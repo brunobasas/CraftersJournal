@@ -640,3 +640,38 @@ function SetMapInfo(id, name, mapType, parent)
   C_Map = C_Map or {}
   C_Map.GetMapInfo = function(m) return MAP_INFO[m] end
 end
+
+-- Addons (split-farming-module) ------------------------------------------------
+-- Farmeo es otro addon, CraftersJournal_Farming, LoadOnDemand. ADDON_LOADERS[nombre] = función que
+-- carga sus archivos (la pone tools/run_tests.py); ADDON_STATE[nombre] = "missing" (no
+-- instalado) o "disabled" (desmarcado en la lista); sin estado, instalado y activado.
+-- ADDON_LOAD_COUNT[nombre]: cuántas veces se ha cargado (las pruebas miran que no se cargue)
+ADDON_LOADERS, ADDON_STATE, ADDON_IS_LOADED, ADDON_LOAD_COUNT = {}, {}, { CraftersJournal = true }, {}
+function GetAddOnInfo(name)
+  local state = ADDON_STATE[name]
+  if state == "missing" or (not ADDON_LOADERS[name] and not ADDON_IS_LOADED[name]) then return name, nil, nil, false, "MISSING", "INSECURE" end
+  if state == "disabled" then return name, name, "", false, "DISABLED", "INSECURE" end
+  if ADDON_IS_LOADED[name] then return name, name, "", true, nil, "INSECURE" end
+  return name, name, "", true, "DEMAND_LOADED", "INSECURE"
+end
+function IsAddOnLoaded(name) return ADDON_IS_LOADED[name] == true end
+function LoadAddOn(name)
+  if ADDON_IS_LOADED[name] then return true end
+  local _, _, _, loadable, reason = GetAddOnInfo(name)
+  if not loadable then return false, reason end
+  ADDON_IS_LOADED[name] = true
+  ADDON_LOAD_COUNT[name] = (ADDON_LOAD_COUNT[name] or 0) + 1
+  ADDON_LOADERS[name]()
+  FireEvent("ADDON_LOADED", name)
+  return true
+end
+-- IsLoggedIn: true desde PLAYER_LOGIN (FireEvent)
+LOGGED_IN = false
+function IsLoggedIn() return LOGGED_IN end
+do
+  local fire = FireEvent
+  FireEvent = function(e, ...)
+    if e == "PLAYER_LOGIN" then LOGGED_IN = true end
+    return fire(e, ...)
+  end
+end

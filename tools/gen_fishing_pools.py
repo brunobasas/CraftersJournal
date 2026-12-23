@@ -34,7 +34,7 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 ADDON = HERE.parent
-DEST = ADDON / "Data" / "FishingPools.lua"
+DEST = ADDON / "CraftersJournal_Farming" / "Data" / "FishingPools.lua"  # (módulo de Farmeo, split-farming-module)
 WAGO = HERE / "wago"
 FISHINGHOLE = 25
 B64 = "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz+-"

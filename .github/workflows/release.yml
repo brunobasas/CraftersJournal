@@ -33,8 +33,11 @@ jobs:
         run: |
           version="${GITHUB_REF_NAME#v}"
           echo "$version" | grep -Eq '^[0-9]+(\.[0-9]+)+$' || { echo "Etiqueta sin versión válida: $GITHUB_REF_NAME"; exit 1; }
-          sed -i "s/^## Version: @project-version@/## Version: $version/" CraftersJournal.toc
-          grep -q "^## Version: $version\s*$" CraftersJournal.toc || { echo "No se pudo poner la versión en el .toc"; exit 1; }
+          # (los dos .toc: el del núcleo y el del módulo de Farmeo, split-farming-module)
+          for toc in CraftersJournal.toc CraftersJournal_Farming/CraftersJournal_Farming.toc; do
+            sed -i "s/^## Version: @project-version@/## Version: $version/" "$toc"
+            grep -q "^## Version: $version\s*$" "$toc" || { echo "No se pudo poner la versión en $toc"; exit 1; }
+          done
 
       # Las notas, solo las de esta versión: con todo CHANGELOG.md, GitHub rechazaba la
       # versión (su cuerpo admite como mucho 125000 caracteres; pasó en la 0.76.0, que sí

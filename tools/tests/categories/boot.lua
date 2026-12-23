@@ -205,20 +205,31 @@ local function ReadFile(path)
   return s
 end
 
--- Los datos de dónde salen bichos y nodos (Data/FarmSpawns.lua) y las capas de
--- exploración del mapa (Data/MapOverlays.lua) van en el zip desde la 0.79.0: en el .toc
--- fuera de #@do-not-package@, y ni .pkgmeta ni tools/package.py los ignoran. Si faltaran
--- (un zip roto), el addon carga y abre igual
-test("lo publicado lleva Data/FarmSpawns.lua y Data/MapOverlays.lua (y arranca aun sin ellos)", function()
+-- Farmeo (split-farming-module): sus archivos y sus datos (Data/FarmSpawns.lua, las capas de
+-- exploración de Data/MapOverlays.lua) van en el zip desde la 0.79.0, ahora en su módulo
+-- CraftersJournal_Farming (LoadOnDemand, al lado del núcleo: move-folders de .pkgmeta, y
+-- tools/package.py lo mismo). Si faltaran los datos (un zip roto), el addon carga y abre igual
+test("lo publicado lleva el módulo de Farmeo con sus datos (y arranca aun sin ellos)", function()
   local toc = ReadFile("CraftersJournal.toc")
   local packaged = toc:gsub("#@do%-not%-package@.-#@end%-do%-not%-package@", "")
-  for _, name in ipairs({ "FarmSpawns", "MapOverlays" }) do
-    expect(packaged:find("Data\\" .. name .. ".lua", 1, true), "Data\\%s.lua no va en el .toc publicado", name)
-    expect(not ReadFile(".pkgmeta"):find("%- Data/" .. name .. "%.lua"), ".pkgmeta ignora Data/%s.lua", name)
-    local ignored = ReadFile("tools/package.py"):match("\nIGNORE_FILES = (%b{})") or ""
-    expect(#ignored > 0, "sin IGNORE_FILES en tools/package.py")
-    expect(not ignored:find('"Data/' .. name .. '.lua"', 1, true), "tools/package.py ignora Data/%s.lua", name)
+  local farmToc = ReadFile("CraftersJournal_Farming/CraftersJournal_Farming.toc")
+  expect(farmToc:find("\n## LoadOnDemand: 1", 1, true), "el módulo de Farmeo no es LoadOnDemand")
+  expect(farmToc:find("\n## Dependencies: CraftersJournal", 1, true), "el módulo de Farmeo no depende del núcleo")
+  expect(farmToc:find("\n## Version: @project-version@", 1, true), "el .toc de Farmeo sin @project-version@")
+  expect(not farmToc:find("## SavedVariables", 1, true), "Farmeo con SavedVariables propias (la app lee CraftersJournalDB.farm)")
+  for _, name in ipairs({ "Farm.lua", "FarmData.lua", "FarmUI.lua", "Data\\FarmSpawns.lua", "Data\\MapOverlays.lua" }) do
+    expect(farmToc:find("\n" .. name, 1, true), "%s no va en el .toc de Farmeo", name)
+    expect(not packaged:find(name, 1, true), "%s sigue en el .toc del núcleo", name)
   end
+  local pkgmeta = ReadFile(".pkgmeta")
+  expect(pkgmeta:find("move%-folders:%s*\n%s*CraftersJournal/CraftersJournal_Farming: CraftersJournal_Farming"), ".pkgmeta no saca el módulo al lado del núcleo")
+  expect(not pkgmeta:find("%- CraftersJournal_Farming"), ".pkgmeta ignora el módulo")
+  local py = ReadFile("tools/package.py")
+  expect(py:find('MODULES = ("CraftersJournal_Farming",)', 1, true), "tools/package.py no empaqueta el módulo")
+  local ignored = py:match("\nIGNORE_FILES = (%b{})") or ""
+  expect(#ignored > 0 and not ignored:find("Farm", 1, true), "tools/package.py ignora algo de Farmeo")
+  local release = ReadFile(".github/workflows/release.yml")
+  expect(release:find("CraftersJournal_Farming/CraftersJournal_Farming.toc", 1, true), "release.yml no pone la versión en el .toc de Farmeo")
   -- (lo que sigue sin publicarse)
   expect(not packaged:find("DevTools.lua", 1, true), "DevTools.lua va en el .toc publicado")
   expect(not packaged:find("Bankers.lua", 1, true), "Data\\Bankers.lua va en el .toc publicado")
@@ -623,4 +634,4 @@ test("migración: con varios reinos antiguos y sin pistas, no se toca nada", fun
   Boot(db)
   expect(ES.db.scans["Reino A-Alliance"] and ES.db.scans["Reino B-Alliance"], "se borró un reino antiguo")
   expect(not ES.db.scans["gm14-Alliance"], "se movió un reino antiguo sin saber cuál era")
-end, { boot = false })
+end, { boot = false })

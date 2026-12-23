@@ -540,7 +540,7 @@ local function FarmSwitchCommand(arg)
   end
   local on = ES.db.devFarm ~= false
   ES:Print(on and L["Farmeo (en desarrollo): activado."] or L["Farmeo (en desarrollo): desactivado."])
-  if on ~= ES.FarmEnabled() then
+  if on ~= ES.FarmAvailable() then
     ES:Print(L["Haz /reload para aplicar el cambio."])
   elseif arg == "" then
     ES:Print(L["Uso: /cj farmeo on | off"])
@@ -552,7 +552,7 @@ ES.FarmSwitchCommand = FarmSwitchCommand -- (pruebas)
 function ES.DevCommand(msg)
   -- (con Farmeo encendido, /cj farmeo a secas abre el panel, como /cj farm)
   local farmArg = msg:match("^farmeo%s+(%S+)%s*$")
-  if farmArg or (msg == "farmeo" and not ES.FarmEnabled()) then FarmSwitchCommand(farmArg or "") return true end
+  if farmArg or (msg == "farmeo" and not ES.FarmAvailable()) then FarmSwitchCommand(farmArg or "") return true end
   local mailArg = msg:match("^sonda%s+correo%s*(%S*)%s*$") or msg:match("^probe%s+mail%s*(%S*)%s*$")
   if mailArg then MailProbeCommand(mailArg) return true end
   local probeArg = msg:match("^sonda%s*(%S*)%s*$") or msg:match("^probe%s*(%S*)%s*$")

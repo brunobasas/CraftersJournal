@@ -4,6 +4,9 @@ from pathlib import Path
 A = Path(__file__).resolve().parent.parent  # el repositorio (como harness.py), no la carpeta del juego
 toc = (A / "CraftersJournal.toc").read_text(encoding="utf-8")
 files = [l.strip() for l in toc.splitlines() if l.strip() and not l.startswith("#") and not l.startswith("Data")]
+# (y el módulo de Farmeo, split-farming-module)
+farm_toc = (A / "CraftersJournal_Farming" / "CraftersJournal_Farming.toc").read_text(encoding="utf-8")
+files += ["CraftersJournal_Farming\\" + l.strip() for l in farm_toc.splitlines() if l.strip() and not l.startswith("#") and not l.startswith("Data")]
 
 KNOWN_GLOBALS = {"CraftersJournalDB", "SLASH_CRAFTERSJOURNAL1", "SLASH_CRAFTERSJOURNAL2", "CraftersJournal_OnAddonCompartmentClick"}
 

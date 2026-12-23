@@ -2,7 +2,9 @@
 
   - Solo lo que se publica: fuera tools/, docs/, dist/, .github/, *.py, *.md y los
     archivos ocultos (.git, .pkgmeta...), igual que en .pkgmeta.
-  - Dentro del zip, la carpeta CraftersJournal/ (lo que se copia a Interface\\AddOns).
+  - Dentro del zip, la carpeta CraftersJournal/ (lo que se copia a Interface\\AddOns) y, al
+    lado, CraftersJournal_Farming/, el módulo de Farmeo (split-farming-module: como el
+    move-folders de .pkgmeta).
   - La versión: en el .toc del repositorio va @project-version@ (el empaquetador de
     CurseForge pone la de la etiqueta). Aquí se pone la del argumento o, sin él, la de
     la última etiqueta v* de git (sin la v). Sin versión, no se empaqueta.
@@ -22,11 +24,14 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 NAME = "CraftersJournal"
+# El módulo de Farmeo: otro addon, LoadOnDemand; en el repo, una carpeta dentro del núcleo y en
+# el zip, al lado (como move-folders de .pkgmeta)
+MODULES = ("CraftersJournal_Farming",)
 IGNORE_DIRS = {"tools", "docs", "dist", ".github", ".git", "__pycache__", "openspec"}
 IGNORE_EXT = {".py", ".md", ".pyc"}
 # Herramientas del desarrollador y los bancos del asistente (apagados), que aún no se
-# publican (como en .pkgmeta). El asistente de ruta sí (beta), y los datos de Farmeo
-# (Data/FarmSpawns.lua, Data/MapOverlays.lua) desde la 0.79.0
+# publican (como en .pkgmeta). El asistente de ruta sí (beta), y Farmeo con sus datos
+# (desde la 0.79.0; desde split-farming-module, en su módulo)
 IGNORE_FILES = {"DevTools.lua", "Data/Bankers.lua"}
 IGNORE_PREFIXES = ()
 # Los informes de tools/earn_audit.py (con tus precios): git los ignora y CurseForge no
@@ -95,7 +100,9 @@ def main():
     files = [p for p in files if p not in ignored]
     with zipfile.ZipFile(dest, "w", zipfile.ZIP_DEFLATED) as z:
         for p in files:
-            arc = f"{NAME}/{p.relative_to(ROOT).as_posix()}"
+            rel = p.relative_to(ROOT).as_posix()
+            module = next((m for m in MODULES if rel.startswith(m + "/")), None)
+            arc = rel if module else f"{NAME}/{rel}"
             if p.suffix == ".toc":
                 text = DO_NOT_PACKAGE.sub("", p.read_text(encoding="utf-8"))
                 z.writestr(arc, VERSION_LINE.sub(f"## Version: {version}", text, count=1))
@@ -116,10 +123,16 @@ def main():
         for need in ("Assistant.lua", "Data/Mailboxes.lua", "Media/Assistant/HelpBig.tga"):
             assert f"{NAME}/{need}" in z.namelist(), f"falta {need} en el zip"
         assert "Assistant.lua" in toc_out and "Mailboxes.lua" in toc_out, "falta el asistente en el .toc del zip"
-        # Farmeo y sus datos (desde la 0.79.0)
-        for need in ("Farm.lua", "FarmUI.lua", "FarmData.lua", "Data/FarmSpawns.lua", "Data/MapOverlays.lua"):
-            assert f"{NAME}/{need}" in z.namelist(), f"falta {need} en el zip"
-        assert "FarmSpawns.lua" in toc_out and "MapOverlays.lua" in toc_out, "faltan los datos de Farmeo en el .toc del zip"
+        # Farmeo y sus datos, en su módulo, al lado del núcleo (split-farming-module)
+        farm = MODULES[0]
+        for need in ("Farm.lua", "FarmUI.lua", "FarmData.lua", "Data/FarmSpawns.lua", "Data/MapOverlays.lua", f"{farm}.toc"):
+            assert f"{farm}/{need}" in z.namelist(), f"falta {farm}/{need} en el zip"
+        assert not any(n.startswith(f"{NAME}/{farm}/") or n == f"{NAME}/Farm.lua" for n in z.namelist()), \
+            "Farmeo sigue dentro de la carpeta del núcleo"
+        farm_toc = z.read(f"{farm}/{farm}.toc").decode("utf-8")
+        assert re.search(rf"^## Version: {re.escape(version)}\s*$", farm_toc, re.M), "la versión del .toc de Farmeo no se ha sustituido"
+        assert "FarmSpawns.lua" in farm_toc and re.search(r"^## LoadOnDemand: 1", farm_toc, re.M), "el .toc de Farmeo no es LoadOnDemand o no lleva sus datos"
+        assert "FarmSpawns.lua" not in toc_out and "FarmUI.lua" not in toc_out, "Farmeo sigue en el .toc del núcleo"
     print(f"{dest} ({dest.stat().st_size // 1024} KB, {len(names)} archivos, versión {version})")
 
 

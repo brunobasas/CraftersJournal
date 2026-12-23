@@ -28,8 +28,8 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 ADDON = HERE.parent
-DEST = ADDON / "Data" / "MapOverlays.lua"
-SPAWNS = ADDON / "Data" / "FarmSpawns.lua"
+DEST = ADDON / "CraftersJournal_Farming" / "Data" / "MapOverlays.lua"  # (módulo de Farmeo, split-farming-module)
+SPAWNS = ADDON / "CraftersJournal_Farming" / "Data" / "FarmSpawns.lua"
 TILE = 256
 
 

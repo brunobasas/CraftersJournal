@@ -45,6 +45,7 @@ REQUIRED = {
     "whatsnew": "Novedades",
     "trips": "Viajes del asistente",
     "farm": "Farmeo",
+    "farmmodule": "Farmeo como módulo aparte (se carga al usarlo)",
     "parity": "Rutas exportadas iguales en la web",
     # Con tus datos reales (tools/make_real_fixture.py; openspec release-safety-net)
     "sense": "Sentido común con datos reales",
@@ -85,9 +86,24 @@ def utf8_stdout():
 # Trabajador: una categoría, un Lua nuevo por prueba
 # --------------------------------------------------------------------------
 
-def toc_files():
-    toc = (ADDON / "CraftersJournal.toc").read_text(encoding="utf-8")
+def toc_files(toc_path=None):
+    toc = (toc_path or ADDON / "CraftersJournal.toc").read_text(encoding="utf-8")
     return [l.strip() for l in toc.splitlines() if l.strip() and not l.startswith("#")]
+
+
+# El módulo de Farmeo (split-farming-module): otro addon, LoadOnDemand, en su carpeta
+FARM_ADDON = "CraftersJournal_Farming"
+FARM_DIR = ADDON / FARM_ADDON
+
+
+# Las categorías que empiezan con Farmeo sin cargar, como en el juego (se carga al usarlo); en
+# las demás está cargado desde el principio, como antes de separarlo
+LAZY_FARM_CATEGORIES = {"farmmodule"}
+
+
+def farm_files():
+    """Los archivos del módulo de Farmeo, por su ruta desde la carpeta del addon."""
+    return [f"{FARM_ADDON}\\{f}" for f in toc_files(FARM_DIR / f"{FARM_ADDON}.toc")]
 
 
 def read(path):
@@ -129,9 +145,20 @@ end })
         for f in toc_files():
             loader(read(ADDON / f.replace("\\", "/")), f, ES)
         lua.globals().ES = ES
+        # El módulo de Farmeo: lo carga LoadAddOn (tests/wow.lua). Sus trozos se llaman como su
+        # archivo dentro del módulo ("Farm.lua", "Data\\FarmSpawns.lua"), como antes de separarlo
+        farm_srcs = lua.table_from([read(FARM_DIR / f.replace("\\", "/")) for f in toc_files(FARM_DIR / f"{FARM_ADDON}.toc")])
+        farm_names = lua.table_from(toc_files(FARM_DIR / f"{FARM_ADDON}.toc"))
+        lua.eval("""function(srcs, names)
+          ADDON_LOADERS.CraftersJournal_Farming = function()
+            for i = 1, #srcs do assert(loadstring(srcs[i], '@' .. names[i]))('CraftersJournal_Farming', {}) end
+          end
+        end""")(farm_srcs, farm_names)
+        if category_name not in LAZY_FARM_CATEGORIES:
+            lua.execute('LoadAddOn("CraftersJournal_Farming")')
         # (para las pruebas que leen los archivos del addon: textos sin traducir...)
         lua.globals().ADDON_DIR = str(ADDON)
-        lua.globals().TOC_FILES = lua.table_from(toc_files())
+        lua.globals().TOC_FILES = lua.table_from(toc_files() + farm_files())
         # Datos reales (RealData en framework.lua)
         lua.globals().REAL_TEXT = real_text
         run(read(TESTS / "framework.lua"), "=tests/framework.lua")
@@ -173,6 +200,9 @@ function RunOne(i)
   local t = TESTS[i]
   local res = { name = t.name, known = t.opts.known }
   local trace
+  -- Farmeo sin cargar (LAZY_FARM_CATEGORIES): { farm = "disabled" } desmarcado en la lista de
+  -- addons, "missing" sin instalar (split-farming-module)
+  if t.opts.farm then ADDON_STATE.CraftersJournal_Farming = t.opts.farm end
   local ok, err = xpcall(function()
     if t.opts.boot ~= false then Boot(t.opts.state or "scan") end
     t.fn()

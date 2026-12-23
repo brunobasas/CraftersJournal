@@ -1062,6 +1062,79 @@ test("estaciones: la de campamento se propone contando lo que cuesta; la de siti
   if not ok then error(err, 0) end
 end, { state = "full" })
 
+-- Un jugador (CurseForge, 23-12): peletero, el lote no le decía que comprara el Tanning
+-- Rack. Estaba en la lista de antes de empezar (Earn.Shopping) y desaparecía al empezarlo
+-- (Shopping.BatchList). Con todas las estaciones de campamento: una por lote, hasta ponerla
+test("estaciones: el lote empezado pide comprar una, hasta que la pones", function()
+  local KIT, KIT2, LEATHER2 = 2152, 2165, 2319
+  local savedKit, savedKit2 = ES.Data.StationRecipes[KIT], ES.Data.StationRecipes[KIT2]
+  local ok, err = pcall(function()
+    for focus, item in pairs(ES.Earn.STATION_ITEMS) do
+      local name = "foco " .. focus
+      BAGS[item] = nil
+      ES.Data.StationRecipes[KIT], ES.Data.StationRecipes[KIT2] = focus, focus
+      local function Idea(id, leather, paid)
+        local r = ES.Data.Leatherworking.recipes[id]
+        return { e = { id = id, itemID = r.out[1], qty = 1, recipe = r }, profKey = "Leatherworking", crafts = 5,
+          sellWhere = "ah", price = 1000, sale = 1000, invest = 100, profit = 900,
+          stationItem = paid and item or nil, stationCost = paid and 3000 or nil,
+          reagents = { { item = leather, qty = 5, cost = 100, kinds = { ah = 5 } } } }
+      end
+      -- La primera línea paga la estación; las dos la usan
+      local ideas = { Idea(KIT, 2318, true), Idea(KIT2, LEATHER2, false) }
+      local before
+      for _, n in ipairs(ES.Earn.Shopping(ideas)) do if n.itemID == item then before = n.quantity end end
+      expect_eq(before, 1, name .. ": antes de empezar")
+      local lines = ES.Earn.BatchLinesFrom(ideas)
+      ES.charData.batch = { started = NOW, scanTime = NOW, lines = lines }
+      local function Row()
+        for _, s in ipairs(ES.Shopping.Status().lists) do
+          if s.list.kind == "batch" then
+            for _, e in ipairs(s.items) do if e.it.itemID == item then return e end end
+          end
+        end
+      end
+      local e = Row()
+      expect(e, "%s: empezado el lote, su lista no pide la estación", name)
+      if not e then return end
+      expect_eq(e.it.need, 1, name .. ": una para las dos líneas")
+      expect_eq(e.left, 1, name .. ": falta")
+      expect_eq(e.it.unit, 3000, name .. ": precio")
+      expect_eq(e.it.source, "ah", name .. ": dónde")
+      expect(ES.Shopping.Wants(item), "%s: comprarla no cuenta como del lote", name)
+      -- El asistente manda a comprarla
+      local buy = ES.UI.BatchBuy()
+      local told = false
+      for _, it in ipairs(buy and buy.ah or {}) do if it.itemID == item then told = true end end
+      expect(told, "%s: el asistente no manda comprarla", name)
+      -- Sin fabricaciones en la línea que la pagaba, la otra aún la necesita
+      local crafts = lines[1].crafts
+      lines[1].crafts = 0
+      expect(Row(), "%s: sin la línea que la pagaba, deja de pedirla", name)
+      lines[1].crafts = crafts
+      -- Comprada: ya no falta. Puesta (se gasta): no pide otra
+      BAGS[item] = 1
+      FireEvent("BAG_UPDATE_DELAYED")
+      e = Row()
+      expect(e and e.left == 0, "%s: con una en las bolsas, aún falta", name)
+      BAGS[item] = nil
+      FireEvent("BAG_UPDATE_DELAYED")
+      expect(not Row(), "%s: puesta, pide otra", name)
+      -- La de otro (cualquiera la usa junto a la hoguera): con algo ya fabricado, tampoco
+      ES.charData.batch.stationHad = nil
+      expect(Row(), "%s: sin haberla llevado ni fabricado nada, no la pide", name)
+      lines[2].done = 1
+      expect(not Row(), "%s: ya fabricando con ella, la pide", name)
+      -- Ya la llevabas al empezar (no se paga): no sale en la lista
+      ES.charData.batch.lines = ES.Earn.BatchLinesFrom({ Idea(KIT, 2318, false) })
+      expect(not Row(), "%s: sin pagarla el lote, la pide", name)
+      ES.charData.batch = nil
+    end
+  end)
+  ES.Data.StationRecipes[KIT], ES.Data.StationRecipes[KIT2] = savedKit, savedKit2
+  if not ok then error(err, 0) end
+end, { state = "full" })
+
 -- …salvo las azules y épicas que ya sabes (openspec earn-known-station-recipes; un
 -- seguidor, 14 dic 2026: «desde hace un par de versiones no me ofrece recetas azules ni
 -- épicas»: en 0.78.0 se fueron 80 de 107 épicas). Onyxia Scale Breastplate (épica, Sewing

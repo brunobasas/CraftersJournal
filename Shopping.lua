@@ -261,7 +261,8 @@ end
 -- Lista del lote empezado de Ganar dinero (Earn.ActiveBatch), calculada al vuelo como la de la
 -- ruta: lo que compran las fabricaciones que le quedan a cada línea (lo ya fabricado no
 -- pide nada), juntando el mismo material de varias líneas y redondeando una vez al
--- final. Lo que llevas de sus intermedios cuenta como su material (conv). nil sin lote
+-- final, y una de cada estación de campamento que le falte (Earn.BatchStations). Lo que
+-- llevas de sus intermedios cuenta como su material (conv). nil sin lote
 -- o sin nada que comprar
 function Shopping.BatchList()
   local batch = ES.Earn and ES.Earn.ActiveBatch and ES.Earn.ActiveBatch()
@@ -308,6 +309,11 @@ function Shopping.BatchList()
     if q > 0 then
       list.items[#list.items + 1] = { itemID = n.itemID, need = q, unit = n.cost / n.need, source = n.source, max = n.max }
     end
+  end
+  -- (un jugador, 23-12: el Tanning Rack salía en la lista de antes de empezar, Earn.Shopping,
+  -- y desaparecía al empezar el lote)
+  for _, st in ipairs(ES.Earn.BatchStations(batch)) do
+    list.items[#list.items + 1] = { itemID = st.itemID, need = 1, unit = st.unit, source = "ah" }
   end
   table.sort(list.items, function(a, b) return a.need * (a.unit or 0) > b.need * (b.unit or 0)
     or (a.need * (a.unit or 0) == b.need * (b.unit or 0) and a.itemID < b.itemID) end)
@@ -471,6 +477,7 @@ function Shopping.Wants(itemID)
   -- (el lote empezado: lo que compra y sus intermedios, aunque ya no le falte)
   local batch = ES.Earn and ES.Earn.ActiveBatch and ES.Earn.ActiveBatch()
   for _, line in ipairs(batch and batch.lines or {}) do
+    if type(line.station) == "table" and line.station.itemID == itemID then return true end
     for _, b in ipairs(line.buy) do
       if type(b) == "table" and b.itemID == itemID then return true end
     end

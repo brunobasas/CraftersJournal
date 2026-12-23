@@ -1,0 +1,30 @@
+## Interface: 16001
+## Title: Crafter's Journal - Farming
+## Title-esES: Crafter's Journal - Farmeo
+## Notes: Farming tab and session recorder for Crafter's Journal. Loads only when you open it; untick it if you don't farm.
+## Notes-esES: Pestaña Farmeo y grabador de sesiones de Crafter's Journal. Solo se carga al abrirla; desmárcalo si no farmeas.
+## Notes-deDE: Farm-Reiter und Sitzungsaufzeichnung für Crafter's Journal. Wird erst beim Öffnen geladen; abwählen, wenn du nicht farmst.
+## Notes-frFR: Onglet Farm et enregistreur de sessions de Crafter's Journal. Ne se charge qu'à l'ouverture ; décochez-le si vous ne farmez pas.
+## Notes-ruRU: Вкладка фарма и запись сессий для Crafter's Journal. Загружается только при открытии; отключите, если не фармите.
+## Author: Bruno
+## Version: @project-version@
+## Category: Professions
+## IconTexture: Interface\Icons\INV_Pick_02
+## Dependencies: CraftersJournal
+## LoadOnDemand: 1
+
+# Módulo de Farmeo (split-farming-module): lo carga el núcleo (ES.LoadFarm, Core.lua) al abrir
+# la pestaña Farmeo, con /cj farm o al entrar con una sesión en marcha. Sin SavedVariables
+# propias: guarda en CraftersJournalDB.farm, del núcleo (la app de Windows lo lee ahí).
+
+Data\FarmSpawns.lua
+Data\Dungeons.lua
+Data\FishingPools.lua
+Data\Containers.lua
+Data\MapOverlays.lua
+Data\NpcNames_esES.lua
+Data\NpcNames_enUS.lua
+
+Farm.lua
+FarmData.lua
+FarmUI.lua

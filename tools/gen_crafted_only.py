@@ -30,7 +30,9 @@ def load():
     ES = lua.eval("{}")
     run = lua.eval("function(src, name, ES) assert(loadstring(src, '@' .. name))('CraftersJournal', ES) end")
     for name in PROFESSIONS + OTHERS + ["Sources", "Containers"]:
-        run((ADDON / "Data" / f"{name}.lua").read_text(encoding="utf-8"), name, ES)
+        # (Containers.lua está en el módulo de Farmeo, split-farming-module)
+        where = ADDON / "CraftersJournal_Farming" if name == "Containers" else ADDON
+        run((where / "Data" / f"{name}.lua").read_text(encoding="utf-8"), name, ES)
     return ES.Data
 
 

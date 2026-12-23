@@ -1,4 +1,4 @@
-local _, ES = ...
+local ES = CraftersJournal -- (el núcleo, Core.lua: este es otro addon, split-farming-module)
 
 ---------------------------------------------------------------------------
 -- Farmeos de la comunidad: lo que deja la app de Windows en el addon de datos
@@ -250,6 +250,105 @@ function FarmData.Batch(fn, ...)
   return unpack(res, 2)
 end
 
+-- (one-spot-per-dungeon) Varios farmeos del archivo que son el mismo spot, en uno. Las medias por hora,
+-- según las horas de cada uno; los farmeos (samples), todos, del más reciente al más antiguo. Los
+-- jugadores no se pueden sumar (serían los mismos): el mayor
+local function Merge(list)
+  local first = list[1]
+  local out = { mapID = first.mapID, activity = first.activity, group = first.group, groupName = first.groupName,
+    weekly = false, players = 0, sessions = 0, hours = 0, moneyPerHour = 0, items = {}, also = {}, samples = {}, classes = {} }
+  for _, f in ipairs(list) do out.hours = out.hours + f.hours end
+  local seen, items, classes, runs, runTime = {}, {}, {}, 0, 0
+  local lootH, loots, crowdH, crowd, runH = 0, 0, 0, 0, 0
+  for _, f in ipairs(list) do
+    local w = out.hours > 0 and f.hours / out.hours or 1 / #list
+    out.weekly = out.weekly or f.weekly
+    out.players = math.max(out.players, f.players)
+    out.sessions = out.sessions + f.sessions
+    if f.minLevel then out.minLevel = math.min(out.minLevel or f.minLevel, f.minLevel) end
+    if f.maxLevel then out.maxLevel = math.max(out.maxLevel or f.maxLevel, f.maxLevel) end
+    out.moneyPerHour = out.moneyPerHour + f.moneyPerHour * w
+    out.note = out.note or f.note
+    out.groupName = out.groupName or f.groupName
+    for _, it in ipairs(f.items) do
+      if not items[it.itemID] then
+        items[it.itemID] = { itemID = it.itemID, perHour = 0 }
+        out.items[#out.items + 1] = items[it.itemID]
+      end
+      items[it.itemID].perHour = items[it.itemID].perHour + it.perHour * w
+    end
+    for npcID, n in pairs(f.mobs or {}) do
+      out.mobs = out.mobs or {}
+      out.mobs[npcID] = (out.mobs[npcID] or 0) + n * w
+    end
+    if f.lootsPerHour then lootH, loots = lootH + f.hours, loots + f.lootsPerHour * f.hours end
+    if f.crowd then crowdH, crowd = crowdH + f.hours, crowd + f.crowd * f.hours end
+    if f.runsPerHour then
+      local n = f.runsPerHour * f.hours
+      runH, runs, runTime = runH + f.hours, runs + n, runTime + n * (f.runSeconds or 3600 / f.runsPerHour)
+    end
+    for _, a in ipairs(f.also) do
+      if not seen[a] then seen[a] = true out.also[#out.also + 1] = a end
+    end
+    for _, s in ipairs(f.samples) do out.samples[#out.samples + 1] = s end
+    for _, c in ipairs(f.classes) do classes[#classes + 1] = c end
+  end
+  if lootH > 0 then out.lootsPerHour = loots / lootH end
+  if crowdH > 0 then out.crowd = crowd / crowdH end
+  if runs > 0 then out.runsPerHour, out.runSeconds = runs / runH, runTime / runs end
+  local at = {}
+  for i, s in ipairs(out.samples) do at[s] = i end
+  table.sort(out.samples, function(a, b)
+    if a.day ~= b.day then return a.day > b.day end
+    return at[a] < at[b]
+  end)
+  out.classes = FarmData.ClassList(classes, {})
+  return out
+end
+
+-- (one-spot-per-dungeon, Bruno 12-23: «una única de Zul'Farrak») Los farmeos del archivo, uno por spot
+-- (Farm.SpotActivity): una mazmorra partida (un archivo de antes: por bicho o por actividad) es uno
+-- solo, y matar y desollar a los mismos bichos de una zona, también. Lo que se hizo de verdad queda en
+-- `also`. En el mundo abierto, dos de la misma zona, actividad y padre no se tocan (una app de antes
+-- de los padres los manda así y son sitios distintos)
+local function OnePerSpot(farms)
+  local slots, byKey = {}, {}
+  for _, f in ipairs(farms) do
+    local act, real, dungeon = ES.Farm.SpotActivity(f.mapID, f.activity), f.activity, f.mapID < 0
+    if dungeon then f.group, f.groupName = nil, nil end
+    if act ~= real then
+      local also = { real }
+      for _, a in ipairs(f.also) do if a ~= act then also[#also + 1] = a end end
+      -- (desollar o robar no es otra muerte: sus botines no son los del spot)
+      f.activity, f.also, f.lootsPerHour = act, also, nil
+    end
+    local key = f.mapID .. ":" .. act .. ":" .. (f.group or "")
+    byKey[key] = byKey[key] or {}
+    local slot
+    for _, x in ipairs(byKey[key]) do
+      if not slot and (dungeon or not x.real[real]) then slot = x end
+    end
+    if not slot then
+      slot = { list = {}, real = {} }
+      table.insert(byKey[key], slot)
+      slots[#slots + 1] = slot
+    end
+    slot.list[#slot.list + 1], slot.real[real] = f, true
+  end
+  local out = {}
+  for i, x in ipairs(slots) do out[i] = #x.list > 1 and Merge(x.list) or x.list[1] end
+  return out
+end
+
+-- ¿Lleva el spot esta actividad? La suya o, en los que juntan varias, las de `also`: todas en una
+-- mazmorra y el desuello en los de bichos (spotHasActivity de la web)
+function FarmData.SpotHasActivity(s, activity)
+  if s.activity == activity then return true end
+  if s.mapID > 0 and not (s.activity == "mobs" and activity == "skinning") then return false end
+  for _, a in ipairs(s.also or {}) do if a == activity then return true end end
+  return false
+end
+
 local ReadNow
 function FarmData.Read()
   if batch then return batch end
@@ -270,9 +369,10 @@ ReadNow = function()
       if f then farms[#farms + 1] = f end
     end
   end
-  local out = { farms = farms, member = raw.member == true }
-  out.total = Num(raw.total) and math.max(raw.total, #farms) or #farms
-  out.more = out.total - #farms
+  local out = { farms = OnePerSpot(farms), member = raw.member == true }
+  -- (los que faltan, contados antes de juntar)
+  out.more = Num(raw.total) and math.max(raw.total - #farms, 0) or 0
+  out.total = #out.farms + out.more
   out.week = type(raw.week) == "string" and raw.week or nil
   if Num(raw.generated) then
     local now = (GetServerTime and GetServerTime()) or time()
@@ -768,7 +868,7 @@ function FarmData.Spots(opts)
     end)
     -- (farm-dungeons) «dungeon» no es una actividad: deja los spots de mazmorra (mapID negativo)
     local dungeon = (tonumber(s.mapID) or 0) < 0
-    local actOk = not opts.activity or opts.activity == s.activity or (opts.activity == "dungeon" and dungeon)
+    local actOk = not opts.activity or FarmData.SpotHasActivity(s, opts.activity) or (opts.activity == "dungeon" and dungeon)
     -- (farm-filters) el sitio: "open" (mundo abierto) o "dungeon" (mazmorras)
     local placeOk = (opts.place ~= "open" or not dungeon) and (opts.place ~= "dungeon" or dungeon)
     -- (farm-zone-search) buscar vale también por el nombre de la zona: el spot entero, sin marcar objetos
@@ -795,8 +895,16 @@ end
 -- El spot de una clave ("mapID:actividad" o "mapID:actividad:padre"), con lo de la comunidad y lo
 -- tuyo juntos, o nil
 function FarmData.Spot(key)
-  for _, s in ipairs(FarmData.Spots()) do
+  local spots = FarmData.Spots()
+  for _, s in ipairs(spots) do
     if s.key == key then return s end
+  end
+  -- (one-spot-per-dungeon) una clave de antes («-209:pickpocket:x», «1449:skinning:devilsaur»)
+  local mapID, act, group = tostring(key):match("^(%-?%d+):(%a+)(.*)$")
+  if not mapID then return nil end
+  local now = mapID .. ":" .. ES.Farm.SpotActivity(mapID, act) .. (tonumber(mapID) < 0 and "" or group)
+  for _, s in ipairs(now ~= key and spots or {}) do
+    if s.key == now then return s end
   end
   return nil
 end
