@@ -208,7 +208,9 @@ test("sin sesión: el botín y el chat no registran ni tocan nada", function()
   local f = CreateFrame("Frame") -- (para que FireEvent conozca los eventos)
   expect(not Farm.Listening(), "escucha sin sesión")
   -- (el cambio de zona sí se escucha siempre: es el aviso de zona de farmeo, FarmUI.CheckZone)
-  for _, e in ipairs({ "LOOT_READY", "LOOT_CLOSED", "CHAT_MSG_LOOT", "CHAT_MSG_MONEY" }) do
+  -- (LOOT_READY sí lo escucha el diario de oro, GoldBook: solo apunta la hora, para que el dinero
+  -- del botín automático rápido no salga en «Otros»; Farm no, ver Farm.Listening)
+  for _, e in ipairs({ "LOOT_CLOSED", "CHAT_MSG_LOOT", "CHAT_MSG_MONEY" }) do
     expect_eq(FireEvent(e, "player"), 0, "marcos que escuchan " .. e)
   end
   Loot({ { LINEN, 1 } }, { money = 15 })

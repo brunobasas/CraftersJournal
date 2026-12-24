@@ -1,5 +1,9 @@
 # Crafter's Journal
 
+## 0.80.9
+
+- **The addon starts keeping your gold history.** From this version it saves on your PC each change in your gold with what it was for, and your Auction House and vendor sales, listings and expired or cancelled auctions. Nothing changes on screen yet: it's for a future feature.
+
 ## 0.80.8
 
 - **Make money: the batch tells you to buy the station.** If a recipe needs a camp station (Tanning Rack, Fermenter, Loom...), it was on the shopping list before you started the batch and disappeared once you started it. The started batch's list and the assistant now ask for one until you've placed it. A batch you've already started doesn't have it: start a new one. (CurseForge)

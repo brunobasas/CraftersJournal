@@ -27,6 +27,15 @@ CraftersJournalDB = {
             out = { repair = 2200, taxi = 300 },   -- cobre gastado por categoría (positivo)
           },
         },
+        -- (add-gold-statement) cada cambio de dinero, para el extracto; 35 días y 2.000 como mucho
+        moves = {
+          { t = 1766570000, d = 95000, c = "ah", g = 1329567,     -- hora Unix, cobre (+/-), categoría, oro después
+            k = "sale", i = 2589, n = 20, nm = "Linen Cloth" },   -- si se supo: tipo (sale, post, vsale, vbuy), objeto
+          { t = 1766570100, d = 185, c = "loot", g = 1329752,
+            z = "Tanaris", x = 5 },                               -- botín y misiones: zona y veces (sumados)
+          { t = 1766570200, d = -2000, c = "mail", g = 1327752,
+            p = "Ana" },                                          -- correo y comercio: con quién
+        },
       },
     },
   },
@@ -37,6 +46,8 @@ CraftersJournalDB = {
 - `gold` puede faltar en un día raro (lo guardado roto se limpia, pero la app no debe fallar). Sin `gold`, la app no sube ese día.
 - Solo los **últimos 120 días**: lo más viejo se borra al entrar y al cambiar de día.
 - La clave de `chars` (`ES:CharKey()`) no debe cambiar: el servidor identifica al personaje por ella (nombre y `realmKey` van como datos).
+- `moves` (add-gold-statement) es para el extracto de Mi oro y de la app: la app lo lee en el PC y **no lo sube**. La versión sigue en 1: una app vieja lo ignora. Σ `d` de un día = ganado − gastado de ese día.
+- (24-12) `z`, `x` y `p` son opcionales: el botín y las misiones seguidos de la misma zona y día van en un solo movimiento con `x` veces (un contador, no una fila por bicho); el correo y el comercio guardan con quién (`p`). Los movimientos viejos no los tienen.
 - Los totales del día son **absolutos**: la app puede subir el mismo día varias veces (el servidor lo sustituye).
 
 ## Categorías
