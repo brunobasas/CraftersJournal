@@ -421,12 +421,12 @@ local function LiveMin(itemID, key)
   for i = 1, n do
     local ok, r = pcall(A.GetItemSearchResultInfo, key, i)
     local price = ok and r and r.buyoutAmount
-    local q = ok and r and (r.quantity or 1) or 1
     local lvl = ok and r and type(r.itemKey) == "table" and tonumber(r.itemKey.itemLevel)
     if mine and lvl and lvl > 0 and lvl ~= mine then
       if price and price > 0 and not r.containsOwnerItem then other = other and math.min(other, lvl) or lvl end
     elseif price and price > 0 and not r.containsOwnerItem then
-      price = price / math.max(1, q)
+      -- (r.quantity son las subastas iguales agrupadas en esa línea; buyoutAmount ya es el precio
+      -- de cada una, como lo leen Auctionator y TSM. GitHub #27: dividirlo daba 1g 63s por 13g 11s)
       if not min or price < min then min = price end
     end
   end

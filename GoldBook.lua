@@ -8,7 +8,8 @@ local _, ES = ...
 --
 --   CraftersJournalDB.goldBook = { v = 1, chars = { [ES:CharKey()] = {
 --     name, realmKey, class, level,
---     days = { ["AAAA-MM-DD"] = { gold = cobre, inc = { [cat] = cobre }, out = { [cat] = cobre } } } } } }
+--     days = { ["AAAA-MM-DD"] = { gold = cobre, inc = { [cat] = cobre }, out = { [cat] = cobre } } },
+--     moves = { ... }, old = { ["AAAA-MM-DD"] = texto con los movimientos viejos sumados } } } }
 --
 -- La categoría sale del contexto, como Accountant Classic: la acción reciente (cobrar
 -- el correo, mandar un correo, reparar todo) o la ventana abierta (o cerrada hace un
@@ -23,12 +24,16 @@ local GoldBook = {}
 ES.GoldBook = GoldBook
 
 GoldBook.VERSION = 1
-GoldBook.KEEP_DAYS = 120  -- días que se guardan
 GoldBook.ACTION_TTL = 5   -- s que vale una acción (cobrar, mandar, reparar) para el siguiente cambio
 GoldBook.WINDOW_GRACE = 2 -- s que una ventana cerrada sigue contando (el dinero llega después)
 GoldBook.LOOT_GRACE = 10  -- s que cuenta el botín tras abrirlo o recoger algo (sin LOOT_CLOSED)
-GoldBook.MOVE_DAYS = 35   -- días de movimientos sueltos (el extracto, add-gold-statement)
-GoldBook.MAX_MOVES = 2000 -- movimientos por personaje como mucho
+-- (gold-history-forever, 26-12) Los días no se borran nunca, ni los personajes que no entran. Los
+-- movimientos sueltos, uno a uno, duran esto; después se suman por día en c.old (Archive.lua)
+GoldBook.MOVE_DAYS = 90   -- días de movimientos sueltos (el extracto, add-gold-statement)
+GoldBook.MAX_MOVES = 5000 -- movimientos sueltos por personaje como mucho
+GoldBook.MAX_ALL_MOVES = 20000 -- y de toda la cuenta (el límite del juego al cargar, ver Archive.lua)
+GoldBook.MOVES_SLACK = 200 -- los que se pasan del tope antes de compactar (no uno a uno)
+GoldBook.COMPACT_STEP = 200 -- movimientos por paso como mucho
 GoldBook.CATEGORIES = { "ah", "mail", "vendor", "repair", "trainer", "taxi", "trade", "loot", "quest", "other" }
 local VALID = {}
 for _, c in ipairs(GoldBook.CATEGORIES) do VALID[c] = true end
@@ -109,20 +114,132 @@ function GoldBook.FixFastLoot()
   return fixed
 end
 
--- Quita los días de más de KEEP_DAYS y lo que no tiene la forma
-function GoldBook.Prune(now)
+local function ItemName(itemID)
+  local name = ES.GetItemData and select(1, ES:GetItemData(itemID))
+  return type(name) == "string" and name:sub(1, 60) or nil
+end
+
+-- (gold-log-truth, Bruno 25-12: cuatro objetos vendidos a la vez salían como uno) Cambia los
+-- movimientos moves[from..to] por uno por objeto: list = { { itemID, unidades, precio } }. Suman lo
+-- mismo al cobre (el redondeo, en el último) y el oro después de cada uno encadena
+local function SplitItems(moves, from, to, kind, list)
+  local first, total = moves[from], 0
+  for k = from, to do total = total + moves[k].d end
+  local t, gold, cat, left = moves[to].t, first.g - first.d, first.c, total
+  for _ = from, to do table.remove(moves, from) end
+  for k, x in ipairs(list) do
+    local d = k == #list and left or math.floor(x[2] * x[3] + 0.5)
+    left, gold = left - d, gold + d
+    table.insert(moves, from + k - 1, { t = t, d = d, c = cat, g = gold, k = kind, i = x[1], n = x[2], nm = ItemName(x[1]) })
+  end
+end
+local function ItemsTotal(list)
+  local s = 0
+  for _, x in ipairs(list) do s = s + x[2] * x[3] end
+  return s
+end
+
+-- Un movimiento a su categoría de verdad, también en los totales de su día (el neto no cambia)
+local function Recategorize(c, m, cat)
+  local day = type(c.days) == "table" and c.days[GoldBook.Day(m.t)]
+  local side = m.d > 0 and "inc" or "out"
+  local by, v = type(day) == "table" and day[side], math.abs(m.d)
+  if type(by) ~= "table" or (by[m.c] or 0) < v then return false end
+  by[m.c] = by[m.c] - v
+  if by[m.c] == 0 then by[m.c] = nil end
+  by[cat] = (by[cat] or 0) + v
+  m.c = cat
+  return true
+end
+
+-- Una vez (root.logFix, gold-log-truth): lo que la 0.80.9 guardó mal, con el libro de ventas (Sales) y
+-- las sesiones de farmeo delante. Solo lo que casa exacto; el neto de cada día no cambia:
+--   · la venta al vendedor que salió como «Correo» (el buzón se quedó abierto), a Vendedor con su objeto;
+--   · varios objetos vendidos a la vez con el nombre de uno, uno por objeto;
+--   · las compras de la subasta, con su objeto;
+--   · el dinero sin remitente que entró como «Correo» farmeando, a Botín (un correo siempre lo lleva)
+function GoldBook.FixLog()
+  local root = GoldBook.Root()
+  if not root or root.logFix then return 0 end
+  root.logFix = 1
+  local fixed = 0
+  local sales = ES.Sales and ES.Sales.Root and ES.Sales.Root()
+  local farm = ES.db.farm
+  for key, c in pairs(root.chars) do
+    local moves = type(c) == "table" and type(c.moves) == "table" and type(c.days) == "table" and c.moves
+    if moves then
+      local sold, buys = {}, {} -- sold[segundo] = ventas al vendedor
+      local book = sales and sales.chars[key]
+      for _, lines in pairs(type(book) == "table" and type(book.days) == "table" and book.days or {}) do
+        for _, l in ipairs(type(lines) == "table" and lines or {}) do
+          if type(l) == "table" and type(l[1]) == "number" and type(l[3]) == "number" and type(l[4]) == "number" and type(l[5]) == "number" then
+            if l[2] == "vsale" then
+              sold[l[1]] = sold[l[1]] or {}
+              table.insert(sold[l[1]], { l[3], l[4], l[5] })
+            elseif l[2] == "buy" then buys[#buys + 1] = l end
+          end
+        end
+      end
+      -- Los objetos seguidos de ese segundo (o uno al lado) que suman lo cobrado
+      local function Run(m)
+        for _, s in ipairs({ 0, 1, -1 }) do
+          local list = sold[m.t + s] or {}
+          for _, x in ipairs(list) do if math.abs(x[2] * x[3] - m.d) < 1 then return { x } end end
+          for a = 1, #list do
+            local run, sum = {}, 0
+            for b = a, #list do
+              run[#run + 1], sum = list[b], sum + list[b][2] * list[b][3]
+              if math.abs(sum - m.d) < #run then return run end
+              if sum > m.d then break end
+            end
+          end
+        end
+      end
+      for k = #moves, 1, -1 do
+        local m = moves[k]
+        if type(m) == "table" and type(m.t) == "number" and type(m.d) == "number" and type(m.g) == "number" and m.d > 0 then
+          if m.c == "vendor" and (not m.k or m.k == "vsale") then
+            local run = Run(m)
+            if run and (#run > 1 or not m.i) then SplitItems(moves, k, k, "vsale", run) fixed = fixed + 1 end
+          elseif m.c == "mail" and not m.p and not m.k then
+            local run = Run(m)
+            if run and Recategorize(c, m, "vendor") then
+              SplitItems(moves, k, k, "vsale", run)
+              fixed = fixed + 1
+            elseif m.d < GoldBook.LOOT_FIX_MAX then
+              for _, s in ipairs(type(farm) == "table" and type(farm.sessions) == "table" and farm.sessions or {}) do
+                if type(s) == "table" and s.char == key and type(s.started) == "number" and type(s.ended) == "number"
+                  and m.t >= s.started and m.t <= s.ended then
+                  if Recategorize(c, m, "loot") then fixed = fixed + 1 end
+                  break
+                end
+              end
+            end
+          end
+        end
+      end
+      table.sort(buys, function(a, b) return a[1] > b[1] end)
+      for _, l in ipairs(buys) do
+        if GoldBook.NoteBuy(l[3], l[4], l[4] * l[5], l[1], c) then fixed = fixed + 1 end
+      end
+    end
+  end
+  return fixed
+end
+
+-- Quita lo que no tiene la forma. Por viejo no se quita nada (gold-history-forever)
+function GoldBook.Prune()
   local root = GoldBook.Root()
   if not root then return end
-  local cutoff = GoldBook.Day((now or time()) - GoldBook.KEEP_DAYS * 86400)
   for key, c in pairs(root.chars) do
+    local old = type(c) == "table" and type(c.old) == "table" and next(c.old) and c.old
+    if type(c) == "table" and not old then c.old = nil end
+    if old and type(c.days) ~= "table" then c.days = {} end
     if type(key) ~= "string" or type(c) ~= "table" or type(c.days) ~= "table" then
       root.chars[key] = nil
     else
-      local any = false
       for d, day in pairs(c.days) do
-        local ok = type(d) == "string" and d:match("^%d%d%d%d%-%d%d%-%d%d$") and type(day) == "table"
-          and (cutoff == nil or d >= cutoff)
-        if ok then
+        if type(d) == "string" and d:match("^%d%d%d%d%-%d%d%-%d%d$") and type(day) == "table" then
           for _, side in ipairs({ "inc", "out" }) do
             if day[side] ~= nil and type(day[side]) ~= "table" then day[side] = nil end
             for cat, v in pairs(day[side] or {}) do
@@ -131,24 +248,77 @@ function GoldBook.Prune(now)
           end
           if day.gold ~= nil and (type(day.gold) ~= "number" or day.gold < 0) then day.gold = nil end
           if day.play ~= nil and (type(day.play) ~= "number" or day.play < 0) then day.play = nil end
-          any = true
         else
           c.days[d] = nil
         end
       end
-      -- Los movimientos (add-gold-statement): MOVE_DAYS y MAX_MOVES; lo roto fuera
       if c.moves ~= nil then
         if type(c.moves) ~= "table" then c.moves = nil else
-          local keep, since = {}, (now or time()) - GoldBook.MOVE_DAYS * 86400
+          local keep = {}
           for _, m in ipairs(c.moves) do
-            if type(m) == "table" and type(m.t) == "number" and m.t >= since and type(m.d) == "number" and m.d ~= 0
+            if type(m) == "table" and type(m.t) == "number" and type(m.d) == "number" and m.d ~= 0
               and VALID[m.c] and type(m.g) == "number" and m.g >= 0 then keep[#keep + 1] = m end
           end
-          for i = 1, #keep - GoldBook.MAX_MOVES do table.remove(keep, 1) end
           c.moves = #keep > 0 and keep or nil
         end
       end
-      if not any then root.chars[key] = nil end
+      if not next(c.days) and not c.moves and not old then root.chars[key] = nil end
+    end
+  end
+end
+
+-- Los movimientos viejos, sumados por día (c.old, Archive.lua). Claves de una fila: categoría, tipo,
+-- objeto, zona, persona y signo; sumas: cobre, unidades y veces. Un paso: hasta COMPACT_STEP movimientos
+-- de un personaje y un día, de más de MOVE_DAYS o que pasan de los topes. Lo que sale de c.moves entra
+-- en c.old en el mismo paso: nunca falta ni está dos veces. true si hizo algo
+GoldBook.OLD_KEYS, GoldBook.OLD_SUMS = 6, 3
+function GoldBook.CompactStep(now)
+  local root = GoldBook.Root()
+  if not root then return false end
+  local since, total = now - GoldBook.MOVE_DAYS * 86400, 0
+  local pick, count, oldest
+  for _, c in pairs(root.chars) do
+    local moves = type(c) == "table" and type(c.moves) == "table" and c.moves
+    local first = moves and moves[1]
+    if type(first) == "table" and type(first.t) == "number" then
+      total = total + #moves
+      if not pick and (first.t < since or #moves > GoldBook.MAX_MOVES) then pick, count = c, #moves - GoldBook.MAX_MOVES end
+      if not oldest or first.t < oldest.moves[1].t then oldest = c end
+    end
+  end
+  if not pick and total > GoldBook.MAX_ALL_MOVES then pick, count = oldest, total - GoldBook.MAX_ALL_MOVES end
+  if not pick then return false end
+  local moves, day, adds, n = pick.moves, GoldBook.Day(pick.moves[1].t), {}, 0
+  while n < GoldBook.COMPACT_STEP and n < #moves do
+    local m = moves[n + 1]
+    if type(m) == "table" and type(m.t) == "number" then
+      if (m.t >= since and n >= count) or GoldBook.Day(m.t) ~= day then break end
+      if type(m.d) == "number" and VALID[m.c] then
+        adds[#adds + 1] = { ES.Archive.Key(m.c, m.k, m.i, m.z, m.p, m.d > 0 and "+" or "-"), math.abs(m.d), m.n, tonumber(m.x) or 1 }
+      end
+    end
+    n = n + 1
+  end
+  local old = type(pick.old) == "table" and pick.old or {}
+  local text = ES.Archive.Merge(old[day], GoldBook.OLD_KEYS, GoldBook.OLD_SUMS, adds)
+  local size = #moves
+  if text ~= "" then old[day], pick.old = text, old end
+  for i = 1, size do moves[i] = moves[i + n] end
+  return true
+end
+
+-- Los movimientos sumados de `from` a `to` (AAAA-MM-DD, incluidos) de los personajes que se miran:
+-- fn({ day, key, name, c, k, i, z, p, d (con signo), n, x })
+function GoldBook.EachOld(from, to, fn)
+  local root = GoldBook.Root()
+  for key, c in pairs(GoldBook.Scoped(root and root.chars)) do
+    for d, text in pairs(type(c) == "table" and type(c.old) == "table" and c.old or {}) do
+      if d >= from and d <= to then
+        ES.Archive.Each(text, GoldBook.OLD_KEYS, function(f)
+          fn({ day = d, key = key, name = c.name, c = f[1], k = f[2], i = tonumber(f[3]), z = f[4], p = f[5],
+            d = f[6] == "-" and -f[7] or f[7], n = f[8], x = f[9] })
+        end)
+      end
     end
   end
 end
@@ -183,7 +353,7 @@ local function Today(c)
   if type(day) ~= "table" then
     day = {}
     c.days[d] = day
-    if GoldBook.prunedFor ~= d then GoldBook.prunedFor = d GoldBook.Prune() end
+    if GoldBook.prunedFor ~= d then GoldBook.prunedFor = d GoldBook.Prune() ES.Archive.Start(ES.Archive.START_DELAY) end
   end
   return day
 end
@@ -287,13 +457,56 @@ function GoldBook.AddMove(c, delta, cat, gold, person)
   end
   local m = { t = now, d = delta, c = cat, g = gold, z = zone }
   if type(person) == "string" and person ~= "" then m.p = person:sub(1, 40) end
-  if pending and Now() - pending.t <= GoldBook.ACTION_TTL and Fits(pending, delta, cat) then
+  if pending and not pending.list and Now() - pending.t <= GoldBook.ACTION_TTL and Fits(pending, delta, cat) then
     Stamp(m, pending)
     pending = nil
   end
   c.moves[#c.moves + 1] = m
-  if #c.moves > GoldBook.MAX_MOVES then table.remove(c.moves, 1) end
-  return m
+  if pending and pending.list and not m.i and Now() - pending.t <= GoldBook.ACTION_TTL and Fits(pending, delta, cat)
+    and math.abs(ItemsTotal(pending.list) - delta) <= #pending.list then
+    SplitItems(c.moves, #c.moves, #c.moves, pending.k, pending.list)
+    pending = nil
+  end
+  if #c.moves > GoldBook.MAX_MOVES + GoldBook.MOVES_SLACK then ES.Archive.Start() end
+  return c.moves[#c.moves]
+end
+
+local function MyChar()
+  local key = ES.CharKey and ES:CharKey()
+  local root = key and GoldBook.Root()
+  local c = root and root.chars[key]
+  return type(c) == "table" and type(c.moves) == "table" and c or nil
+end
+
+-- Varios objetos vendidos al vendedor en un mismo aviso (Sales): list = { { itemID, unidades, precio } }.
+-- Los últimos movimientos sin objeto que suman lo cobrado, o el siguiente si el dinero no ha llegado
+function GoldBook.NoteMany(kind, list)
+  if kind ~= "vsale" then return end
+  local c = MyChar()
+  local moves, want, got = c and c.moves or {}, ItemsTotal(list), 0
+  for k = #moves, math.max(1, #moves - 19), -1 do
+    local m = moves[k]
+    if m.i or m.c ~= "vendor" or m.d <= 0 or time() - m.t > 3 then break end
+    got = got + m.d
+    if math.abs(got - want) <= #list then SplitItems(moves, k, #moves, kind, list) return end
+    if got > want then break end
+  end
+  pending = { k = kind, list = list, t = Now() }
+end
+
+-- Lo comprado en la subasta, al recogerlo del correo: el pago de ese importe exacto dice su objeto
+-- (el más reciente de antes de que llegara el correo, t)
+function GoldBook.NoteBuy(itemID, units, total, t, c)
+  c = c or MyChar()
+  local moves = c and c.moves or {}
+  for k = #moves, 1, -1 do
+    local m = moves[k]
+    if type(m) == "table" and m.c == "ah" and m.d == -total and not m.i and not m.k and m.t <= t + 120 then
+      Stamp(m, { k = "buy", i = itemID, n = units, nm = ItemName(itemID) })
+      return true
+    end
+  end
+  return false
 end
 
 -- Sales.Add dice qué objeto va con el dinero: al último movimiento si es de hace un momento y sin
@@ -304,8 +517,7 @@ end
 -- movimientos por lo que costó cada uno
 function GoldBook.Note(kind, itemID, units, unit)
   if not (IN_KINDS[kind] or OUT_KINDS[kind]) or type(itemID) ~= "number" then return end
-  local name = ES.GetItemData and select(1, ES:GetItemData(itemID))
-  local note = { k = kind, i = itemID, n = units, nm = type(name) == "string" and name:sub(1, 60) or nil, t = Now() }
+  local note = { k = kind, i = itemID, n = units, nm = ItemName(itemID), t = Now() }
   local key = ES.CharKey and ES:CharKey()
   local root = key and GoldBook.Root()
   local c = root and root.chars[key]
@@ -314,6 +526,12 @@ function GoldBook.Note(kind, itemID, units, unit)
   -- (hacia atrás solo lo del vendedor: el depósito y el correo avisan antes del dinero, y un anuncio justo
   -- tras una compra en la subasta marcaba la compra como depósito; auditoría al azar, 24-12)
   local back = kind == "vbuy" or kind == "vsale"
+  -- (gold-log-truth: el importe exacto de una venta al vendedor que cayó en otra ventana es del vendedor)
+  if back and mv and mv.c ~= "vendor" and not mv.i and not mv.k and not mv.p and not mv.x and time() - mv.t <= 2
+    and type(units) == "number" and unit and mv.d == (kind == "vsale" and 1 or -1) * math.floor(units * unit + 0.5) then
+    Recategorize(c, mv, "vendor")
+    mv.z = nil
+  end
   if back and mv and not mv.i and time() - mv.t <= 2 and Fits(note, mv.d, mv.c) then
     if unit and unit > 0 and type(units) == "number" then
       -- los movimientos sin objeto de hace un momento, del más nuevo hacia atrás, hasta sumar las unidades
@@ -781,6 +999,23 @@ local CLOSE = {
 }
 GoldBook.OPEN, GoldBook.CLOSE = OPEN, CLOSE
 
+-- (gold-log-truth, Bruno 25-12) El juego no siempre avisa de que una ventana se cerró: con el buzón
+-- «abierto», el dinero de los bichos de Zul'Farrak y una venta salían como Correo. Abrir otra, despojar a
+-- una criatura o una pantalla de carga las cierra, sin la gracia de recién cerrada. El comercio con otro
+-- jugador sí está abierto a la vez que otras
+local function CloseStale(except)
+  for w, s in pairs(windows) do
+    if s == true and w ~= except and (w ~= "trade" or except == nil) then windows[w] = false end
+  end
+end
+-- ¿El botín es de un objeto de las bolsas (una almeja, una caja)? Se abre sin alejarse de la ventana
+local function BagLoot()
+  if not GetLootSourceInfo then return false end
+  local ok, guid = pcall(GetLootSourceInfo, 1)
+  if not ok or type(guid) ~= "string" or (ES.Ledger and ES.Ledger.Readable and not ES.Ledger.Readable(guid)) then return false end
+  return guid:sub(1, 5) == "Item-"
+end
+
 do
   local f = CreateFrame("Frame")
   ES.SafeRegister(f, "PLAYER_ENTERING_WORLD")
@@ -800,15 +1035,18 @@ do
       GoldBook.Record(false)
     elseif event == "PLAYER_ENTERING_WORLD" then
       GoldBook.Install()
-      if GoldBook.prunedFor == nil then GoldBook.prunedFor = GoldBook.Day() GoldBook.Prune() GoldBook.FixFastLoot() end
+      if GoldBook.prunedFor == nil then GoldBook.prunedFor = GoldBook.Day() GoldBook.Prune() GoldBook.FixFastLoot() GoldBook.FixLog() end
+      CloseStale()
       GoldBook.Record(true)
       GoldBook.TickPlay()
     elseif event == "PLAYER_LOGOUT" then
       GoldBook.TickPlay()
     elseif OPEN[event] then
+      if event ~= "TRADE_SHOW" then CloseStale(OPEN[event]) end
       windows[OPEN[event]] = true
       if event == "TRADE_SHOW" then GoldBook.tradeWith = UnitName and UnitName("NPC") or nil end
     elseif CLOSE[event] then
+      if (event == "LOOT_READY" or event == "LOOT_OPENED") and not BagLoot() then CloseStale("loot") end
       -- (QUEST_FINISHED también llega al cerrar sin entregar: da igual, solo es la gracia)
       windows[CLOSE[event]] = Now()
     end

@@ -1336,7 +1336,7 @@ local function StyleListRow(row, spot)
   local zone = Farm.ZoneName(spot.mapID, spot.own and spot.own.zone)
   row.name:SetText(spot.groupName and (zone .. GREY .. ES.SEP .. ES:NpcLabel(spot.groupName) .. "|r") or zone)
   -- (farm-card-text-fit) sin «…»: si no cabe, la zona sola (el padre está en el tooltip y en el detalle)
-  local room = ES.UI.LIST_WIDTH - FarmUI.LIST_NAME_X - FarmUI.LIST_NAME_RIGHT
+  local room = ES.UI.WideWidth() - FarmUI.LIST_NAME_X - FarmUI.LIST_NAME_RIGHT
   if spot.groupName and FarmUI.TextWidth(row.name) > room then row.name:SetText(zone) end
   -- Una sola etiqueta, como la insignia de la tarjeta; si no, el nivel (solo si no llega a 60)
   local badge = FarmUI.CardBadge(spot)
@@ -1708,7 +1708,7 @@ local function PlaceSpots(page, force)
       f.index = i
       f:ClearAllPoints()
       local r = math.floor((i - 1) / w.cols)
-      f:SetPoint("TOPLEFT", (i - 1) % w.cols * (CARD_W + w.gapX), -(BAR_H + 8 + r * w.step))
+      f:SetPoint("TOPLEFT", w.left + (i - 1) % w.cols * (CARD_W + w.gapX), -(BAR_H + 8 + r * w.step))
       if w.asList then f:SetWidth(w.width) else f:SetHeight(w.cardH) end
       -- (clic: su vista de detalle)
       f.onClick = function(self) FarmUI.OpenDetail(self.spot.key) end
@@ -1736,7 +1736,9 @@ end
 -- counts: cuántas tarjetas tiene cada vista (con el filtro), para sus botones
 local function RenderDash(page, spots, counts)
   local dash = page.dash or CreateDash(page)
-  local width = ES.UI.LIST_WIDTH
+  local width = ES.UI.WideWidth() -- (la ventana se ensancha: más tarjetas por fila)
+  dash:SetWidth(width)
+  dash.empty:SetWidth(width)
   local mine = view.mode == "mine"
   dash.spots.text:SetText(string.format(L["Spots de farmeo (%d)"], counts.spots))
   dash.mine.text:SetText(string.format(L["Mis farmeos (%d)"], counts.mine))
@@ -1780,9 +1782,11 @@ local function RenderDash(page, spots, counts)
   dash.views.list.icon:SetVertexColor(asList and 1 or 0.55, asList and 0.82 or 0.55, asList and 0.25 or 0.55)
   dash.views.grid.icon:SetVertexColor(asList and 0.55 or 1, asList and 0.55 or 0.82, asList and 0.55 or 0.25)
   local cols = math.max(1, math.floor((width + CARD_GAP) / (CARD_W + CARD_GAP)))
-  local gapX = cols > 1 and (width - cols * CARD_W) / (cols - 1) or 0
+  -- (lo que sobra, entre las tarjetas; si es mucho, a los dos lados y no un hueco entre ellas)
+  local gapX = cols > 1 and math.min(CARD_GAP * 2, (width - cols * CARD_W) / (cols - 1)) or 0
+  local left = math.floor((width - cols * CARD_W - (cols - 1) * gapX) / 2)
   local cardH = FarmUI.CardHeight(spots)
-  dash.window = { spots = spots, asList = asList, cols = asList and 1 or cols, gapX = gapX, width = width, cardH = cardH,
+  dash.window = { spots = spots, asList = asList, cols = asList and 1 or cols, gapX = gapX, left = asList and 0 or left, width = width, cardH = cardH,
     step = asList and (LIST_ROW_H + LIST_ROW_GAP) or (cardH + CARD_GAP) }
   dash.shownRows = asList and #spots or 0 -- (las filas de la lista, se vean o no)
   local height
@@ -2560,7 +2564,7 @@ local function CreateDetail(page)
   d.runRows, d.runHead = {}, {}
   d.listHost = CreateFrame("Frame", nil, d)
   d.listHost:SetSize(W, 1)
-  d.listView = { content = d.listHost, rows = {} }
+  d.listView = { content = d.listHost, rows = {}, wide = true }
   page.detail = d
   return d
 end
@@ -2779,7 +2783,7 @@ end
 local function PaintFigures(d, model)
   local fg, s = model.figures, model.samples
   local top = HEAD_H + 10
-  local colW = ES.UI.LIST_WIDTH - d.figX - 4
+  local colW = ES.UI.WideWidth() - d.figX - 4
   d.tileAvg:Hide()
   for _, t in ipairs(d.smallTiles) do t:Hide() end
   if fg.perHour then
@@ -2992,7 +2996,7 @@ end
 -- y los objetos que faltan por cargar
 local function PaintLoot(d, model, top)
   local p = d.lootPanel
-  local W = ES.UI.LIST_WIDTH
+  local W = ES.UI.WideWidth()
   p:SetWidth(W)
   p.width = W
   p:ClearAllPoints()
@@ -3404,7 +3408,7 @@ local function PaintRuns(d, model, y, pending)
   PlaceDelete(d, r, box, "TOPRIGHT", -8, -5)
   d.runInfo:SetText(FarmUI.RunInfo(r))
   -- La tabla: cabecera y una fila por objeto, con las cifras donde las de «Lo que cae»
-  local rw = ES.UI.LIST_WIDTH - 8
+  local rw = ES.UI.WideWidth() - 8
   local cols = FarmUI.RunCols(rw)
   local inner = 30
   local head = DetailRow(box, d.runHead, 1)
@@ -3559,6 +3563,12 @@ end
 local function RenderDetail(page, model)
   local d = page.detail or CreateDetail(page)
   d.model = model
+  -- (al ancho de la ventana: el mapa mide lo mismo; las cifras y las tablas, lo que quede)
+  local W = ES.UI.WideWidth()
+  d:SetWidth(W)
+  d.runBox:SetWidth(W)
+  d.runBar:SetWidth(W)
+  d.noteView.width = W - d.figX
   FarmUI.PaintDetailHead(d, model)
   -- (los farmeos, antes del mapa y de las cifras: el mapa enseña las muertes del farmeo del
   -- visor, farm-run-kill-map; las casillas usan el mejor y «Lo normal»)
@@ -3571,7 +3581,7 @@ local function RenderDetail(page, model)
   -- mapa, las criaturas. La tabla ya no va aquí: a todo el ancho, debajo
   local mapBottom = HEAD_H + 8 + MAP_H + 8
   local colY = figH
-  local colW = ES.UI.LIST_WIDTH - d.figX - 4
+  local colW = ES.UI.WideWidth() - d.figX - 4
   local mobsInCol = colY + 8 + FarmUI.MobPanelHeight(model) <= mapBottom
   if mobsInCol then colY = PaintMobs(d, model, d.figX, colY + 8, colW, true) end
   local y = math.max(mapBottom, colY) + 14
@@ -3588,7 +3598,7 @@ local function RenderDetail(page, model)
     d.runBox:Hide()
     d.runDelete:Hide()
   end
-  if not mobsInCol then y = PaintMobs(d, model, 0, y + 14, ES.UI.LIST_WIDTH, false) end
+  if not mobsInCol then y = PaintMobs(d, model, 0, y + 14, ES.UI.WideWidth(), false) end
   -- Tus sesiones allí
   local lines = {}
   -- (lo tuyo solo: ya están en el visor, con «Borrar»; farm-mine-like-spots)
@@ -3710,7 +3720,7 @@ RenderFarmNow = function(page)
     height, pending = RenderDash(page, spots, counts)
     page.dash:Show()
   end
-  page.content:SetWidth(ES.UI.LIST_WIDTH)
+  page.content:SetWidth(ES.UI.WideWidth())
   page.contentHeight = math.max(1, height)
   page.content:SetHeight(page.contentHeight)
   if page.listScroll.UpdateScrollChildRect then page.listScroll:UpdateScrollChildRect() end

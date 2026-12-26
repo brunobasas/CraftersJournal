@@ -4113,6 +4113,33 @@ test("tarjeta: la línea de las actividades no se corta, quita lo que ya se ve e
   expect(not row.name:GetText():find("Mastiff", 1, true), "el farmeo padre no cabe: la zona sola (%s)", row.name:GetText())
 end)
 
+-- (stretch-main-window) Con la ventana ensanchada, más tarjetas por fila, y el detalle, a todo el ancho
+test("ventana ensanchada: más tarjetas por fila, centradas, y las tablas del detalle hasta el borde", function()
+  Prices()
+  ShortFarm({})
+  OpenPage("farm")
+  local main = ES:GetMainFrame()
+  local page = main.pages.farm
+  ES.db.farmView = nil
+  ES:RenderFarm()
+  local w = page.dash.window
+  expect_eq(w.cols, 3, "tarjetas por fila con el ancho normal")
+  expect_eq(w.left, 0, "pegadas a la izquierda")
+  local W = ES.UI.LIST_WIDTH
+  for extra = 0, 900, 50 do
+    main.GetWidth = function() return 840 + extra end
+    ES:RenderFarm()
+    w = page.dash.window
+    local used = w.cols * FarmUI.CARD_W + (w.cols - 1) * w.gapX
+    expect(w.left >= 0 and w.left + used <= W + extra + 0.01, "se salen con %d más: %s + %s", extra, w.left, used)
+    expect(w.gapX >= 10 and w.gapX <= 28, "hueco de %s entre tarjetas con %d más", w.gapX, extra)
+  end
+  expect_eq(w.cols, 6, "tarjetas por fila con 900 más")
+  FarmUI.OpenDetail(FarmUI.Spots()[1].key)
+  expect_eq(page.detail.lootPanel.width, W + 900, "la tabla del detalle")
+  expect_eq(rawget(page.content, "_width"), W + 900, "el contenido")
+end)
+
 -- (farm-list-icons-only, Bruno 12-23: «ya salen los iconos… es redundante») En la fila, la zona sin el
 -- texto de las actividades; sus iconos, todos; y en gris, el farmeo padre si cabe
 test("modo lista: sin el texto de las actividades, con todos sus iconos", function()

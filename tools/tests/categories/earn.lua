@@ -11,7 +11,7 @@ local function SetPrice(itemID, price, qty)
 end
 
 local function Ideas()
-  ES.db.earnMinProfit = 1 -- (todas las que dejan algo: la prueba es de las cuentas, no del mínimo)
+  ES.db.earnMinProfit, ES.db.earnMinPct = 1, 0 -- (todas las que dejan algo: la prueba es de las cuentas, no del mínimo)
   ES.Earn:Clear()
   return ES.Earn:Ideas()
 end
@@ -130,11 +130,10 @@ test("lote desde cero: lo que llevas en las bolsas no cuenta (Bruno 21-12)", fun
   BAGS[kit] = nil
 end, { state = "full" })
 
--- (earn-gold-minimum) Dos jugadores, 20-12: «40 pociones para ganar 20s», «¿no hay los
--- mínimos de precio de antes?». El mínimo es lo que deja la línea entera, en oro (fuera el
--- %). El Light Armor Kit con Light Leather a 10s y el kit a 11s50: sale con un mínimo por
--- debajo de lo que deja su línea y no por encima, y ninguna línea del lote deja menos
-test("mínimo en oro por receta: la línea sale si deja eso entre todas sus fabricaciones", function()
+-- (earn-worth-crafting) El mínimo en oro es lo que deja cada fabricación, no la línea entera (Bruno
+-- 25-12: 111 fabricaciones para ganar 15g). El Light Armor Kit con Light Leather a 10s y el kit a
+-- 11s50: sale con un mínimo por debajo de lo que deja cada uno y no por encima
+test("mínimo en oro por fabricación: la línea sale si cada una deja eso, no si lo dejan todas juntas", function()
   SetPrice(2318, 1000, 500)
   SetPrice(2934, 100000, 500) -- Ruined Leather Scraps (caras: la piel se compra)
   local kit = ES.Data.Leatherworking.recipes[2152].out[1]
@@ -143,15 +142,16 @@ test("mínimo en oro por receta: la línea sale si deja eso entre todas sus fabr
   local function Find(list)
     for _, i in ipairs(list) do if i.e.id == 2152 then return i end end
   end
-  ES.db.earnMinProfit = 0
+  ES.db.earnMinProfit, ES.db.earnMinPct = 0, 0
   ES.Earn:Clear()
   local res = ES.Earn:Ideas()
   local idea = Find(res.ideas)
   expect(idea, "sin mínimo no sale el kit: la prueba no prueba nada")
   if not idea then return end
   expect_eq(res.minText, "", "sin mínimo, sin texto")
-  local value = ES.Earn.LineValue(idea)
-  note("la línea del kit deja %.0f en %d fabricaciones", value, idea.crafts or 0)
+  expect((idea.crafts or 0) > 1, "con una sola fabricación la prueba no prueba nada")
+  local value = ES.Earn.LineValue(idea) / math.max(1, (idea.crafts or 0) + (idea.made or 0))
+  note("cada kit deja %.0f, en %d fabricaciones", value, idea.crafts or 0)
   ES.db.earnMinProfit = math.floor(value)
   ES.Earn:Clear()
   res = ES.Earn:Ideas()
@@ -163,28 +163,42 @@ test("mínimo en oro por receta: la línea sale si deja eso entre todas sus fabr
   expect(not Find(res.ideas), "con un mínimo de %d sale el kit, que deja %.0f", ES.db.earnMinProfit, value)
   for _, list in ipairs({ res.batch, res.vendor }) do
     for _, i in ipairs(list) do
-      expect(i.custom or ES.Earn.LineValue(i) >= ES.db.earnMinProfit, "%s deja menos que el mínimo", tostring(i.e.recipe.name))
+      expect(i.custom or ES.Earn.MeetsMin(i), "%s deja menos que el mínimo", tostring(i.e.recipe.name))
     end
   end
-  -- (el margen de cada fabricación es fijo: ya no lo cambia el jugador)
-  expect(ES.Earn.MinMode == nil and ES.Earn.MinPct == nil, "sigue el mínimo en %")
-  ES.db.earnMinProfit = nil
+  -- El retorno mínimo: por debajo de lo que deja sobre lo que cuesta, sale; por encima, no
+  local pct = math.floor(value / (idea.lotInvest / ((idea.crafts or 0) + (idea.made or 0))) * 100)
+  expect(pct >= 1, "el kit no llega al 1%%: la prueba no prueba nada")
+  ES.db.earnMinProfit, ES.db.earnMinPct = 0, pct
+  ES.Earn:Clear()
+  res = ES.Earn:Ideas()
+  expect(Find(res.batch), "deja un %d%% y con ese retorno mínimo no sale", pct)
+  expect_eq(res.minText, pct .. "%", "el retorno mínimo como texto")
+  ES.db.earnMinPct = pct + 1
+  ES.Earn:Clear()
+  expect(not Find(ES.Earn:Ideas().ideas), "deja un %d%% y sale con un retorno mínimo del %d%%", pct, pct + 1)
+  ES.db.earnMinProfit, ES.db.earnMinPct = nil, nil
   ES.Earn:Clear()
 end, { state = "full" })
 
 -- Bruno 16-12: un solo control en la cabecera, junto a «Invertir como mucho»; 20-12: en oro
 -- (10s por defecto desde el 21-12, como hasta la 0.79.1)
-test("beneficio mínimo por receta: un solo deslizador en oro en la cabecera (10s por defecto)", function()
+-- 25-12: vuelve el del retorno, al lado (earn-worth-crafting)
+test("los dos mínimos en la cabecera: oro por fabricación (10s) y retorno (15%), cada uno con su deslizador", function()
   OpenPage("money")
   local page = ES.earnPage
   local saved = ES.db.earnMinProfit
-  ES.db.earnMinProfit = nil
+  ES.db.earnMinProfit, ES.db.earnMinPct = nil, nil
   ES.Earn:Clear()
   ES:RenderEarn()
   expect_eq(ES.Earn.MinLineProfit(), 1000, "por defecto, 10s")
+  expect_eq(ES.Earn.MinReturn(), 15, "por defecto, 15%")
+  expect(page.returnBox and page.returnBox:IsShown() and page.returnSlider, "no está el deslizador del retorno")
+  expect_eq(page.returnBox.title:GetText(), ES.L["Retorno mínimo"], "rótulo del retorno")
+  expect_eq(page.returnBox.value:GetText(), "15%", "no enseña el 15% por defecto")
   expect(page.minBox and page.minBox:IsShown() and page.minSlider, "no está el deslizador en la cabecera")
   expect(page.minMode == nil, "sigue el botón g / %")
-  expect_eq(page.minBox.title:GetText(), ES.L["Beneficio mínimo por receta"], "rótulo")
+  expect_eq(page.minBox.title:GetText(), ES.L["Beneficio mínimo por fabricación"], "rótulo")
   expect_eq(page.minBox.value:GetText(), ES.Money(1000), "no enseña los 10s por defecto")
   for _, o in ipairs(ES.OPTIONS) do expect(o.key ~= "earnMinPct" and o.key ~= "earnMinProfit", "el mínimo sigue también en Opciones") end
   -- En dos pisos (Bruno 16-12: «no cabe todo»): el deslizador debajo del tope, y la línea
@@ -202,6 +216,21 @@ test("beneficio mínimo por receta: un solo deslizador en oro en la cabecera (10
   local chips = 0
   for _, b in ipairs(cap.quick.buttons) do chips = chips + (b._width or 0) end
   expect(6 + (page.budgetBox._width or 0) + 6 + 13 + 10 + chips + 2 <= (cap._width or 0), "los botones no caben en la columna de la derecha (%s)", tostring(cap._width))
+  -- (los dos caben uno al lado del otro en la columna)
+  local ret = Anchor(page.returnBox, "TOPLEFT")
+  expect(ret and ret[2] == cap and ret[4] >= (page.minBox._width or 0), "los dos deslizadores se pisan")
+  expect(ret and ret[4] + (page.returnBox._width or 0) <= (cap._width or 0), "el del retorno se sale de la columna")
+  -- El retorno, a 30%
+  local r30
+  for i, v in ipairs(ES.Earn.MIN_RETURN_STEPS) do if v == 30 then r30 = i end end
+  page.returnSlider._scripts.OnValueChanged(page.returnSlider, r30)
+  expect_eq(page.returnBox.value:GetText(), "30%", "al moverlo no cambia el valor")
+  RunTimers(1)
+  expect_eq(ES.Earn.MinReturn(), 30, "el deslizador del retorno no cuenta")
+  page.returnSlider._scripts.OnValueChanged(page.returnSlider, 1)
+  RunTimers(1)
+  expect_eq(ES.Earn.MinReturn(), 0, "el primer escalón no es sin mínimo")
+  ES.db.earnMinPct = nil
   -- Moverlo a 5g
   local steps, i5 = ES.Earn.MIN_LINE_STEPS
   for i, v in ipairs(steps) do if v == 50000 then i5 = i end end
@@ -209,10 +238,10 @@ test("beneficio mínimo por receta: un solo deslizador en oro en la cabecera (10
   expect_eq(page.minBox.value:GetText(), ES.Money(50000), "al moverlo no cambia el valor")
   RunTimers(1)
   expect_eq(ES.Earn.MinLineProfit(), 50000, "el deslizador no cuenta")
-  -- De 0 a 20g, con 1s para los topes pequeños; el 0 se lee «Sin mínimo»
+  -- De 0 a 10g, con 1s para los topes pequeños; el 0 se lee «Sin mínimo»
   expect_eq(steps[1], 0, "no empieza en 0")
   expect_eq(steps[2], 100, "sin escalón de 1s")
-  expect_eq(steps[#steps], 200000, "no llega a 20g")
+  expect_eq(steps[#steps], 100000, "no llega a 10g")
   -- La rueda: un escalón
   page.minSlider._scripts.OnMouseWheel(page.minSlider, -1)
   page.minSlider._scripts.OnValueChanged(page.minSlider, page.minSlider:GetValue()) -- (el juego lo avisa solo)
@@ -225,7 +254,7 @@ test("beneficio mínimo por receta: un solo deslizador en oro en la cabecera (10
   -- Con el lote empezado no sale (como la caja del tope)
   ES.Earn.StartBatch()
   ES:RenderEarn()
-  expect(not page.minBox:IsShown(), "con el lote empezado sigue el deslizador")
+  expect(not page.minBox:IsShown() and not page.returnBox:IsShown(), "con el lote empezado siguen los deslizadores")
   ES.Earn.StopBatch()
   ES.db.earnMinProfit = saved
   ES.Earn:Clear()
@@ -330,7 +359,7 @@ end, { state = "full" })
 
 -- Materiales que llevas y no usas: qué objetos salen (por número)
 local function LeftoverIDs()
-  ES.db.earnMinProfit = 1
+  ES.db.earnMinProfit, ES.db.earnMinPct = 1, 0
   local set = {}
   for _, it in ipairs((ES.Earn:Leftovers())) do set[it.itemID] = true end
   return set
@@ -356,7 +385,7 @@ test("materiales que no usas: el mínimo en oro", function()
   local function Has()
     for _, it in ipairs((ES.Earn:Leftovers())) do if it.itemID == POWDER then return it end end
   end
-  ES.db.earnMinProfit = 1
+  ES.db.earnMinProfit, ES.db.earnMinPct = 1, 0
   local it = Has()
   expect(it, "Solid Blasting Powder no sale con un mínimo de 1c: la prueba no prueba nada")
   if not it then return end
@@ -367,7 +396,7 @@ end, { state = "full" })
 test("materiales que no usas: quitar uno con la X y recuperarlo con la fila del final", function()
   local POWDER = 10505
   BAGS[POWDER] = 20
-  ES.db.earnMinProfit = 1
+  ES.db.earnMinProfit, ES.db.earnMinPct = 1, 0
   OpenPage("money")
   -- Las filas pintadas (las que se ven)
   local function Find(pred)
@@ -538,7 +567,7 @@ local function Digest(res)
 end
 
 local function OpenMoney()
-  ES.db.earnMinProfit = 1 -- (todas las que dejan algo)
+  ES.db.earnMinProfit, ES.db.earnMinPct = 1, 0 -- (todas las que dejan algo)
   OpenPage("money")
   return ES.Earn:Ideas()
 end
@@ -996,6 +1025,15 @@ test("el lote termina al fabricarlo todo y quitarlo de las bolsas", function()
       expect(tostring(cell.gold:GetText()):find(ES.Money(last.profit), 1, true), "el día de hoy no dice el beneficio: %s", tostring(cell.gold:GetText()))
     end
     expect_eq(cal.month.days, 1, "días con lote en el mes")
+    -- (stretch-main-window) Al estirar la ventana, las casillas se reparten el alto nuevo
+    local calH = 400
+    cal.GetHeight = function() return calH end
+    local function LastRowY() local pts = cal.cells[42]._points return -pts[#pts][5] end
+    cal:GetScript("OnSizeChanged")(cal)
+    local before = LastRowY()
+    calH = 800
+    cal:GetScript("OnSizeChanged")(cal)
+    expect(LastRowY() > before * 1.5, "el calendario no crece con la ventana: %s y %s", before, LastRowY())
     page.calButton._scripts.OnClick(page.calButton)
     ES:RenderEarn()
     expect(not cal:IsShown() and page.list:IsShown(), "clic otra vez no vuelve a la lista")
@@ -1231,7 +1269,7 @@ end)
 -- que cambiaba la pestaña (- / +). Las dos tienen que decir lo mismo, en el mismo orden
 test("las dos ventanas de Ganar dinero enseñan el mismo lote, también al fabricar y con - / +", function()
   local kit = KitBatch()
-  ES.db.earnMinProfit = 1
+  ES.db.earnMinProfit, ES.db.earnMinPct = 1, 0
   local L = ES.L
   local function Plain(t)
     return (tostring(t or ""):gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", ""):gsub("|T[^|]*|t", ""))
@@ -1391,7 +1429,7 @@ test("evitada solo por TSM: la fila dice el motivo, no el veredicto (Discord)", 
   local saved = M.TSMDemand
   M.TSMDemand = function(self, itemID) if itemID == kit then return { rate = 0.01, sold = 0.2 } end return saved(self, itemID) end
   local ok, err = pcall(function()
-    ES.db.earnMinProfit = 1
+    ES.db.earnMinProfit, ES.db.earnMinPct = 1, 0
     ES.Earn:Clear()
     local res = ES.Earn:Ideas()
     local idea
@@ -1426,7 +1464,7 @@ test("«alertas dicen evitar»: el + la mete en el lote y el - la devuelve (Brun
   local saved = M.TSMDemand
   M.TSMDemand = function(self, itemID) if itemID == kit then return { rate = 0.01, sold = 0.2 } end return saved(self, itemID) end
   local ok, err = pcall(function()
-    ES.db.earnMinProfit = 1
+    ES.db.earnMinProfit, ES.db.earnMinPct = 1, 0
     ES.db.earnQty = nil
     ES.Earn:Clear()
     local function Find(list) for _, i in ipairs(list) do if i.e.itemID == kit then return i end end end
@@ -1551,16 +1589,16 @@ test("con la profesión abierta, el tooltip dice por qué una receta no sale en 
   local savedOpen = Craft.ProfessionOpen
   local function Why() return ES.Earn.WhyText(kit) or "" end
   local ok, err = pcall(function()
-    ES.db.earnMinProfit = 1
+    ES.db.earnMinProfit, ES.db.earnMinPct = 1, 0
     ES.Earn:Clear()
     expect(Why():find(L["En el lote de hoy: %d× (%s)."]:match("^[^:]+"), 1, true), "en el lote: %s", Why())
     -- No llega al mínimo
     ES.db.earnMinProfit = 200000
     ES.Earn:Clear()
-    expect(Why():find(L["No llega a tu mínimo: deja %s y pides %s."]:match("^[^:]+"), 1, true) and Why():find(ES.Money(200000), 1, true),
+    expect(Why():find(L["Deja %s (%s) por fabricación y pides %s (%s): no entra en el lote."]:match("^%S+"), 1, true) and Why():find(ES.Money(200000), 1, true),
       "por debajo del mínimo: %s", Why())
     -- Sin beneficio
-    ES.db.earnMinProfit = 1
+    ES.db.earnMinProfit, ES.db.earnMinPct = 1, 0
     SetPrice(kit, 20, 40)
     ES.Earn:Clear()
     expect_eq(Why(), L["No da beneficio al precio habitual de 24 h."], "a 20c el kit")
@@ -1587,26 +1625,23 @@ test("con la profesión abierta, el tooltip dice por qué una receta no sale en 
   if not ok then error(err, 0) end
 end, { state = "full" })
 
-test("margen fino: con un 10% menos de precio la línea ya no llega al mínimo", function()
+test("margen fino: con un 10% menos de precio la línea ya no deja nada", function()
   local kit = KitBatch()
   SetPrice(kit, 1000, 40)
   local idea = expect(KitIdea(), "el kit no sale en Ganar dinero")
   if not idea then return end
   expect(not idea.thin, "con el mínimo de 1c no es margen fino")
-  -- Un mínimo entre lo que deja la línea y lo que dejaría con el precio un 10% más bajo
+  -- El kit a un precio que deja un 5% sobre lo que cuesta: con un 10% menos, pierde
+  SetPrice(2318, 6000, 500)
+  SetPrice(kit, math.ceil(6000 * 1.05 / 0.95), 40)
+  ES.Earn:Clear()
+  idea = expect(KitIdea(), "con un 5% de margen el kit ya no sale")
+  if not idea then return end
   local units = idea.crafts + (idea.made or 0)
   local at90 = idea.lotProfit - (idea.sale - idea.sale90) * units
-  expect(at90 < idea.lotProfit, "con un 10% menos de precio deja lo mismo: %s", tostring(at90))
-  ES.db.earnMinProfit = math.floor((idea.lotProfit + at90) / 2)
-  ES.Earn:Clear()
-  local thin
-  for _, i in ipairs(ES.Earn:Ideas().ideas) do if i.e.id == 2152 then thin = i end end
-  thin = expect(thin, "con un mínimo de %s el kit ya no sale", tostring(ES.db.earnMinProfit))
-  if thin then
-    expect(thin.thin, "deja %s, con un 10%% menos %s y el mínimo es %s: no avisa de margen fino",
-      tostring(thin.lotProfit), tostring(at90), tostring(ES.db.earnMinProfit))
-    expect(thin.score < thin.profit, "el margen fino no puntúa como «ojo»")
-  end
+  expect(at90 < 0 and idea.lotProfit > 0, "deja %s y con un 10%% menos %s: la prueba no prueba nada", tostring(idea.lotProfit), tostring(at90))
+  expect(idea.thin, "deja %s y con un 10%% menos %s: no avisa de margen fino", tostring(idea.lotProfit), tostring(at90))
+  expect(idea.score < idea.profit, "el margen fino no puntúa como «ojo»")
 end, { state = "full" })
 
 test("anunciar con el precio en vivo: cuándo igualar, cuándo esperar y cuándo preguntar", function()
@@ -1623,50 +1658,34 @@ test("anunciar con el precio en vivo: cuándo igualar, cuándo esperar y cuándo
   Check(1000, 700, 1000, true, "hundido: tu precio y pregunta")
 end)
 
-test("anunciar una línea del lote: el primer clic busca en la AH y el segundo anuncia al precio de ahora", function()
+-- (el flujo entero, en posting.lua: aquí, que la línea va por él con su precio y 24 h)
+test("anunciar una línea del lote: por el mismo camino que los demás sitios, igualando y 24 h", function()
   local kit = KitBatch()
   SetPrice(kit, 1000, 40)
   local bl = { itemID = kit, price = 999, sellWhere = "ah" }
-  local saved = { ES.CanLiveSearch, ES.LiveMinPrice, ES.AuctionSell.Post, ES.Confirm, ES.Ledger.PostOnAH }
-  local live, posted, asked, onAH = 1100, nil, nil, nil
+  local saved = { ES.CanLiveSearch, ES.LiveMinPrice, ES.Ledger.PostOnAH }
+  local live, posted = 1100, nil
+  BAGS[kit], ES.ahOpen = 5, true
   ES.CanLiveSearch = function() return true end
   ES.LiveMinPrice = function(_, itemID, cb) cb(live) end
-  ES.AuctionSell.Post = function(itemID, n, unit, hours, done, warn, fresh) posted = { unit = unit, hours = hours, fresh = fresh } end
-  ES.Confirm = function(_, opts) asked = opts end
-  ES.Ledger.PostOnAH = function(_, itemID, n, unit, hours) onAH = { unit = unit, hours = hours } end
+  ES.Ledger.PostOnAH = function(_, itemID, n, unit, hours) posted = { unit = unit, hours = hours, n = n } end
   local ok, err = pcall(function()
-    ES.Earn.ClearLive()
-    expect_eq(ES.Earn.PostBatchLine(bl, 5), "search", "primer clic")
-    expect(not posted, "el primer clic ya anuncia (el juego pide otro clic tuyo para anunciar)")
-    expect_eq(ES.Earn.PostBatchLine(bl, 5), "post", "segundo clic")
-    posted = expect(posted, "el segundo clic no anuncia")
-    if posted then
-      expect_eq(posted.unit, 1100, "hay hueco por encima de lo que contabas: igual que la más barata de ahora")
-      expect_eq(posted.hours, 24, "subastas de 24 h")
-      expect(posted.fresh, "sin decir que el precio está recién comprobado (saldría el aviso de precios viejos)")
+    -- Hay hueco por encima de lo que contabas, lo han hundido, o la AH no contesta
+    for _, c in ipairs({ { 1100, 1100 }, { 600, 600 }, { nil, 1000 } }) do
+      live, posted = c[1], nil
+      ES.Earn.ClearLive()
+      ES.AuctionSell.ResetAutoCheck()
+      expect_eq(ES.Earn.PostBatchLine(bl, 5), "ask", "primer clic")
+      expect(not posted, "el primer clic ya anuncia (el juego pide otro clic tuyo para anunciar)")
+      NOW = NOW + 1
+      expect_eq(ES.Earn.PostBatchLine(bl, 5), "post", "segundo clic")
+      expect_eq(posted and posted.unit, c[2], "precio con la más barata a " .. tostring(c[1]))
+      expect_eq(posted and posted.hours, 24, "duración")
     end
-    -- Alguien lo ha hundido: pregunta
-    live, posted = 600, nil
-    ES.Earn.ClearLive()
-    ES.Earn.PostBatchLine(bl, 5)
-    expect_eq(ES.Earn.PostBatchLine(bl, 5), "ask", "hundido")
-    expect(not posted, "hundido y anuncia sin preguntar")
-    asked = expect(asked, "no pregunta")
-    if asked then
-      asked.onYes()
-      expect(onAH and onAH.unit == 1000 and onAH.hours == 24, "esperar: a tu precio y 24 h (el del escaneo, igualando)")
-      asked.onNo()
-      expect(onAH and onAH.unit == 600, "igualar: igual que la más barata, sin rebajar 1 cobre")
-    end
-    -- La AH no contesta: el clic siguiente anuncia (antes cada clic volvía a buscar)
-    live, posted = nil, nil
-    ES.Earn.ClearLive()
-    ES.AuctionSell.ResetAutoCheck()
-    expect_eq(ES.Earn.PostBatchLine(bl, 5), "search", "sin respuesta: primer clic")
-    expect_eq(ES.Earn.PostBatchLine(bl, 5), "post", "sin respuesta de la AH, el segundo clic vuelve a buscar")
   end)
   ES.AuctionSell.ResetAutoCheck()
-  ES.CanLiveSearch, ES.LiveMinPrice, ES.AuctionSell.Post, ES.Confirm, ES.Ledger.PostOnAH = unpack(saved)
+  ES.CanLiveSearch, ES.LiveMinPrice, ES.Ledger.PostOnAH = unpack(saved)
+  BAGS[kit], ES.ahOpen = nil, nil
   ES.Earn.ClearLive()
   if not ok then error(err, 0) end
 end, { state = "full" })
@@ -1772,6 +1791,247 @@ test("aguanta: el producto vendido a su precio habitual también tiene que dejar
   WithRefs({ [kit] = 30 }, function()
     expect(not ES.Earn.HoldsUp(e), "vendido a 30c (lo habitual) con la piel a 25c, dice que aguanta")
   end)
+end, { state = "full" })
+
+---------------------------------------------------------------------------
+-- Lo habitual, con días frescos (openspec earn-fresh-usual-price; Bruno 25-12: tras 5 días sin
+-- escanear, «lo habitual» era de hace una semana y dejaba fuera recetas buenas)
+---------------------------------------------------------------------------
+-- Tu historial: { { hace días, { [itemID] = { precio, unidades } } }, ... } de más viejo a más nuevo, y los
+-- días de la app (los tres últimos completos) con `app` = { [itemID] = precio }
+local function WithDays(scans, app, fn)
+  local key = ES:RealmKey()
+  local savedHistory, savedTrack, savedApp = ES.db.history[key], ES.db.track, CraftersJournalPrices
+  local entries = {}
+  for _, s in ipairs(scans) do
+    local snap = ";"
+    for id, p in pairs(s[2]) do snap = snap .. id .. ":" .. p[1] .. ":" .. p[1] .. "::" .. p[2] .. ";" end
+    entries[#entries + 1] = { time = NOW - s[1] * 86400, snap = snap }
+  end
+  ES.db.history[key] = entries
+  if app then
+    local today, text = math.floor(NOW / 86400), ";"
+    for id, price in pairs(app) do
+      text = text .. id .. "=" .. (today - 3) .. ":" .. price .. "," .. (today - 2) .. ":" .. price .. "," .. (today - 1) .. ":" .. price .. ";"
+    end
+    CraftersJournalPrices = { v = 1, region = "eu", generated = NOW, houses = { [key] = { time = NOW - 60, total = 0, items = ";", history = text } } }
+  else
+    CraftersJournalPrices = nil
+  end
+  local function Reindex()
+    ES.Market:Index()
+    RunTimers()
+    ES.Earn:Clear()
+  end
+  Reindex()
+  local ok, err = pcall(fn)
+  ES.db.history[key], ES.db.track, CraftersJournalPrices = savedHistory, savedTrack, savedApp
+  Reindex()
+  if not ok then error(err, 0) end
+end
+
+test("lo habitual: los días que no escaneaste salen de la app y la receta entra en el lote", function()
+  local kit = KitBatch()
+  local old = { [LEATHER] = { 2000, 500 }, [kit] = { 1000, 40 } }
+  local now = { [LEATHER] = { 25, 500 }, [kit] = { 1000, 40 } }
+  local scans = { { 6, old }, { 5, old }, { 0, now } }
+  -- Sin la app: la piel, a lo de hace 5 días, y el kit no aguanta
+  WithDays(scans, nil, function()
+    expect_eq(ES.Market:ReferencePrice(LEATHER), 2000, "sin la app, tus escaneos de hace 5 y 6 días")
+    local idea = expect(KitIn(Ideas().ideas), "el kit no sale en Ganar dinero")
+    expect(idea and idea.shaky, "el kit aguanta sin la app: la prueba no prueba nada")
+  end)
+  -- Con la app: la piel lleva tres días a 25c
+  WithDays(scans, { [LEATHER] = 25, [kit] = 1000 }, function()
+    local ref, days = ES.Market:ReferencePrice(LEATHER)
+    expect_eq(ref, 25, "no cuenta los días de la app")
+    expect_eq(days, 3, "días usados")
+    local idea = expect(KitIn(Ideas().ideas), "el kit no sale en Ganar dinero")
+    expect(idea and not idea.shaky and idea.inBatch, "el kit se queda fuera por un precio de hace 5 días")
+  end)
+end, { state = "full" })
+
+test("lo habitual: el día que escaneaste manda tu precio, no el de la app", function()
+  local kit = KitBatch()
+  local mine = { [kit] = { 900, 40 } }
+  WithDays({ { 3, mine }, { 2, mine }, { 1, mine }, { 0, mine } }, { [kit] = 100 }, function()
+    expect_eq(ES.Market:ReferencePrice(kit), 900, "la app pisa tus escaneos")
+  end)
+end, { state = "full" })
+
+test("más oferta: una foto de hace 5 días no cuenta como si fuera de ayer", function()
+  local kit = KitBatch()
+  local few, many = { [kit] = { 1000, 40 } }, { [kit] = { 1000, 400 } }
+  WithDays({ { 2, few }, { 0, many } }, nil, function()
+    expect(ES.Market:Signals(kit).supply.flag, "de 40 a 400 en 2 días y no avisa: la prueba no prueba nada")
+  end)
+  WithDays({ { 5, few }, { 0, many } }, nil, function()
+    expect(not ES.Market:Signals(kit).supply.flag, "avisa de más oferta comparando con hace 5 días")
+  end)
+end, { state = "full" })
+
+-- Earth to Life (61g la receta) se proponía por +4g 56s sabiendo Arcanite, que deja 11g con el
+-- mismo enfriamiento
+for _, case in ipairs({ { "la que sabes deja más", 30000, 20000, false }, { "la que sabes deja menos", 20000, 30000, true } }) do
+  test("enfriamiento compartido: aprender otra transmutación, solo si deja más (" .. case[1] .. ")", function()
+    local EARTH_TO_LIFE = 17566
+    local A = ES.Data.Alchemy.recipes
+    SKILLS[ES.Data.Alchemy.skillLine] = { 300, 300 }
+    KNOWN_SPELLS[ARCANITE], KNOWN_SPELLS[EARTH_TO_LIFE] = true, nil
+    for _, id in ipairs({ ARCANITE, EARTH_TO_LIFE }) do
+      for _, m in ipairs(A[id].r) do SetPrice(m[1], 100, 500) end
+    end
+    SetPrice(A[ARCANITE].out[1], case[2], 40)
+    SetPrice(A[EARTH_TO_LIFE].out[1], case[3], 40)
+    SetPrice(A[EARTH_TO_LIFE].scroll, 50000, 5)
+    ES.Earn.ResetCooldownRecipes()
+    local found = false
+    for _, i in ipairs(Ideas().learnable) do if i.e.id == EARTH_TO_LIFE then found = true end end
+    expect_eq(found, case[4], "¿propone aprender Earth to Life?")
+  end, { state = "full" })
+end
+
+test("arriesgada: la que no aguanta lo dice en la fila y en el tooltip", function()
+  local kit = KitBatch()
+  WithRefs({ [kit] = 1000, [LEATHER] = 2000 }, function()
+    local idea = expect(KitIn(Ideas().ideas), "el kit no sale en Ganar dinero")
+    if not idea then return end
+    expect(idea.shaky and not idea.inBatch, "el kit aguanta: la prueba no prueba nada")
+    OpenPage("money")
+    expect(AllText():find(ES.L[" · arriesgada"], 1, true), "la fila no dice que es arriesgada")
+    local said
+    local saved = GameTooltip.AddLine
+    GameTooltip.AddLine = function(self, text, ...)
+      if text == ES.L["Arriesgada: hoy da beneficio, pero con los precios de los últimos días no. Por eso no entra en el lote."] then said = true end
+      return saved(self, text, ...)
+    end
+    local ok, err = pcall(ES.EarnIdeaTooltip(idea), CreateFrame("Frame"))
+    GameTooltip.AddLine = saved
+    if not ok then error(err, 0) end
+    expect(said, "el tooltip no dice por qué no entra en el lote")
+  end)
+end, { state = "full" })
+
+---------------------------------------------------------------------------
+-- Todo lo que da beneficio se ve (openspec earn-show-all-profit; Bruno 25-12: «todo lo que dé profit»)
+---------------------------------------------------------------------------
+test("todo lo que gana: la que no llega al retorno mínimo sale en su sección, dice por qué y su + la mete en el lote", function()
+  SetPrice(2318, 6000, 500)
+  local kit = KitBatch()
+  SetPrice(2318, 6000, 500)
+  SetPrice(kit, 100000, 40)
+  local cost = KitIn(Ideas().ideas).e.cost
+  SetPrice(kit, math.ceil(cost * 1.03 / 0.95), 40)
+  WithRefs({ [kit] = false, [LEATHER] = false }, function()
+    ES.db.earnMinProfit, ES.db.earnMinPct = 1, 15
+    ES.Earn:Clear()
+    local res = ES.Earn:Ideas()
+    expect(not KitIn(res.ideas), "deja un 3% y entra como las demás: la prueba no prueba nada")
+    local idea = expect(KitIn(res.small), "da beneficio y no sale en ningún sitio")
+    if not idea then return end
+    expect_eq(idea.small, "min", "motivo")
+    expect(not idea.shaky, "sin historial no es arriesgada")
+    local why = tostring(ES.Earn.WhyText(kit))
+    expect(why:find("15%", 1, true) and (why:find("(3%)", 1, true) or why:find("(2%)", 1, true)), "el tooltip del objeto dice: %s", why)
+    OpenPage("money")
+    expect(AllText():find(ES.L["También dan beneficio (poco o arriesgado)"], 1, true), "no sale la sección")
+    -- El + la mete en el lote
+    local line = ES.UI.EarnIdeaLine(idea, true)
+    expect(line.onStep, "la fila no tiene +")
+    if line.onStep then line.onStep(1) end
+    res = ES.Earn:Ideas()
+    expect(KitIn(res.batch), "el + no la mete en el lote")
+    expect(not KitIn(res.small), "sale en el lote y en «También dan beneficio»")
+  end)
+  ES.Earn:Clear()
+end, { state = "full" })
+
+test("todo lo que gana: la que no llega a tu mínimo se ve, y no cambia el lote", function()
+  local kit = KitBatch()
+  WithRefs({ [kit] = false, [LEATHER] = false }, function()
+    expect(KitIn(Ideas().batch), "el kit no está en el lote con el mínimo a 1c: la prueba no prueba nada")
+    ES.db.earnMinProfit = 100000000
+    ES.Earn:Clear()
+    local res = ES.Earn:Ideas()
+    expect_eq(#res.batch, 0, "recetas en el lote por debajo del mínimo")
+    local idea = expect(KitIn(res.small), "da beneficio y no sale en ningún sitio")
+    expect(idea and idea.small == "min", "motivo: %s", tostring(idea and idea.small))
+  end)
+end, { state = "full" })
+
+test("todo lo que gana: la que solo gana al precio de ahora sale marcada, la última y sin +", function()
+  local kit = KitBatch()
+  -- (hoy a 10s; lo habitual, 7s, y la piel a 7s50: a 24 h pierde)
+  SetPrice(2318, 750, 500)
+  WithUsual(kit, 700, nil, function()
+    local res = Ideas()
+    expect(not KitIn(res.ideas), "entra como las demás: la prueba no prueba nada")
+    local idea = expect(KitIn(res.small), "gana al precio de ahora y no sale en ningún sitio")
+    if not idea then return end
+    expect(idea.shaky and idea.nowOnly, "no la marca como arriesgada")
+    local risky = false
+    for _, i in ipairs(res.small) do
+      if i.shaky then risky = true else expect(not risky, "una segura detrás de una arriesgada") end
+    end
+    local line = ES.UI.EarnIdeaLine(idea, true)
+    expect(line.sub:find(ES.L[" · arriesgada"], 1, true), "la fila no dice que es arriesgada: %s", tostring(line.sub))
+    expect(not line.onStep, "lleva + aunque a 24 h pierde")
+  end)
+end, { state = "full" })
+
+test("todo lo que gana: cada receta sabida con beneficio sale en alguna sección, y en una sola", function()
+  KitBatch()
+  local all, orig = {}, ES.Planner.RecipeMarket
+  ES.Planner.RecipeMarket = function(self, ...)
+    local a, b, c = orig(self, ...)
+    all[#all + 1] = a
+    return a, b, c
+  end
+  ES.db.earnMinProfit, ES.db.earnMinPct = 1000, 15
+  ES.Earn:Clear()
+  local ok, res = pcall(ES.Earn.Ideas, ES.Earn)
+  ES.Planner.RecipeMarket = orig
+  if not ok then error(res, 0) end
+  local seen = {}
+  local function Add(list, keep)
+    for _, i in ipairs(list) do if not keep or keep(i) then seen[i.e.id] = (seen[i.e.id] or 0) + 1 end end
+  end
+  Add(res.ideas, function(i) return i.inBatch or i.sharedWith or ES.Earn.MeetsMin(i) end)
+  Add(res.avoided) Add(res.vendor) Add(res.small)
+  local n = 0
+  for _, list in ipairs(all) do
+    for _, e in ipairs(list) do
+      local p = e.learnSource == "known" and e.cost and e.profit and (ES.Earn.Pricing(e) or { profit = e.profit })
+      if p and p.profit >= 100 and not ES.Planner.Cooldown(e.recipe, e.id) and not ES.Earn.IsHidden(e.id) then
+        n = n + 1
+        expect_eq(seen[e.id], 1, "veces que sale " .. tostring(e.recipe.name))
+      end
+    end
+  end
+  expect(n > 3, "solo %d recetas con beneficio: la prueba no prueba nada", n)
+  note("%d recetas con beneficio", n)
+end, { state = "full" })
+
+
+-- Bruno 25-12: «invertir 109g y un retorno de 15g, con más de 60 crafteos: nadie va a hacer esto»
+test("mínimos: muchas fabricaciones de poco beneficio no entran aunque juntas pasen del mínimo", function()
+  local kit = KitBatch()
+  WithRefs({ [kit] = false, [LEATHER] = false }, function()
+    local idea = expect(KitIn(Ideas().batch), "el kit no está en el lote sin mínimos: la prueba no prueba nada")
+    if not idea then return end
+    local n = idea.crafts + (idea.made or 0)
+    local all = ES.Earn.LineValue(idea)
+    expect(n > 1, "una sola fabricación: la prueba no prueba nada")
+    -- (un mínimo que pasan todas juntas, pero no cada una)
+    ES.db.earnMinProfit, ES.db.earnMinPct = math.floor(all / n) + 1, 0
+    expect(all >= ES.db.earnMinProfit, "el mínimo pasa de lo que deja la línea: la prueba no prueba nada")
+    ES.Earn:Clear()
+    local res = ES.Earn:Ideas()
+    expect(not KitIn(res.batch), "%d fabricaciones a %s cada una entran con un mínimo de %s", n, ES.Money(math.floor(all / n)), ES.Money(ES.db.earnMinProfit))
+    expect(KitIn(res.small), "tampoco sale debajo")
+  end)
+  ES.db.earnMinProfit, ES.db.earnMinPct = nil, nil
+  ES.Earn:Clear()
 end, { state = "full" })
 
 test("paga hasta: cada material de la AH del lote lleva el precio más alto que deja el mínimo", function()
@@ -1960,7 +2220,7 @@ test("tope de inversión: el lote no pasa de lo que escribes en «Inviertes»", 
     -- La mitad de lo que invertía
     local cap = math.floor(full / 2)
     ES.Earn.SetBudget(cap)
-    ES.db.earnMinProfit = 1
+    ES.db.earnMinProfit, ES.db.earnMinPct = 1, 0
     res = ES.Earn:Ideas()
     expect(#res.batch > 0, "con la mitad del dinero no queda nada en el lote")
     expect(res.invest <= cap, "invierte %s con un tope de %s", ES.Money(res.invest), ES.Money(cap))
@@ -2222,6 +2482,82 @@ test("tope: el lote sigue pasadas las 8 recetas mientras quede tope", function()
   ES.Earn.SetBudget(nil)
 end, { state = "full" })
 
+-- earn-fill-by-gold (Bruno 25-12: «le pongo cap 500 pero da igual, solo me ofrece hacer 1g
+-- invirtiendo 9»): con tope de sobra, las recetas de cobres (mucho %) llenaban las 20 líneas y
+-- las que más oro dan se quedaban fuera con cientos de oros sin usar
+test("tope: con dinero de sobra, las recetas de cobres no dejan fuera a las que más oro dan", function()
+  local cheap, big, used = 0, {}, {}
+  for _, p in ipairs(ES.PROFESSIONS) do
+    local data = ES.Data[p.key]
+    if data and ES:GetProfessionSkill(data.skillLine) then
+      local ids = {}
+      for id in pairs(data.recipes) do ids[#ids + 1] = id end
+      table.sort(ids)
+      for _, id in ipairs(ids) do
+        local r = data.recipes[id]
+        if (#big < 3 or cheap < 24) and r.out and r.r and #r.r == 1 and not used[r.out[1]] and not used[r.r[1][1]]
+            and not ES.Planner.Cooldown(r, id) and not ES.Planner.NeedsStation(r, id) and (r.out[2] or 1) == 1 then
+          used[r.out[1]], used[r.r[1][1]] = true, true
+          KNOWN_SPELLS[id] = true
+          if #big < 3 then -- (cuesta 5g y se vende a 6g: ~14 %)
+            big[#big + 1] = r.out[1]
+            SetPrice(r.r[1][1], math.floor(50000 / r.r[1][2]), 5000)
+            SetPrice(r.out[1], 60000, 500)
+          else -- (cuesta cobres y se vende a 20s: miles de %)
+            cheap = cheap + 1
+            SetPrice(r.r[1][1], 1, 5000)
+            SetPrice(r.out[1], 2000, 500)
+          end
+        end
+      end
+    end
+  end
+  if not expect(#big == 3 and cheap >= 21, "solo %d baratas y %d caras: la prueba no prueba nada", cheap, #big) then return end
+  ES.db.earnMinProfit = 100
+  ES.Earn.SetBudget(500 * 10000)
+  local res = Ideas()
+  expect(#res.batch <= 20, "el lote pasa de 20 líneas (%d)", #res.batch)
+  expect(res.invest <= 500 * 10000, "el lote pasa del tope: %s", ES.Money(res.invest))
+  local inBatch = {}
+  for _, idea in ipairs(res.batch) do inBatch[idea.itemID] = true end
+  for _, id in ipairs(big) do
+    expect(inBatch[id], "#%d deja más oro que las baratas y se queda fuera, con %s de 500g invertidos", id, ES.Money(res.invest))
+  end
+  note("%d baratas y 3 caras: %d líneas, invierte %s, deja %s", cheap, #res.batch, ES.Money(res.invest), ES.Money(res.profit))
+  ES.db.earnMinProfit = nil
+  ES.Earn.SetBudget(nil)
+end, { state = "full" })
+
+test("tope: quién ocupa las líneas (entera, recortada, las tuyas y las de enfriamiento, y sin sobrar tope)", function()
+  local Pick = ES.Earn.PickForBudget
+  local function I(name, invest, score, extra)
+    local i = { name = name, invest = invest, score = score, crafts = 10 }
+    for k, v in pairs(extra or {}) do i[k] = v end
+    return i
+  end
+  local function Names(list, n)
+    local t = {}
+    for k = 1, n or #list do t[k] = list[k].name end
+    return table.concat(t, " ")
+  end
+  -- Sobra tope: la cara entra por la que menos deja, y la lista no pierde a nadie
+  local list = Pick({ I("a", 10, 100), I("b", 10, 50), I("c", 500, 400) }, 1000, 2)
+  expect_eq(Names(list, 2), "a c", "la que más deja no entra")
+  expect_eq(#list, 3, "se pierde una receta")
+  -- No cabe entera: con las fabricaciones que quepan, y la última (se recorta al costearla)
+  expect_eq(Names(Pick({ I("a", 10, 100), I("b", 10, 50), I("c", 1000, 900) }, 510, 2), 2), "a c", "recortada no entra")
+  expect_eq(Names(Pick({ I("c", 1000, 900, { custom = true }), I("a", 10, 100), I("b", 10, 50) }, 2000, 2), 2), "c a", "cambia sin hacer falta")
+  -- Tan poco tope que ni una fabricación cabe: se queda la barata
+  expect_eq(Names(Pick({ I("a", 10, 100), I("b", 10, 50), I("c", 1000, 900) }, 60, 2), 2), "a b", "entra una que no cabe")
+  -- Las tuyas y las de enfriamiento no ceden su sitio
+  expect_eq(Names(Pick({ I("mia", 1, 1, { custom = true }), I("cd", 1, 2, { cooldown = true }), I("c", 10, 400) }, 1000, 2), 2), "mia cd", "quita las tuyas")
+  -- Las que no van a entrar (no aguantan) no ocupan sitio
+  expect_eq(Names(Pick({ I("a", 10, 100), I("b", 10, 50), I("c", 10, 900, { shaky = true }) }, 1000, 2), 2), "a b", "mete una que no aguanta")
+  -- Falta tope: manda lo que deja cada oro, como siempre
+  local fill = { I("a", 100, 100), I("b", 100, 50), I("c", 100, 60) }
+  expect(Pick(fill, 150, 2) == fill, "con el tope justo cambia el orden")
+end)
+
 -- 3. Los iconos de las profesiones en la cabecera: clic apaga (en gris) y la profesión deja
 -- de contar en Ganar dinero; otro clic la vuelve a encender
 test("profesiones: el icono de la cabecera apaga y enciende la profesión", function()
@@ -2290,6 +2626,342 @@ test("más opciones: vuelven las listas de antes, con pocas filas y sin «Tus re
     rows = rows + 1
   end
   expect(more > 0, "no sale «Más opciones con beneficio» con %d recetas con beneficio", n)
-  expect(more <= 15, "«Más opciones» con %d filas", more)
+  expect(more <= 40, "«Más opciones» con %d filas", more) -- (25-12: 40, «todo lo que dé profit»; antes 15)
   expect(rows <= 80, "la página pinta %d filas", rows)
+end, { state = "full" })
+
+-- Ganar dinero con tus ventas (Services add-sales-ledger-web D5): la nota que escribe la app en CraftersJournalData
+test("las notas de tus ventas: suben lo que se te vende, bajan lo atascado; viejas, malas o sin nota, nada cambia", function()
+  local saved = CraftersJournalCommunity
+  local function Score(itemID)
+    for _, i in ipairs(Ideas().ideas) do if i.e.itemID == itemID then return i end end
+  end
+  local res = Ideas()
+  expect(#res.ideas >= 2, "hacen falta dos ideas")
+  local a, b = res.ideas[1], res.ideas[2]
+  local sa, sb = a.score, b.score
+  local today = os.date("%Y-%m-%d", time())
+  -- (un precio real por encima del de la AH: no cambia la cifra, earn-real-sell-price)
+  local pb = math.floor((b.pricing and b.pricing.low or 1000) * 2) + 777
+  ES.Earn.SALES_NOTES = true -- (apagadas en esta versión)
+  CraftersJournalCommunity = { v = 1, farms = {}, earn = { day = today, items = {
+    [a.e.itemID] = { w = 0.3, p = 0, s = "stuck", n = 4 },
+    [b.e.itemID] = { w = 1.5, p = pb, s = "sells", n = 0 },
+  } } }
+  local ib = Score(b.e.itemID)
+  -- (add-gold-tab, Bruno 24-12: «que el lote mute») Atascada: fuera del lote, con «evitar» y su + para meterla
+  expect(Score(a.e.itemID) == nil, "atascada: sigue en el lote")
+  local ia
+  for _, i in ipairs(Ideas().avoided) do if i.e.itemID == a.e.itemID then ia = i end end
+  expect(ia and ia.salesAvoid, "atascada: no sale con las de evitar")
+  if not ia then CraftersJournalCommunity = saved return end
+  expect_near(ib.score, sb * 1.5, 0.01, "se vende: puntúa un 150 %")
+  expect_eq(ib.salesHint.p, pb, "tu precio real")
+  expect_eq(ia.salesHint.n, 4, "lo que tienes anunciado")
+  expect(ES.UI.EarnHintTag(ib.salesHint):find(ES.L[" · se te vende"], 1, true), "la marca de la fila")
+  expect_eq(ES.UI.EarnHintTag(nil), "", "sin nota no hay marca")
+  expect(ES.UI.EarnHintTag({ s = "loss", w = 0.5, p = 0, n = 0 }):find(ES.L[" · pierdes dinero"], 1, true), "la marca de pierdes dinero")
+  -- El tooltip con la nota no falla y lo dice
+  local tip = TipLines(function() ES.EarnIdeaTooltip(ia)({}) end)
+  expect(tip:find(string.format(ES.L["Ya tienes unas %d anunciadas."], 4), 1, true), "el tooltip dice lo anunciado: %s", tip)
+  expect(tip:find(ES.L["Fuera del lote por tus ventas de 14 días."], 1, true), "el tooltip dice por qué sale del lote: %s", tip)
+  local tipB = TipLines(function() ES.EarnIdeaTooltip(ib)({}) end)
+  expect(tipB:find(ES.L["Tu precio real de venta (14 días)"], 1, true), "el tooltip da tu precio real")
+  -- Cuándo se te vende más (D17): con «when», el tooltip lo dice; con un día malo, nada
+  local whenFmt = ES.L["Lo tuyo se vende más los %s, de %d:00 a %d:00 (hora del reino): anúncialo un poco antes."]
+  local thursday = ({ string.match(ES.L["lunes,martes,miércoles,jueves,viernes,sábados,domingos"], "([^,]+),([^,]+),([^,]+),([^,]+)") })[4]
+  expect(not TipLines(function() ES.EarnIdeaTooltip(ib)({}) end):find(string.format(whenFmt, thursday, 13, 16), 1, true), "sin when no lo dice")
+  CraftersJournalCommunity.earn.when = { d = 3, h = 13 }
+  tipB = TipLines(function() ES.EarnIdeaTooltip(ib)({}) end)
+  expect(tipB:find(string.format(whenFmt, thursday, 13, 16), 1, true), "el tooltip dice cuándo se vende: %s", tipB)
+  CraftersJournalCommunity.earn.when = { d = 9, h = 13 }
+  expect(ES.Earn.SalesWhen() == nil, "día malo: nada")
+  CraftersJournalCommunity.earn.when = nil
+  -- Peso fuera de rango o motivo desconocido: no se usa
+  CraftersJournalCommunity.earn.items[a.e.itemID] = { w = 9, p = 0, s = "stuck", n = 0 }
+  CraftersJournalCommunity.earn.items[b.e.itemID] = { w = 1.2, p = 0, s = "compra ya", n = 0 }
+  expect_near(Score(a.e.itemID).score, sa, 0.01, "peso malo: sin cambio")
+  expect_near(Score(b.e.itemID).score, sb, 0.01, "motivo malo: sin cambio")
+  -- Una nota de hace una semana: no se usa
+  CraftersJournalCommunity.earn = { day = os.date("%Y-%m-%d", time() - 7 * 86400), items = { [a.e.itemID] = { w = 0.3, p = 0, s = "stuck", n = 0 } } }
+  expect_near(Score(a.e.itemID).score, sa, 0.01, "nota vieja: sin cambio")
+  CraftersJournalCommunity = saved
+  expect_near(Score(a.e.itemID).score, sa, 0.01, "sin la app: como siempre")
+end, { state = "full" })
+
+test("lo que ya tienes anunciado (nota de la app) no se vuelve a fabricar", function()
+  local saved = CraftersJournalCommunity
+  CraftersJournalCommunity = nil
+  local res = Ideas()
+  local pick
+  for _, i in ipairs(res.batch) do if i.sellWhere == "ah" and (i.crafts or 0) >= 3 and not i.cooldown then pick = i break end end
+  expect(pick, "hace falta una idea de la AH con 3 o más fabricaciones")
+  local id, crafts, qty = pick.e.itemID, pick.crafts, math.max(1, pick.e.qty or 1)
+  ES.Earn.SALES_NOTES = true -- (apagadas en esta versión)
+  CraftersJournalCommunity = { v = 1, farms = {}, earn = { day = os.date("%Y-%m-%d", time()),
+    items = { [id] = { w = 1, p = 0, s = "ok", n = 2 * qty } } } }
+  local again
+  ES.db.noSalesLedger = true -- (sin libro de ventas: lo anunciado, de la nota de la app)
+  for _, i in ipairs(Ideas().ideas) do if i.e.itemID == id then again = i end end
+  ES.db.noSalesLedger = nil
+  CraftersJournalCommunity = saved
+  expect(again, "la idea desaparece")
+  expect(again.crafts <= crafts - 2, "fabrica %d, antes %d, con 2 anunciadas", again.crafts, crafts)
+  expect_eq(again.listed, 2 * qty, "lo anunciado")
+  expect(again.why2 and again.why2:find(string.format(ES.L["Ya tienes unas %d anunciadas: se fabrican menos."], 2 * qty), 1, true), "lo dice")
+end, { state = "full" })
+-- (earn-real-sell-price, mejora 3, Bruno 24-12: «sin comprar de más»): lo que anunciaste hoy y aún no se ha
+-- vendido sale del libro de ventas al momento, sin esperar a la app; lo vendido o caducado vuelve a contar
+test("lo que tienes anunciado, del libro de ventas: se fabrica menos sin esperar a la app", function()
+  local saved, savedSales = CraftersJournalCommunity, ES.db.sales
+  CraftersJournalCommunity = nil
+  ES.db.sales = nil
+  local pick
+  for _, i in ipairs(Ideas().batch) do if i.sellWhere == "ah" and (i.crafts or 0) >= 3 and not i.cooldown then pick = i break end end
+  expect(pick, "hace falta una idea de la AH con 3 o más fabricaciones")
+  if not pick then CraftersJournalCommunity, ES.db.sales = saved, savedSales return end
+  local id, crafts, qty = pick.e.itemID, pick.crafts, math.max(1, pick.e.qty or 1)
+  local now = time()
+  ES.Sales.Add(now - 3600, "post", id, 2 * qty, 100)
+  ES.Sales.Add(now - 7200, "post", id, 5 * qty, 100) -- (de hace 2 h: ya caducó o se vendió)
+  ES.Sales.Add(now - 600, "expire", id, 5 * qty, 0)
+  expect_eq(ES.Sales.Listed(id), 2 * qty, "anunciadas ahora")
+  local again
+  for _, i in ipairs(Ideas().ideas) do if i.e.itemID == id then again = i end end
+  expect(again, "la idea sigue")
+  if again then
+    expect(again.crafts <= crafts - 2, "fabrica %d, antes %d, con 2 anunciadas", again.crafts, crafts)
+    expect_eq(again.listed, 2 * qty, "lo anunciado")
+  end
+  ES.Sales.Add(now - 60, "sale", id, 2 * qty, 100)
+  expect_eq(ES.Sales.Listed(id), 0, "vendidas: ya no hay")
+  -- Anunciado hace 30 h y su caducada sin cobrar: no cuenta, ni se lleva las ventas de hoy
+  ES.db.sales = nil
+  ES.Sales.Add(now - 30 * 3600, "post", id, 9, 100)
+  expect_eq(ES.Sales.Listed(id), 0, "lo de hace más de un día no cuenta")
+  ES.Sales.Add(now - 3600, "post", id, 6, 100)
+  ES.Sales.Add(now - 600, "sale", id, 2, 100)
+  expect_eq(ES.Sales.Listed(id), 4, "la venta de hoy es de lo de hoy")
+  -- Lo de ayer caduca y lo cobras hoy, después de anunciar otra vez: se lleva lo de ayer, no lo de hoy
+  ES.Sales.Add(now - 10, "expire", id, 9, 0)
+  expect_eq(ES.Sales.Listed(id), 4, "la caducada de ayer no se lleva lo de hoy")
+  CraftersJournalCommunity, ES.db.sales = saved, savedSales
+end, { state = "full" })
+
+-- (add-gold-tab, Bruno 24-12) El lote cambia con tus ventas: lo que pierde dinero sale; lo que se vende poco, la mitad
+test("con tus ventas: «pierdes dinero» sale del lote y «se vende poco» fabrica la mitad", function()
+  local saved = CraftersJournalCommunity
+  CraftersJournalCommunity = nil
+  local pick, other
+  for _, i in ipairs(Ideas().batch) do
+    if i.sellWhere == "ah" and not i.cooldown and not i.custom then
+      if not pick and (i.wanted or 0) >= 2 then pick = i elseif not other then other = i end
+    end
+  end
+  expect(pick and other, "hacen falta dos ideas de la AH, una con 2 o más fabricaciones")
+  if not (pick and other) then CraftersJournalCommunity = saved return end
+  local wanted = pick.wanted
+  ES.Earn.SALES_NOTES = true -- (apagadas en esta versión)
+  CraftersJournalCommunity = { v = 1, farms = {}, earn = { day = os.date("%Y-%m-%d", time()), items = {
+    [pick.e.itemID] = { w = 0.6, p = 0, s = "slow", n = 0 },
+    [other.e.itemID] = { w = 0.5, p = 0, s = "loss", n = 0 },
+  } } }
+  local res = Ideas()
+  local slow, lost
+  for _, i in ipairs(res.ideas) do
+    if i.e.itemID == pick.e.itemID then slow = i end
+    if i.e.itemID == other.e.itemID then lost = i end
+  end
+  expect(slow, "la lenta ya no está")
+  if slow then
+    expect_eq(slow.wanted, math.ceil(wanted / 2), "la lenta: la mitad")
+    expect(slow.slowCut, "sin marca de la mitad")
+    local tip = TipLines(function() ES.EarnIdeaTooltip(slow)({}) end)
+    expect(tip:find(ES.L["Se fabrica la mitad: se te vende poco."], 1, true), "el tooltip no dice la mitad")
+  end
+  expect(lost == nil, "la que pierde dinero sigue en el lote")
+  local avoided
+  for _, i in ipairs(res.avoided) do if i.e.itemID == other.e.itemID then avoided = i end end
+  expect(avoided and avoided.salesAvoid, "la que pierde dinero no sale con las de evitar")
+  CraftersJournalCommunity = saved
+end, { state = "full" })
+
+-- (earn-real-sell-price, Bruno 24-12: «que aprenda de tus ventas y se vea»): si de verdad lo vendes más barato,
+-- cuenta con tu precio y la fila lo dice en dorado; más caro, no cambia nada
+test("con tus ventas: si lo vendes más barato cuenta con tu precio, y la fila lo dice", function()
+  local saved = CraftersJournalCommunity
+  CraftersJournalCommunity = nil
+  local pick
+  for _, i in ipairs(Ideas().ideas) do
+    if i.sellWhere == "ah" and not i.cooldown and not i.custom and i.pricing then pick = i break end
+  end
+  expect(pick, "hace falta una idea de la AH")
+  if not pick then CraftersJournalCommunity = saved return end
+  local id, low, sale = pick.e.itemID, pick.pricing.low, pick.sale
+  local mine = math.floor(low * 0.8)
+  ES.Earn.SALES_NOTES = true -- (apagadas en esta versión)
+  CraftersJournalCommunity = { v = 1, farms = {}, earn = { day = os.date("%Y-%m-%d", time()), items = {
+    [id] = { w = 1, p = mine, s = "ok", n = 0 } } } }
+  local again
+  local res = Ideas()
+  for _, list in ipairs({ res.ideas, res.avoided }) do
+    for _, i in ipairs(list) do if i.e.itemID == id then again = i end end
+  end
+  expect(again, "la idea sigue")
+  if again then
+    expect_eq(again.realPrice, mine, "con tu precio")
+    expect(again.sale < sale, "vende por menos: %s, antes %s", tostring(again.sale), tostring(sale))
+    local line = ES.UI.EarnIdeaLine and ES.UI.EarnIdeaLine(again) or nil
+    local text = line and (line.sub or "") or ""
+    if line then expect(text:find(ES.L["tu precio %s/u"]:gsub("%%s", ""):sub(1, 9), 1, true), "la fila lo dice: %s", text) end
+    local tip = TipLines(function() ES.EarnIdeaTooltip(again)({}) end)
+    expect(tip:find(ES.L["Cuenta con tu precio"] or "Cuenta con tu precio", 1, true) or tip:find("tu precio", 1, true) or tip:find("your price", 1, true), "el tooltip lo explica")
+  end
+  -- Más caro que lo de la AH: no cambia
+  CraftersJournalCommunity.earn.items[id].p = math.floor(low * 2)
+  local same
+  for _, i in ipairs(Ideas().ideas) do if i.e.itemID == id then same = i end end
+  expect(same and not same.realPrice, "más caro: manda el precio de hoy")
+  -- Por debajo de lo que paga el vendedor: no se cuenta con él (mejor el vendedor que la AH)
+  local vendor = 0
+  for _, i in ipairs(Ideas().ideas) do if i.e.itemID == id then vendor = i.e.vendor or 0 end end
+  if vendor > 1 and vendor < low then
+    CraftersJournalCommunity.earn.items[id].p = vendor - 1
+    for _, i in ipairs(Ideas().ideas) do
+      if i.e.itemID == id then expect(not i.realPrice, "por debajo del vendedor se cuenta con tu precio") end
+    end
+  end
+  CraftersJournalCommunity = saved
+end, { state = "full" })
+-- (Services smart-earn-sales) La comunidad en tu subasta: hot sube y lo dice; cold baja; la nota mala no se usa
+test("ventas de la comunidad en tu subasta: «se vende» sube, «no se vende» baja, con su marca y su tooltip", function()
+  local saved = CraftersJournalCommunity
+  CraftersJournalCommunity = nil
+  local res = Ideas()
+  expect(#res.ideas >= 2, "hacen falta dos ideas")
+  local a, b = res.ideas[1], res.ideas[2]
+  local sa, sb = a.score, b.score
+  ES.Earn.SALES_NOTES = true -- (apagadas en esta versión)
+  CraftersJournalCommunity = { v = 1, farms = {}, earn = { day = os.date("%Y-%m-%d", time()), items = {
+    [a.e.itemID] = { w = 1.2, p = 0, s = "hot", n = 0 },
+    [b.e.itemID] = { w = 0.7, p = 0, s = "cold", n = 0 },
+  } } }
+  local ia, ib
+  for _, i in ipairs(Ideas().ideas) do
+    if i.e.itemID == a.e.itemID then ia = i end
+    if i.e.itemID == b.e.itemID then ib = i end
+  end
+  expect(ia and ib, "las dos siguen en las ideas")
+  if ia and ib then
+    expect_near(ia.score, sa * 1.2, 0.01, "hot: sube un 20 %")
+    expect_near(ib.score, sb * 0.7, 0.01, "cold: baja un 30 %")
+    expect(ES.UI.EarnHintTag(ia.salesHint):find(ES.L[" · se vende en tu subasta"], 1, true), "la marca de hot")
+    expect(ES.UI.EarnHintTag(ib.salesHint):find(ES.L[" · no se vende en tu subasta"], 1, true), "la marca de cold")
+    local tip = TipLines(function() ES.EarnIdeaTooltip(ia)({}) end)
+    expect(tip:find(ES.L["En tu subasta, entre los jugadores de Crafter's Journal, se vende casi todo lo que se anuncia (14 días)."], 1, true), "el tooltip de hot: %s", tip)
+  end
+  CraftersJournalCommunity = saved
+end, { state = "full" })
+
+-- (Services smart-earn-sales, Bruno 24-12: «que se note cuándo actúa») Borde dorado y estrella en la fila de lo que
+-- cambia con las ventas, y en el tooltip de dónde sale, «vendiste X de Y» y lo que esperas ganar. Sin nota, nada
+test("lo que cambia con tus ventas lleva borde dorado y estrella; sin la nota de la app, ninguna fila", function()
+  local saved = CraftersJournalCommunity
+  local function Painted()
+    local render, painted = ES.UI.RenderLines, {}
+    ES.UI.RenderLines = function(page, lines)
+      if page == ES.earnPage then painted = lines end
+      return render(page, lines)
+    end
+    OpenPage("money")
+    local ok, err = pcall(ES.RenderEarn, ES)
+    ES.UI.RenderLines = render
+    if not ok then error(err, 0) end
+    return painted
+  end
+  CraftersJournalCommunity = nil
+  ES.Earn:Clear()
+  for _, l in ipairs(Painted()) do expect(not l.smart, "sin nota, fila dorada: %s", tostring(l.title)) end
+  local pick
+  for _, i in ipairs(Ideas().batch) do if i.sellWhere == "ah" and (i.crafts or 0) > 0 and not i.cooldown then pick = i break end end
+  expect(pick, "hace falta una idea de la AH en el lote")
+  if not pick then CraftersJournalCommunity = saved return end
+  ES.Earn.SALES_NOTES = true -- (apagadas en esta versión)
+  CraftersJournalCommunity = { v = 1, farms = {}, earn = { day = os.date("%Y-%m-%d", time()), items = {
+    [pick.e.itemID] = { w = 1.3, p = 0, s = "sells", n = 0, k = 37, c = 40 } } } }
+  ES.Earn:Clear()
+  local smart = 0
+  for _, l in ipairs(Painted()) do
+    if l.smart then
+      smart = smart + 1
+      expect(l.item == pick.e.itemID, "dorada la que no es: %s", tostring(l.title))
+      expect(l.title:find(ES.UI.EARN_STAR, 1, true) == 1, "sin estrella delante")
+    end
+  end
+  expect(smart >= 1, "la que se te vende no sale dorada")
+  local idea
+  for _, i in ipairs(Ideas().ideas) do if i.e.itemID == pick.e.itemID then idea = i end end
+  local tip = TipLines(function() ES.EarnIdeaTooltip(idea)({}) end)
+  expect(tip:find(ES.L["Con tus ventas"], 1, true), "el tooltip no dice de dónde sale: %s", tip)
+  expect(tip:find(string.format(ES.L["14 días: vendiste %d de %d anunciadas."], 37, 40), 1, true), "sin «vendiste 37 de 40»")
+  expect(tip:find(ES.L["Esperas ganar"], 1, true), "sin lo que esperas ganar")
+  -- La nota con recuentos malos: sin recuento, pero la nota vale
+  CraftersJournalCommunity.earn.items[pick.e.itemID] = { w = 1.3, p = 0, s = "sells", n = 0, k = 50, c = 40 }
+  local h = ES.Earn.SalesHint(pick.e.itemID)
+  expect(h and h.k == nil and h.c == nil, "recuento malo: se usa")
+  CraftersJournalCommunity = saved
+  ES.Earn:Clear()
+end, { state = "full" })
+
+-- (Bruno 24-12: «que la fila no se corte nunca») Si la línea de abajo no cabe, la fila prueba las versiones cortas de la
+-- idea: sin las marcas, sin el veredicto y sin la profesión; la primera que quepa
+test("la línea de abajo de una receta nunca se corta: versiones más cortas si no cabe", function()
+  local saved = CraftersJournalCommunity
+  CraftersJournalCommunity = nil
+  local pick
+  for _, i in ipairs(Ideas().ideas) do if i.sellWhere == "ah" then pick = i break end end
+  expect(pick, "hace falta una idea de la AH")
+  if not pick then CraftersJournalCommunity = saved return end
+  local line = ES.UI.EarnIdeaLine(pick)
+  expect(type(line.subAlt) == "table" and #line.subAlt == 3, "sin versiones cortas")
+  for k = 1, 3 do
+    expect(#line.subAlt[k] <= #(k == 1 and line.sub or line.subAlt[k - 1]), "la versión %d no es más corta", k)
+  end
+  expect(not line.subAlt[3]:find(ES:ProfLabel(pick.profKey), 1, true), "la más corta aún lleva la profesión")
+  local row = ES.UI.CreateRow(CreateFrame("Frame"))
+  local text = ""
+  local setText = row.sub.SetText
+  row.sub.SetText = function(self, s) text = s or "" return setText(self, s) end
+  row.sub.GetWidth = function() return 240 end
+  row.sub.GetStringWidth = function() return #text * 3 end
+  ES.UI.StyleRow(row, line)
+  local want
+  for _, alt in ipairs({ line.sub, unpack(line.subAlt) }) do if #alt * 3 <= 240 then want = alt break end end
+  want = want or line.subAlt[3]
+  expect_eq(text, want, "la que cabe")
+  -- Con sitio, la entera
+  row.sub.GetWidth = function() return 100000 end
+  ES.UI.StyleRow(row, line)
+  expect_eq(text, line.sub, "con sitio, la entera")
+  CraftersJournalCommunity = saved
+end, { state = "full" })
+
+-- (openspec release-without-gold-tab) Las notas de ventas de la app son de la parte de miembros, sin publicar
+test("notas de ventas de la app: apagadas, no cambian nada aunque estén", function()
+  expect_eq(ES.Earn.SALES_NOTES, false, "apagadas de fábrica")
+  local function Shown()
+    local out = {}
+    for _, i in ipairs(Ideas().ideas) do out[#out + 1] = i.e.itemID .. "=" .. math.floor(i.score) end
+    return table.concat(out, " ")
+  end
+  local before = Shown()
+  expect(before ~= "", "sin recetas no se prueba nada")
+  local items = {}
+  for _, i in ipairs(Ideas().ideas) do items[i.e.itemID] = { w = 0.3, p = 1, s = "stuck", n = 50 } end
+  CraftersJournalCommunity = { v = 1, farms = {}, earn = { day = os.date("%Y-%m-%d", time()), items = items, when = { d = 3, h = 13 } } }
+  expect_eq(Shown(), before, "las recetas cambian con las notas")
+  expect_eq(ES.Earn.SalesWhen(), nil, "cuándo vendes más")
+  -- (encendidas sí lo cambian: la prueba mide algo)
+  ES.Earn.SALES_NOTES = true
+  expect(Shown() ~= before, "encendidas no hacen nada")
 end, { state = "full" })

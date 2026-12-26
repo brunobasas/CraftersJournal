@@ -344,7 +344,7 @@ step("señales de mercado (1 escaneo cada 12 h)", function()
     tsm[8888] = { rate, sold, avg }
     ES.Market.ClearTSM()
     local res = { learnable = {} }
-    ES.Earn.AddLearnable(res, { cost = 100, profit = 2000, sellWhere = "ah", itemID = 8888, ahPrice = 500, learn = 1 }, "Tailoring", 150, 1000)
+    ES.Earn.AddLearnable(res, { cost = 100, profit = 2000, sellWhere = "ah", itemID = 8888, ahPrice = 500, learn = 1 }, "Tailoring", 150)
     return #res.learnable == 1
   end
   assert(Learnable(0.6, 40, 500), "TSM bien: se propone aprenderla")
@@ -584,10 +584,10 @@ step("ganar dinero (sin correo)", function()
   ES.IsRecipeKnown = function(self, id) local r = ES.Data.Leatherworking.recipes[id] return r ~= nil and r.fee ~= nil end
   -- El buzón no se lee ni se guarda (ni el módulo existe)
   assert(ES.Mail == nil, "el addon no debería leer el correo")
-  -- Beneficio mínimo por línea: escalones y filtro
+  -- Beneficio mínimo por fabricación: escalones y filtro
   ES.db.earnMinProfit = 0
   assert(ES.Earn.StepMinLineProfit(1) == 100 and ES.Earn.StepMinLineProfit(-1) == 0
-    and ES.Earn.StepMinLineProfit(-1) == 200000, "escalones del mínimo")
+    and ES.Earn.StepMinLineProfit(-1) == 100000, "escalones del mínimo")
   ES.db.earnMinProfit = 0
   ES.Earn:Clear()
   local all = ES.Earn:Ideas()
@@ -747,10 +747,12 @@ step("ganar dinero (sin correo)", function()
     local fake = { learnable = {} }
     local function E(source, profit, learn, cost) return { recipe = { name = source }, itemID = 1, learnSource = source,
       cost = 1000, profit = profit, learn = learn, learnCost = cost, sellWhere = "vendor", vendor = 1000 + profit } end
-    ES.Earn.AddLearnable(fake, E("trainer", 500, 100, 2000), "Leatherworking", 150, 1000)  -- sí: ya puedes, se paga en 4
-    ES.Earn.AddLearnable(fake, E("vendor", 800, 200, 0), "Leatherworking", 150, 1000)     -- sí: pide 200
-    ES.Earn.AddLearnable(fake, E("trainer", 50, 100, 0), "Leatherworking", 150, 5000)     -- no: 50 x 20 < 5000
-    ES.Earn.AddLearnable(fake, E("trainer", 2, 100, 0), "Leatherworking", 150, 0)         -- no: menos del margen
+    ES.db.earnMinProfit = 5000
+    ES.Earn.AddLearnable(fake, E("trainer", 500, 100, 2000), "Leatherworking", 150)  -- sí: ya puedes, se paga en 4
+    ES.Earn.AddLearnable(fake, E("vendor", 800, 200, 0), "Leatherworking", 150)     -- sí: pide 200
+    ES.Earn.AddLearnable(fake, E("trainer", 50, 100, 0), "Leatherworking", 150)     -- no: 50 x 20 < 5000
+    ES.Earn.AddLearnable(fake, E("trainer", 2, 100, 0), "Leatherworking", 150)         -- no: menos del margen
+    ES.db.earnMinProfit = 0
     assert(#fake.learnable == 2, "recetas para aprender: " .. #fake.learnable)
     local t, v = fake.learnable[1], fake.learnable[2]
     assert(t.canLearn and t.payback == 4 and not v.canLearn and v.payback == nil, "ya puedes / se paga en")
@@ -1505,7 +1507,9 @@ step("portada: tarjetas de profesiones", function()
   -- Escalar: arrastrar la esquina al 150% del tamaño amplía la ventana x1,5 en
   -- ancho y alto (en el simulacro: marco de 100x100 en (100,100), escala de UI 100)
   local f = CraftersJournalMainFrame
-  local savedCursor = GetCursorPosition
+  local savedCursor, savedShift = GetCursorPosition, IsShiftKeyDown
+  IsShiftKeyDown = function() return true end -- (sin Mayús, la esquina estira: stretch-main-window)
+  UIParent.GetWidth, UIParent.GetHeight = function() return 2560 end, function() return 1440 end -- (cabe ampliada)
   GetCursorPosition = function() return 25000, -5000 end
   f.resize._scripts.OnMouseDown(f.resize, "LeftButton")
   f.resize._scripts.OnUpdate(f.resize)
@@ -1519,7 +1523,8 @@ step("portada: tarjetas de profesiones", function()
   f.resize._scripts.OnMouseUp(f.resize)
   f.resize._scripts.OnDoubleClick(f.resize)
   assert(f:GetScale() == 1 and ES.db.frameScale == 1, "doble clic no volvió a escala 1")
-  GetCursorPosition = savedCursor
+  GetCursorPosition, IsShiftKeyDown = savedCursor, savedShift
+  UIParent.GetWidth, UIParent.GetHeight = nil, nil
   C_Texture = nil
   local cards = {}
   for _, c in ipairs(ES.homePage.cards) do if c._shown ~= false then cards[#cards + 1] = c end end
@@ -1545,7 +1550,8 @@ step("portada: tarjetas de profesiones", function()
   assert(tostring(lw.level._text):find("%d+|r / %d+"), "nivel no mostrado: " .. tostring(lw.level._text))
   -- Pestañas laterales: cada una abre su página y queda marcada
   local mf = ES:GetMainFrame()
-  assert(#mf.tabs == 9, "pestañas: " .. #mf.tabs) -- (con Farmeo: en desarrollo, encendido en esta copia, que carga DevTools.lua)
+  -- (con Farmeo: en desarrollo, encendido en esta copia, que carga DevTools.lua; sin la app, sin «Mi oro»)
+  assert(#mf.tabs == 9, "pestañas: " .. #mf.tabs) -- (Mi oro lleva Inversiones dentro)
   for _, tab in ipairs(mf.tabs) do
     tab._scripts.OnClick(tab)
     assert(ES.db.lastPage == tab.key, "la pestaña " .. tab.key .. " no abre su página")
@@ -3980,7 +3986,12 @@ step("inventario: qué vender de las bolsas, dónde y qué guardar", function()
   -- Clic en una fila con la AH abierta: anuncia
   local posted
   ES.IsAuctionHouseOpen = function() return true end
-  ES.Ledger.PostOnAH = function(_, id, n, price) posted = { id, n, price } end
+  -- (qué pide cada fila; si hace falta otro clic, en tools/tests/categories/posting.lua)
+  local savedSellPost = ES.AuctionSell.Post
+  ES.AuctionSell.Post = function(id, n, price, hours, done, warn)
+    if warn then ES:Print(warn) end
+    posted = { id, n, price }
+  end
   -- Anuncia sin preguntar (simplify-addon-options: fuera «¿Anunciar N × X?»; al anunciar se
   -- comprueba la AH en vivo y ese doble clic hace de confirmación)
   local function ClickUp()
@@ -4104,6 +4115,10 @@ step("inventario: qué vender de las bolsas, dónde y qué guardar", function()
       local few = { itemID = UP, count = 40, keep = 0, sellN = 40, ahN = 5, vendorN = 35, vendorUnit = 10,
         ahUnit = 150, listPrice = 158, hours = 8, verdict = "watch", depositUnit = 4, value = 0 }
       ES.AuctionSell.List = function() return { few } end
+      -- (lo habitual, el precio de la fila: el simulado de arriba es mucho más alto y anunciar
+      -- 40 tan por debajo pregunta, confirm-cheap-post: sus pruebas, en auction.lua)
+      local savedRefFew = ES.Market.ReferencePrice
+      ES.Market.ReferencePrice = function() return few.listPrice, 3, 0 end
       ES.AuctionSell:Refresh()
       local row = sp.rows[1]
       local qty = tostring(row.qty._text)
@@ -4115,6 +4130,7 @@ step("inventario: qué vender de las bolsas, dónde y qué guardar", function()
       GameTooltip.AddDoubleLine = function(_, a, b) tip[#tip + 1] = tostring(a) .. " | " .. tostring(b) end
       ES.Market.AddToTooltip = function() end
       local okTip, errTip = pcall(row._scripts.OnEnter, row)
+      row._scripts.OnLeave(row) -- (con el ratón encima, la ventana sigue a la fila)
       GameTooltip.AddLine, GameTooltip.AddDoubleLine, ES.Market.AddToTooltip = savedAddL, savedAddD, savedMkt
       if not okTip then ES.AuctionSell.List = savedList error(errTip) end
       local all = table.concat(tip, "\n")
@@ -4140,6 +4156,7 @@ step("inventario: qué vender de las bolsas, dónde y qué guardar", function()
       assert(not tostring(sp.rows[1].qty._text):find(" de 40", 1, true) and not tostring(sp.hint._text):find("Ctrl", 1, true),
         "con bien no hay tope: " .. tostring(sp.rows[1].qty._text))
       ES.AuctionSell.List, IsControlKeyDown, ES.Print, IsShiftKeyDown = savedList, savedCtrl, savedPrintW, savedShift
+      ES.Market.ReferencePrice = savedRefFew
       ES.AuctionSell:Refresh()
       log[#log+1] = "     ventana de la AH, con ojo: " .. qty:gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", ""):gsub("|T[^|]+|t", "") .. " · Ctrl+clic anuncia las 40 avisando"
     end
@@ -4237,6 +4254,7 @@ step("inventario: qué vender de las bolsas, dónde y qué guardar", function()
   ES.Market.ReferencePrice, ES.Market.Signals, ES.RouteLock, ES.LockedPlan, ES.Planner.NeedFrom = savedRef, savedSig, savedLock, savedLocked, savedNeed
   ES.Planner.RouteNeed = savedRouteNeed
   ES.Ledger.MerchantOpen, ES.Ledger.SellToVendor, ES.Ledger.PostOnAH, ES.IsAuctionHouseOpen = savedMerchant, savedSell, savedPost, savedAH
+  ES.AuctionSell.Post = savedSellPost
   ES:SelectPage("home")
 end)
 step("anunciar con la AH ocupada: un aviso, no uno por clic", function()
@@ -4748,7 +4766,7 @@ step("sin modo desarrollo: ni Subastas, ni Flipping, ni Pesca, ni buscador", fun
   -- portada, lista de compra, ganar dinero, farmeo, inventario, inversiones, Merchant's Favor,
   -- calculadora y colección. (Farmeo, en desarrollo, sale porque esta copia carga DevTools.lua;
   -- en lo publicado no: categoría farm de tools/run_tests.py)
-  assert(#f.tabs == 9, "pestañas: " .. #f.tabs)
+  assert(#f.tabs == 9, "pestañas: " .. #f.tabs) -- (Mi oro lleva Inversiones dentro)
   assert(f.pages.farm and ES.FarmEnabled(), "la copia de desarrollo (con DevTools.lua) sin Farmeo")
   assert(not f.globalSearch, "queda el buscador de la cabecera")
   assert(not ES.optionsPanel, "queda el panel de Opciones (con el interruptor de vista de jugador)")
@@ -6792,15 +6810,17 @@ step("ganar dinero: enfriamientos listos en el lote", function()
     local lres = { learnable = {} }
     local le = { cost = 1000, profit = 5000, sellWhere = "ah", itemID = 990001, ahPrice = 6000, learn = 1, learnCost = 20000,
       listings = 5, quantity = 5 } -- (con mercado: ver Earn.LEARN_MIN_LISTINGS)
-    ES.Earn.AddLearnable(lres, le, "Leatherworking", 150, 1000, true)
+    ES.Earn.AddLearnable(lres, le, "Leatherworking", 150, true)
     assert(#lres.learnable == 1 and lres.learnable[1].cooldown and lres.learnable[1].payback == 4,
       "enfriamiento para aprender: se propone y se recupera en 4")
     lres = { learnable = {} }
-    ES.Earn.AddLearnable(lres, le, "Leatherworking", 150, 10000, true)
+    ES.db.earnMinProfit = 10000
+    ES.Earn.AddLearnable(lres, le, "Leatherworking", 150, true)
+    ES.db.earnMinProfit = 1
     assert(#lres.learnable == 0, "enfriamiento para aprender: una sola por debajo del mínimo no se propone")
     lres = { learnable = {} }
     ES.Earn.AddLearnable(lres, { cost = 1000, profit = 5000, sellWhere = "vendor", itemID = 990001, vendor = 6000, learn = 1 },
-      "Leatherworking", 150, 1000, true)
+      "Leatherworking", 150, true)
     assert(#lres.learnable == 0, "enfriamiento al vendedor: no se propone aprender")
     log[#log+1] = "     enfriamiento en el lote: " .. r.name
   end)
@@ -7544,6 +7564,8 @@ bad = []
 for f in sorted(ADDON.rglob("*.lua")):
     text = f.read_text(encoding="utf-8")
     rel = f.relative_to(ADDON).as_posix()
+    if rel.startswith(".claude/"):  # (otras copias de trabajo del repo)
+        continue
     for m in TOKEN.finditer(text):
         tok = m.group(0)
         if tok.startswith("--"):

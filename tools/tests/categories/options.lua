@@ -998,3 +998,395 @@ test("menos opciones: las quitadas no salen, lo guardado se borra y no cuenta", 
   ES.db.noBulkConfirm = savedBulk
   if not ok then error(err, 0) end
 end)
+
+-- (stretch-main-window) Una ventana con medidas de verdad: escala de la interfaz 1, pantalla
+-- de 768 de alto y su esquina de arriba a la izquierda en (100, 700)
+local function RealSize(f, screenH)
+  UIParent.GetHeight = function() return screenH or 768 end
+  UIParent.GetWidth = function() return 1920 end
+  UIParent.GetEffectiveScale = function() return 1 end
+  f.GetWidth = function(self) return rawget(self, "_width") or 840 end
+  f.GetHeight = function(self) return rawget(self, "_height") or 612 end
+  f.GetEffectiveScale = function(self) return self:GetScale() end
+  f.GetLeft = function(self) return 100 / self:GetScale() end
+  f.GetTop = function(self) return 700 / self:GetScale() end
+end
+-- Arrastra el borde de abajo `down` píxeles de pantalla
+local function Stretch(f, down, grip)
+  local b, y = grip or f.stretch, 100
+  GetCursorPosition = function() return 400, y end
+  b:GetScript("OnMouseDown")(b, "LeftButton")
+  y = y - down
+  b:GetScript("OnUpdate")(b, 0.1)
+  b:GetScript("OnMouseUp")(b)
+  expect(not b:GetScript("OnUpdate"), "al soltar sigue arrastrando")
+end
+
+test("Ventana: el borde de abajo la hace más alta sin cambiar la escala, y se recuerda", function()
+  local f = OpenMain()
+  RealSize(f)
+  local scale = f:GetScale()
+  Stretch(f, 100)
+  expect_eq(f:GetHeight(), 712, "alto tras arrastrar 100")
+  expect_eq(f:GetScale(), scale, "la escala cambia")
+  expect_eq(ES.db.frameHeight, 712, "alto guardado")
+  expect_eq(f._points[1][1], "TOPLEFT", "no crece hacia abajo")
+  -- Ni más que la pantalla ni menos que el alto normal (que no se guarda)
+  Stretch(f, 5000)
+  expect_eq(f:GetHeight(), 768, "más alta que la pantalla")
+  Stretch(f, -5000)
+  expect_eq(f:GetHeight(), 612, "menos que el alto normal")
+  expect_eq(ES.db.frameHeight, nil, "el alto normal se guarda")
+end)
+
+test("Ventana: el alto respeta la escala, y si no cabe se ve al que quepa sin perder el elegido", function()
+  local f = OpenMain()
+  RealSize(f, 1200)
+  f:SetScale(1.5)
+  Stretch(f, 150)
+  expect_eq(f:GetHeight(), 712, "150 píxeles de pantalla a escala 1,5 son 100")
+  ES.db.frameHeight = 1000
+  f:SetScale(1)
+  f:Hide()
+  UIParent.GetHeight = function() return 768 end
+  f:Show()
+  expect_eq(f:GetHeight(), 768, "no se ajusta a la pantalla al abrirse")
+  expect_eq(ES.db.frameHeight, 1000, "se pierde el alto elegido")
+  -- Al volver a caber, el elegido
+  f:Hide()
+  UIParent.GetHeight = function() return 1200 end
+  f:Show()
+  expect_eq(f:GetHeight(), 1000, "no vuelve al alto elegido")
+end)
+
+test("Ventana: doble clic en el borde de abajo vuelve al alto normal, también con el arrastre empezado", function()
+  local f = OpenMain()
+  RealSize(f)
+  Stretch(f, 100)
+  local b = f.stretch
+  b:GetScript("OnMouseDown")(b, "LeftButton")
+  b:GetScript("OnDoubleClick")(b)
+  expect(not b:GetScript("OnUpdate"), "el doble clic deja el arrastre en marcha")
+  b:GetScript("OnMouseUp")(b)
+  expect_eq(f:GetHeight(), 612, "alto tras el doble clic")
+  expect_eq(ES.db.frameHeight, nil, "alto guardado tras el doble clic")
+  -- Cerrada a mitad de arrastrar: no sigue al volver a abrirla
+  b:GetScript("OnMouseDown")(b, "LeftButton")
+  f:Hide()
+  expect(not b:GetScript("OnUpdate"), "cerrada, sigue arrastrando")
+end)
+
+test("Ventana: al hacerla más alta, una lista bajada hasta el final no deja un hueco debajo", function()
+  OpenMain()
+  local scroll = ES.UI.WheelScroll(ES:GetMainFrame())
+  local content = CreateFrame("Frame", nil, scroll)
+  local viewH = 400
+  scroll.GetHeight = function() return viewH end
+  content.GetHeight = function() return 1000 end
+  scroll:SetScrollChild(content)
+  scroll:SetVerticalScroll(600) -- (el final)
+  viewH = 700
+  scroll:GetScript("OnSizeChanged")(scroll, 700, viewH)
+  expect_eq(scroll:GetVerticalScroll(), 300, "la lista se queda más abajo de su final")
+end)
+
+test("Ventana: si el juego le devuelve el tamaño de antes, al abrirla vuelve al alto elegido", function()
+  local f = OpenMain()
+  RealSize(f)
+  Stretch(f, 100)
+  f:Hide()
+  f:SetHeight(612) -- (como el juego, que guarda sitio y tamaño de las ventanas movidas: layout-local.txt)
+  f:Show()
+  expect_eq(f:GetHeight(), 712, "alto al volver a abrirla")
+end)
+
+test("Ventana: la esquina la hace más alta con la misma letra; con Mayús, lo escala todo", function()
+  local f = OpenMain()
+  RealSize(f)
+  Stretch(f, 100, f.resize)
+  expect_eq(f:GetHeight(), 712, "alto tras tirar de la esquina")
+  expect_eq(f:GetScale(), 1, "la esquina escala sin Mayús")
+  expect_eq(ES.db.frameHeight, 712, "alto guardado")
+  TOOLTIP = {}
+  f.resize:GetScript("OnEnter")(f.resize)
+  expect(table.concat(TOOLTIP, "\n"):find(ES.L["Mayús + arrastrar: ampliar o reducir todo"], 1, true), "el tooltip no dice cómo escalar")
+  -- Con Mayús: escala, y el alto elegido no cambia
+  local saved = IsShiftKeyDown
+  IsShiftKeyDown = function() return true end
+  local r = f.resize
+  GetCursorPosition = function() return 100 + 840 * 1.2, 700 - 712 end
+  r:GetScript("OnMouseDown")(r, "LeftButton")
+  r:GetScript("OnUpdate")(r, 0.1)
+  UIParent.GetHeight = function() return 1200 end
+  r:GetScript("OnMouseUp")(r)
+  IsShiftKeyDown = saved
+  expect_near(f:GetScale(), 1.2, 0.01, "escala con Mayús")
+  expect_eq(ES.db.frameHeight, 712, "escalar cambia el alto elegido")
+  -- Doble clic (con el arrastre ya empezado): todo normal
+  r:GetScript("OnMouseDown")(r, "LeftButton")
+  r:GetScript("OnDoubleClick")(r)
+  expect(not r:GetScript("OnUpdate"), "el doble clic deja el arrastre en marcha")
+  expect_eq(f:GetScale(), 1, "escala tras el doble clic")
+  expect_eq(f:GetHeight(), 612, "alto tras el doble clic")
+  expect_eq(ES.db.frameHeight, nil, "alto guardado tras el doble clic")
+end)
+
+-- Arrastra la esquina `right` píxeles a la derecha y la suelta
+local function Widen(f, right)
+  local b, x = f.resize, 900
+  GetCursorPosition = function() return x, 100 end
+  b:GetScript("OnMouseDown")(b, "LeftButton")
+  x = x + right
+  b:GetScript("OnUpdate")(b, 0.1)
+  b:GetScript("OnMouseUp")(b)
+end
+
+test("Ventana: la esquina también la ensancha, se recuerda y no pasa de la pantalla", function()
+  local f = OpenMain()
+  RealSize(f)
+  expect_eq(ES.UI.WideWidth(), ES.UI.LIST_WIDTH, "con el tamaño normal, el ancho de siempre")
+  Widen(f, 300)
+  expect_eq(f:GetWidth(), 1140, "ancho tras arrastrar 300")
+  expect_eq(f:GetHeight(), 612, "cambia el alto")
+  expect_eq(f:GetScale(), 1, "cambia la escala")
+  expect_eq(ES.db.frameWidth, 1140, "ancho guardado")
+  expect_eq(ES.UI.WideWidth(), ES.UI.LIST_WIDTH + 300, "las listas no se enteran")
+  -- El borde de abajo no toca el ancho
+  Stretch(f, 100)
+  expect_eq(f:GetWidth(), 1140, "el borde de abajo cambia el ancho")
+  expect_eq(ES.db.frameWidth, 1140, "el borde de abajo pierde el ancho elegido")
+  -- Al volver a abrirla, el elegido
+  f:Hide()
+  f:SetWidth(840)
+  f:Show()
+  expect_eq(f:GetWidth(), 1140, "ancho al volver a abrirla")
+  -- Con las pestañas de la derecha dentro de la pantalla, y nunca menos que el normal
+  Widen(f, 5000)
+  expect_eq(f:GetWidth(), 1920 - 55, "más ancha que la pantalla")
+  Widen(f, -5000)
+  expect_eq(f:GetWidth(), 840, "menos que el ancho normal")
+  expect_eq(ES.db.frameWidth, nil, "el ancho normal se guarda")
+  Widen(f, 300)
+  f.resize:GetScript("OnDoubleClick")(f.resize)
+  expect_eq(f:GetWidth(), 840, "ancho tras el doble clic")
+end)
+
+test("Ventana: al ensancharla, la página a la vista se recoloca una vez, al parar o al soltar", function()
+  local f = OpenMain()
+  RealSize(f)
+  ES:SelectPage("inventory")
+  local page, n = f.pages.inventory, 0
+  page.Render = function() n = n + 1 end
+  local b, x = f.resize, 900
+  GetCursorPosition = function() return x, 100 end
+  b:GetScript("OnMouseDown")(b, "LeftButton")
+  for _ = 1, 5 do
+    x = x + 40
+    b:GetScript("OnUpdate")(b, 0.06)
+  end
+  expect_eq(n, 0, "repinta en cada paso del arrastre")
+  for _ = 1, 5 do b:GetScript("OnUpdate")(b, 0.06) end
+  expect_eq(n, 1, "con el ratón quieto")
+  b:GetScript("OnMouseUp")(b)
+  expect_eq(n, 1, "al soltar sin más cambios")
+  Widen(f, 50)
+  expect_eq(n, 2, "al soltar")
+end)
+
+test("Ventana: ensanchada, todas las páginas se pintan sin errores y caben más tarjetas por fila", function()
+  local f = OpenMain()
+  RealSize(f)
+  Widen(f, 420)
+  local wide = ES.UI.WideWidth()
+  for key, page in pairs(f.pages) do
+    ES:SelectPage(key)
+    if page.fit then no_error(page.fit, page) end
+  end
+  for _, key in ipairs({ "money", "shopping", "inventory", "favor" }) do
+    expect_eq(ES.UI.ListWidth(f.pages[key]), wide, "ancho de las filas de " .. key)
+  end
+  -- Subir profesiones: tres por fila
+  local home = f.pages.home
+  ES:SelectPage("home")
+  home.scroll.GetWidth = function() return 1198 end
+  ES.db.othersCollapsed = false
+  home.learnedCount = 0
+  home.fit(home)
+  expect_eq(home.cards[3]._points[1][5], home.cards[1]._points[1][5], "la tercera, en la primera fila")
+end)
+
+test("Ventana: un globo señala la esquina una sola vez y explica las dos formas de agrandarla", function()
+  local f = OpenMain()
+  local tip = f.stretchTip
+  expect(tip and tip:IsShown() and tip.arrow:IsShown(), "no sale al abrir la ventana")
+  local text = tip.text:GetText()
+  expect(text:find(ES.L["Arrastra esta esquina: caben más cosas, con la misma letra."], 1, true), "falta arrastrar: %s", text)
+  expect(text:find(ES.L["Mayús + arrastrar: se amplía todo, también la letra."], 1, true), "falta Mayús: %s", text)
+  -- Cada forma de quitarlo es para siempre
+  local function Again()
+    ES.db.stretchTipSeen = nil
+    f:Hide()
+    ES.db.stretchTipSeen = nil
+    f:Show()
+    expect(f.stretchTip:IsShown(), "no vuelve a salir sin haberlo visto")
+  end
+  local ways = {
+    pulsarlo = function() tip:GetScript("OnClick")(tip) end,
+    ["la X"] = function() tip.close:GetScript("OnClick")(tip.close) end,
+    ["la esquina"] = function() f.resize:GetScript("OnMouseDown")(f.resize, "LeftButton") f.resize:GetScript("OnMouseUp")(f.resize) end,
+    ["el borde"] = function() f.stretch:GetScript("OnMouseDown")(f.stretch, "LeftButton") f.stretch:GetScript("OnMouseUp")(f.stretch) end,
+    ["cerrar la ventana"] = function() f:Hide() f:Show() end,
+  }
+  for name, way in pairs(ways) do
+    Again()
+    way()
+    expect(not tip:IsShown(), "sigue tras %s", name)
+    expect(ES.db.stretchTipSeen, "no se guarda tras %s", name)
+    f:Hide()
+    f:Show()
+    expect(not tip:IsShown(), "vuelve a salir tras %s", name)
+  end
+end)
+
+test("Ventana: el globo de la esquina va por fuera, a la derecha, y siempre cabe en la pantalla", function()
+  local f = OpenMain()
+  RealSize(f)
+  local tip = f.stretchTip
+  local h = 90
+  tip.GetHeight = function() return h end
+  local savedW = GetScreenWidth
+  GetScreenWidth = function() return 1920 end
+  -- (como al arrastrar la ventana: se recoloca solo)
+  local function At(right, bottom)
+    f.GetRight = function() return right end
+    f.GetBottom = function() return bottom end
+    tip:GetScript("OnUpdate")(tip, 0.3)
+    return tip._points[1], tip.arrow._points[1]
+  end
+  local p, a = At(1000, 200)
+  expect(p[1] == "TOPLEFT" and p[2] == f and p[3] == "BOTTOMRIGHT" and p[4] > 0, "no está fuera, a la derecha")
+  expect(a[2] == f and a[3] == "BOTTOMRIGHT" and a[4] == p[4], "la punta no sale por la izquierda del globo")
+  expect(a[5] < p[5] and a[5] > p[5] - h, "la punta no toca el globo")
+  -- Pegada abajo: sube hasta caber, y la punta sigue en la esquina
+  p, a = At(1000, 0)
+  expect(p[5] - h >= 0, "se sale por abajo")
+  expect(a[5] == 16, "la punta deja la esquina")
+  -- Pegada a la derecha: debajo de la esquina; y si tampoco cabe, por dentro
+  p = At(1865, 200)
+  expect(p[1] == "TOPRIGHT" and p[3] == "BOTTOMRIGHT" and p[5] < 0, "a la derecha del todo, no está debajo")
+  p = At(1865, 0)
+  expect(p[1] == "BOTTOMRIGHT" and p[2] == f.resize, "en el rincón de la pantalla, no está por dentro")
+  p = At(1000, 200)
+  expect_eq(p[1], "TOPLEFT", "al volver a haber sitio, no vuelve a la derecha")
+  GetScreenWidth = savedW
+  -- /cj esquina (copia de desarrollo): otra vez, con la ventana abierta o cerrada
+  ES:StretchTipSeen()
+  ES.DevCommand("esquina")
+  expect(tip:IsShown(), "/cj esquina no lo enseña con la ventana abierta")
+  f:Hide()
+  ES.DevCommand("esquina")
+  expect(f:IsShown() and tip:IsShown(), "/cj esquina no lo enseña con la ventana cerrada")
+end)
+
+test("Ventana: el globo de la esquina espera a que se cierren las Novedades", function()
+  local f = OpenMain()
+  ES:ShowWhatsNew({ ES.WHATS_NEW[1] }, true)
+  expect(not f.stretchTip:IsShown(), "sale con las Novedades delante")
+  expect(not ES.db.stretchTipSeen, "se da por visto sin verse")
+  ES.WhatsNewFrame():Hide()
+  RunTimers(1)
+  expect(f.stretchTip:IsShown(), "no sale al cerrar las Novedades")
+end)
+
+-- (whatsnew-0-80-10) Escape cierra seguidas las Novedades y la principal: el globo salía entre
+-- una y otra, y al cerrarse la principal se daba por visto sin haberse visto
+test("Ventana: cerrar todo con Escape con las Novedades delante no gasta el globo de la esquina", function()
+  local f = OpenMain()
+  ES:ShowWhatsNew({ ES.WHATS_NEW[1] }, true)
+  ES.WhatsNewFrame():Hide()
+  f:Hide()
+  RunTimers(1)
+  expect(not ES.db.stretchTipSeen, "se da por visto sin verse")
+  f:Show()
+  expect(f.stretchTip:IsShown(), "no sale al volver a abrir la ventana")
+end)
+
+-- Mayús + arrastrar la esquina hasta (x, y) de la pantalla
+local function ShiftDrag(f, x, y)
+  local saved = IsShiftKeyDown
+  IsShiftKeyDown = function() return true end
+  local r = f.resize
+  GetCursorPosition = function() return x, y end
+  r:GetScript("OnMouseDown")(r, "LeftButton")
+  r:GetScript("OnUpdate")(r, 0.1)
+  r:GetScript("OnMouseUp")(r, "LeftButton")
+  IsShiftKeyDown = saved
+end
+
+test("Ventana: al escalar no baja de lo legible ni pasa de la pantalla", function()
+  local f = OpenMain()
+  RealSize(f)
+  ShiftDrag(f, 110, 690)
+  expect_eq(f:GetScale(), 0.8, "arrastrando a diminuta")
+  -- Pantalla de 1920x768: a lo alto caben 612 x 1,25
+  ShiftDrag(f, 9000, -9000)
+  expect_near(f:GetScale(), 768 / 612, 0.001, "arrastrando a enorme")
+end)
+
+-- (Bruno 25-12: al actualizar «solo verá el tooltip pero no le cambiamos el tamaño»)
+for _, case in ipairs({ { 0.65, "pequeña" }, { 1.7, "más grande que la pantalla" }, { 1.1, "normal" } }) do
+  test("Ventana: al actualizar, una " .. case[2] .. " de antes se queda como estaba", function()
+    local saved = case[1]
+    UIParent.GetWidth, UIParent.GetHeight = function() return 1920 end, function() return 768 end
+    ES.db.frameScale, ES.db.optionsScale = saved, saved
+    local f = OpenMain()
+    local moved = 0
+    local clear = f.ClearAllPoints
+    f.ClearAllPoints = function(...) moved = moved + 1 return clear(...) end
+    f:Hide()
+    ES.db.stretchTipSeen = nil -- (la primera vez tras actualizar)
+    f:Show()
+    expect_eq(f:GetScale(), saved, "la principal cambia de escala")
+    expect(f.stretchTip and f.stretchTip:IsShown(), "no sale el globo")
+    f.stretchTip.close:GetScript("OnClick")(f.stretchTip.close)
+    expect_eq(f:GetScale(), saved, "cambia de escala al cerrar el globo")
+    expect_eq(moved, 0, "la ventana cambia de sitio")
+    expect(ES.db.frameScale == saved and not ES.db.frameWidth and not ES.db.frameHeight, "cambia lo guardado")
+    local w = ES:OptionsWindow()
+    w:Show()
+    expect_eq(w:GetScale(), saved, "la de las opciones cambia de escala")
+    -- Al escalarla no pega un salto al límite: sigue desde donde estaba
+    RealSize(f)
+    ShiftDrag(f, 100 + 840 * saved, 700 - 612 * saved)
+    expect_near(f:GetScale(), saved, 0.001, "salta al empezar a escalarla")
+  end)
+end
+
+test("Ventana: clic derecho en la esquina y «Restablecer tamaño» en las opciones, al tamaño normal", function()
+  local f = OpenMain()
+  RealSize(f)
+  local function Big()
+    f:SetScale(1.2)
+    ES.db.frameScale, ES.db.frameWidth, ES.db.frameHeight = 1.2, 1000, 640
+    f.fitSize()
+    expect(f:GetWidth() == 1000 and f:GetHeight() == 640, "la prueba no la agranda")
+  end
+  local function Normal(how)
+    expect(f:GetScale() == 1 and f:GetWidth() == 840 and f:GetHeight() == 612, "%s: %sx%s a %s", how, f:GetWidth(), f:GetHeight(), f:GetScale())
+    expect(ES.db.frameScale == 1 and not ES.db.frameWidth and not ES.db.frameHeight, "%s: queda guardado", how)
+  end
+  Big()
+  f.resize:GetScript("OnMouseDown")(f.resize, "RightButton")
+  f.resize:GetScript("OnMouseUp")(f.resize, "RightButton")
+  Normal("clic derecho")
+  Big()
+  ES.db.optionsScale = 1.5
+  local w = ES:OptionsWindow()
+  ES:OpenOptions("general")
+  local row
+  for _, c in ipairs(w.checks) do if c.option.key == "resetSize" then row = c end end
+  expect(row and row.button:IsShown(), "no está en las opciones")
+  row.button:GetScript("OnClick")(row.button)
+  Normal("el botón")
+  expect(w:GetScale() == 1 and ES.db.optionsScale == 1, "la ventana de opciones no vuelve a su tamaño")
+end)

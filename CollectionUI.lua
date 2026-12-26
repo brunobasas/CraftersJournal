@@ -590,7 +590,7 @@ local function CreateDetail(frame)
   d.content = CreateFrame("Frame", nil, scroll)
   d.content:SetSize(330, 1)
   scroll:SetScrollChild(d.content)
-  scroll:SetScript("OnSizeChanged", function(self, w) if w and w > 0 then d.content:SetWidth(w) end end)
+  scroll:HookScript("OnSizeChanged", function(self, w) if w and w > 0 then d.content:SetWidth(w) end end)
   d.lines = {}
   return d
 end

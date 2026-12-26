@@ -182,3 +182,67 @@ test("abrir y cerrar la Casa de Subastas con tus datos y Auctionator", function(
     RunTimers(10)
   end)
 end, { boot = false })
+
+-- (earn-real-sell-price, coordinador 24-12: «medir lo nuevo con el peor caso») Libro de ventas y registro de oro al tope
+-- (4 personajes, 30.000 líneas cada uno en 130 días, 5.000 movimientos con sus anuncios) sobre tus datos, con las
+-- recetas de tu lote y 60 inversiones: abrir Ganar dinero, Inversiones y anunciar o cobrar seguido (cambiar de profesión no usa nada de esto)
+local function FillLedgers()
+  ES.Earn:Clear()
+  local ids = {}
+  for _, i in ipairs(ES.Earn:Ideas().ideas or {}) do ids[#ids + 1] = i.e.itemID end
+  for k = #ids + 1, 60 do ids[k] = 2000 + k end
+  local now = time()
+  local srv = (UnitGUID("player") or "Player-1-0"):match("^(Player%-%d+%-)") or "Player-1-"
+  local sales = { v = ES.Sales.VERSION, chars = {} }
+  local gold = { v = ES.GoldBook.VERSION, chars = {} }
+  local kinds = { "post", "post", "sale", "expire", "cancel", "buy" }
+  for c = 1, 4 do
+    local key = c == 1 and ES:CharKey() or ("Alter" .. c .. "-" .. srv .. string.format("%08X", c))
+    local days = {}
+    for n = 1, ES.Sales.MAX_CHAR_LINES do
+      local t = now - math.floor((n / ES.Sales.MAX_CHAR_LINES) * 129 * 86400)
+      local d = ES.Sales.Day(t)
+      days[d] = days[d] or {}
+      local l = days[d]
+      l[#l + 1] = { t, kinds[(n % #kinds) + 1], ids[(n % #ids) + 1], 1 + n % 20, 100 + n % 900, n % 3 == 0 and 50 or 0 }
+    end
+    sales.chars[key] = { days = days, realmKey = ES:RealmKey() }
+    local moves = {}
+    for n = 1, ES.GoldBook.MAX_MOVES do
+      moves[n] = { t = now - (ES.GoldBook.MAX_MOVES - n) * 600, d = -(10 + n % 90), c = "ah", g = 100000, k = "post",
+        i = ids[(n % #ids) + 1], n = 1 + n % 20 }
+    end
+    gold.chars[key] = { days = {}, moves = moves }
+  end
+  ES.db.sales, ES.db.goldBook = sales, gold
+  local book = ES.Invest.Book()
+  for k = 1, 60 do
+    book[ids[k]] = { moves = { { t = now - 20 * 86400, kind = "buy", n = 100, unit = 500 },
+      { t = now - 86400, kind = "sell", n = 30, unit = 900, cut = 1000 } } }
+  end
+  ES.Invest.Dirty()
+  return ids
+end
+
+test("libro de ventas y registro al tope: Ganar dinero, Inversiones y anunciar seguido", function()
+  Boot()
+  local ids = FillLedgers()
+  Open("home")
+  Phase("Ganar dinero con el libro al tope", function()
+    ES.Earn:Clear()
+    Open("money")
+  end)
+  Phase("abrir Inversiones con el libro al tope", function() Open("invest") end)
+  Open("money")
+  Phase("anunciar y cobrar 40 seguidos con el libro al tope", function()
+    for k = 1, 40 do
+      Frame("anuncio " .. k, function()
+        ES.Sales.Add(time(), k % 2 == 0 and "post" or "sale", ids[(k % #ids) + 1], 5, 300, 0)
+        MONEY = MONEY + (k % 2 == 0 and -20 or 1500)
+        fireEvent("PLAYER_MONEY")
+        fireEvent("BAG_UPDATE_DELAYED")
+      end)
+      RunTimers(1)
+    end
+  end)
+end, { boot = false })

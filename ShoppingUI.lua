@@ -34,7 +34,142 @@ local KIND_ICON = {
   money = "Interface\\Icons\\INV_Misc_Coin_02",
   calc = "Interface\\Icons\\INV_Misc_Note_02",
   favor = "Interface\\Icons\\INV_Misc_Coin_17", -- (pestaña Merchant's Favor)
+  items = "Interface\\Icons\\INV_Misc_Bag_08",
 }
+
+---------------------------------------------------------------------------
+-- Añadir un objeto cualquiera (openspec shopping-any-item): escribir su nombre, con la
+-- cantidad delante si se quiere («5 bronze tube»), arrastrarlo a la casilla o, con la
+-- casilla activa, Mayús+clic en su enlace
+---------------------------------------------------------------------------
+local linkHooked
+
+local function CreateAdd(page, head)
+  local box = CreateFrame("EditBox", nil, head, "InputBoxTemplate")
+  page.add = box
+  box:SetSize(256, 22)
+  box:SetPoint("BOTTOMRIGHT", -14, 9)
+  box:SetAutoFocus(false)
+  local hint = ES.UI.Label(box, string.format(L["Añadir objeto, p. ej. 5 %s"], ES:DataItemName(4371) or ""), "GameFontDisableSmall")
+  hint:SetPoint("LEFT", 4, 0)
+  hint:SetPoint("RIGHT", -4, 0)
+  hint:SetJustifyH("LEFT")
+  hint:SetWordWrap(false)
+
+  local list = CreateFrame("Frame", nil, page, "BackdropTemplate")
+  page.addResults = list
+  list:SetPoint("TOPRIGHT", box, "BOTTOMRIGHT", 4, -2)
+  list:SetWidth(300)
+  list:SetFrameStrata("TOOLTIP")
+  list:SetBackdrop({ bgFile = "Interface\\Buttons\\WHITE8X8", edgeFile = "Interface\\Tooltips\\UI-Tooltip-Border",
+    tile = true, tileSize = 16, edgeSize = 10, insets = { left = 3, right = 3, top = 3, bottom = 3 } })
+  list:SetBackdropColor(0.045, 0.042, 0.037, 0.995)
+  list:SetBackdropBorderColor(0.48, 0.40, 0.27, 1)
+  list:Hide()
+  list.rows = {}
+
+  local function Pick(itemID, qty)
+    box:SetText("")
+    hint:Show()
+    list:Hide()
+    ES.Shopping.AddItem(itemID, qty)
+    ES:RenderShopping()
+  end
+
+  local function Row(i)
+    local row = list.rows[i]
+    if row then return row end
+    row = CreateFrame("Button", nil, list)
+    row:SetHeight(22)
+    row:SetPoint("TOPLEFT", 5, -5 - (i - 1) * 22)
+    row:SetPoint("TOPRIGHT", -5, -5 - (i - 1) * 22)
+    row:SetHighlightTexture("Interface\\QuestFrame\\UI-QuestTitleHighlight", "ADD")
+    row.icon = row:CreateTexture(nil, "ARTWORK")
+    row.icon:SetSize(18, 18)
+    row.icon:SetPoint("LEFT", 4, 0)
+    row.text = ES.UI.Label(row, "", "GameFontHighlight")
+    row.text:SetPoint("LEFT", row.icon, "RIGHT", 6, 0)
+    row.text:SetPoint("RIGHT", -6, 0)
+    row.text:SetJustifyH("LEFT")
+    row.text:SetWordWrap(false)
+    row:SetScript("OnClick", function(self) if self.itemID then Pick(self.itemID, self.qty) end end)
+    list.rows[i] = row
+    return row
+  end
+
+  local function Refresh()
+    local text = box:GetText() or ""
+    hint:SetShown(text == "")
+    local found, qty, loading = ES.Shopping.Search(text)
+    list.found = found and #found or 0
+    if not found then list:Hide() return end
+    for i, itemID in ipairs(found) do
+      local row = Row(i)
+      local name, texture = ES.UI.ItemLabel(itemID, L["Objeto "] .. itemID)
+      row.itemID, row.qty = itemID, qty
+      row.icon:SetTexture(texture or 134400)
+      row.text:SetText((qty > 1 and (qty .. "× ") or "") .. (name or ""))
+      row:Show()
+    end
+    if #found == 0 then
+      local row = Row(1)
+      row.itemID = nil
+      row.icon:SetTexture(nil)
+      row.text:SetText(GREY .. (loading and L["Buscando nombres…"] or L["Sin resultados"]) .. "|r")
+      row:Show()
+    end
+    local shown = math.max(1, #found)
+    for i = shown + 1, #list.rows do list.rows[i]:Hide() end
+    list:SetHeight(10 + shown * 22)
+    list:Show()
+  end
+  page.addRefresh = Refresh
+
+  local function Active() return box:HasFocus() == true and page:IsVisible() end
+  box:SetScript("OnTextChanged", Refresh)
+  box:SetScript("OnEscapePressed", function(self) self:SetText("") self:ClearFocus() list:Hide() end)
+  box:SetScript("OnEnterPressed", function(self)
+    local first = list.rows[1]
+    if list:IsShown() and first and first.itemID then Pick(first.itemID, first.qty) else self:ClearFocus() end
+  end)
+  -- (los nombres se preparan al pulsar en la casilla, no con la primera letra)
+  box:SetScript("OnEditFocusGained", function()
+    ES.Shopping.LoadNames(Active, function()
+      -- (con el ratón encima no se mueven: ibas a pulsar uno)
+      if list:IsShown() and not (list.found > 0 and list:IsMouseOver()) then Refresh() end
+    end)
+  end)
+  box:SetScript("OnEditFocusLost", function()
+    C_Timer.After(0.2, function() if box:HasFocus() ~= true then list:Hide() end end)
+  end)
+  box:SetScript("OnEnter", function(self)
+    GameTooltip:SetOwner(self, "ANCHOR_BOTTOMLEFT")
+    GameTooltip:AddLine(L["Escribe su nombre, con la cantidad delante si quieres. También puedes arrastrarlo desde las bolsas o hacer Mayús+clic en su enlace."], 1, 1, 1, true)
+    GameTooltip:Show()
+  end)
+  box:SetScript("OnLeave", function() GameTooltip:Hide() end)
+
+  -- Soltar un objeto en la casilla, o su enlace: con la cantidad que ya estuviera escrita
+  function page.addLinked(itemID)
+    if itemID then Pick(itemID, tonumber((box:GetText() or ""):match("^%s*(%d+)"))) end
+  end
+  local function Drop()
+    local kind, itemID = GetCursorInfo()
+    if kind ~= "item" then return end
+    ClearCursor()
+    page.addLinked(itemID)
+  end
+  box:SetScript("OnReceiveDrag", Drop)
+  box:SetScript("OnMouseDown", Drop)
+  if not linkHooked and hooksecurefunc and HandleModifiedItemClick then
+    linkHooked = true
+    hooksecurefunc("HandleModifiedItemClick", function(link)
+      local p = ES.shoppingPage
+      if not (p and p:IsVisible() and p.add:HasFocus() == true and IsShiftKeyDown()) then return end
+      p.addLinked(tonumber(type(link) == "string" and link:match("item:(%d+)")))
+    end)
+  end
+end
 
 function ES:CreateShoppingPage(page)
   local Label = ES.UI.Label
@@ -45,16 +180,13 @@ function ES:CreateShoppingPage(page)
   icon:SetTexture("Interface\\Icons\\INV_Misc_Note_01")
   icon:SetTexCoord(0.07, 0.93, 0.07, 0.93)
   local name = Label(head, L["Lista de compra"], "GameFontNormalHuge")
-  name:SetPoint("TOPLEFT", icon, "TOPRIGHT", 12, 4)
+  name:SetPoint("LEFT", icon, "RIGHT", 12, 0)
   name:SetTextColor(0.96, 0.79, 0.25)
-  page.subtitle = Label(head, "", "GameFontHighlightSmall")
-  page.subtitle:SetPoint("TOPLEFT", name, "BOTTOMLEFT", 0, -3)
-  page.subtitle:SetPoint("RIGHT", -190, 0)
-  page.subtitle:SetJustifyH("LEFT")
+  CreateAdd(page, head)
 
   page.nextButton = CreateFrame("Button", nil, head, "UIPanelButtonTemplate")
   page.nextButton:SetSize(170, 24)
-  page.nextButton:SetPoint("RIGHT", -12, 0)
+  page.nextButton:SetPoint("TOPRIGHT", -12, -9)
   page.nextButton:SetText(L["Comprar siguiente"])
   page.nextButton:SetMotionScriptsWhileDisabled(true)
   page.nextButton:SetScript("OnClick", function() ES:ShoppingBuyNext() end)
@@ -101,6 +233,8 @@ function ES:CreateShoppingPage(page)
   scroll:SetPoint("BOTTOMRIGHT", -8, 8)
   page.content = CreateFrame("Frame", nil, scroll)
   page.content:SetSize(ES.UI.LIST_WIDTH, 1)
+  page.wide = true -- (las filas, al ancho de la ventana: ES.UI.ListWidth)
+  page.fit = function() ES:RenderShopping() end
   scroll:SetScrollChild(page.content)
   page.rows = {}
   page.empty = Label(page.content, "", "GameFontDisable")
@@ -130,6 +264,10 @@ function ES:CreateShoppingPage(page)
   page:SetScript("OnHide", function(self)
     for _, list in ipairs(self.freshPhases or {}) do ES.Shopping.SeePhase(list) end
     self.freshPhases = nil
+    self.add:SetText("")
+    self.add:ClearFocus()
+    self.addResults:Hide()
+    ES.Shopping.DropNameIndex()
   end)
   self.shoppingPage = page
 end
@@ -161,7 +299,8 @@ local function BuildLines(st, ahOpen)
       removeTip = L["Quitar esta lista. No cambia nada de lo que has comprado."]
     end
     -- (las listas guardadas antes llevan "(1 → 225)": la flecha no está en la fuente de WoW)
-    lines[#lines + 1] = { section = (list.title or ""):gsub(" \226\134\146 ", " - "), -- (U+2192, la flecha)
+    local title = list.kind == "items" and L["Objetos sueltos"] or list.title or "" -- (en el idioma de ahora)
+    lines[#lines + 1] = { section = title:gsub(" \226\134\146 ", " - "), -- (U+2192, la flecha)
       onRemove = remove, removeTip = removeTip }
     if list.live and not list.batch then -- (el lote de Ganar dinero no tiene modo ni tramos)
       -- Tramo nuevo: la lista ha cambiado sola al subir de tramo; se dice aquí, arriba,
@@ -201,6 +340,11 @@ local function BuildLines(st, ahOpen)
       if not list.live then
         line.onSkip = function() ES.Shopping.RemoveItem(list, it.itemID) ES:RenderShopping() end
         line.skipTitle, line.skipTip = L["Quitar de la lista"], L["Quita este material de la lista: ya no se compra."]
+      end
+      -- (objetos sueltos: su cantidad se cambia en la fila)
+      if list.kind == "items" then
+        line.onStep = function(delta) ES.Shopping.StepItem(it, delta) ES:RenderShopping() end
+        line.stepTexts = { more = L["Comprar más"], less = L["Comprar menos"], tip = L["Con Mayús, de 5 en 5."] }
       end
       -- Tramo: lo que cuenta es lo que llevas; en las guardadas, lo comprado desde que la añadiste
       -- (todas las listas cuentan lo que llevas; las de ruta, también lo ya convertido:
@@ -258,7 +402,7 @@ local function BuildLines(st, ahOpen)
               GameTooltip:AddLine(string.format(L["Paga hasta %s/u"], ES.Money(it.max)), 1, 0.82, 0)
             end
             -- (el precio de la fila es el del último escaneo, no el de cuando se hizo la lista)
-            if e.repriced and not e.stale and math.floor(unit + 0.5) ~= math.floor((it.unit or 0) + 0.5) then
+            if e.repriced and it.unit and not e.stale and math.floor(unit + 0.5) ~= math.floor((it.unit or 0) + 0.5) then
               GameTooltip:AddLine(" ")
               GameTooltip:AddLine(string.format(L["Precio de tu último escaneo. Cuando se hizo la lista: %s/u."],
                 ES.Money(math.floor((it.unit or 0) + 0.5))), 0.8, 0.8, 0.8, true)
@@ -311,6 +455,8 @@ local function BuildLines(st, ahOpen)
         title = string.format(L["%d de %d listos"], s.done, s.total), sub = sub,
         value = s.cost > 0 and Signed(s.cost) or "",
         onSkip = remove, skipTitle = L["Quitar de la lista"], skipTip = removeTip }
+    elseif list.kind == "items" and s.total == 1 then
+      -- (un solo objeto suelto: su fila ya lo dice todo)
     else
     lines[#lines + 1] = { total = true, icon = KIND_ICON[list.kind],
       title = string.format(L["%d de %d listos"], s.done, s.total),
@@ -335,7 +481,6 @@ function ES:RenderShopping()
   if not page or not page:IsVisible() then return end
   page.freshPhases = fresh -- (vistas: al cerrar la página dejan de ser nuevas, OnHide)
 
-  page.subtitle:SetText(L["Añade materiales desde una ruta (vista Materiales), Ganar dinero o la calculadora."])
   page.progressText:SetText(st.total > 0 and (string.format(L["%d de %d materiales comprados · te falta ~%s"], st.done, st.total, ES.Money(st.cost))
     .. NoPriceText(st)) or "")
   page.bar:SetShown(st.total > 0)

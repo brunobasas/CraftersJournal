@@ -156,7 +156,30 @@ local function WheelScroll(parent, step)
     local cur = tonumber(self:GetVerticalScroll()) or 0
     self:SetVerticalScroll(math.max(0, math.min(range, cur - delta * (step or 40))))
   end)
+  -- (Bruno 24-12: «en cualquier tabla… un indicador de scroll, porque no se ve bien»): toda
+  -- lista desplazable lleva su guía al poner el contenido (ScrollIndicator, más abajo; quien
+  -- la quiera de otro ancho la pide después y se reaprovecha la misma)
+  local set = scroll.SetScrollChild
+  scroll.SetScrollChild = function(self, child)
+    set(self, child)
+    if child and ES.UI and ES.UI.ScrollIndicator then ES.UI.ScrollIndicator(self, child) end
+  end
+  ES.UI_SCROLLS = ES.UI_SCROLLS or setmetatable({}, { __mode = "k" })
+  ES.UI_SCROLLS[scroll] = true
   return scroll
+end
+
+-- Arriba del todo todas las listas desplazables dentro de `frame` (Bruno 24-12: al entrar en
+-- otra pestaña o en otro detalle «tendría que empezar con el scroll hacia arriba»)
+local function ResetScrolls(frame)
+  for scroll in pairs(ES.UI_SCROLLS or {}) do
+    local p, depth = scroll, 0
+    while p and p ~= frame and depth < 40 do p, depth = p.GetParent and p:GetParent(), depth + 1 end
+    if p == frame then
+      scroll:SetVerticalScroll(0)
+      if type(scroll.cjIndicator) == "table" then scroll.cjIndicator:Update() end
+    end
+  end
 end
 
 -- Indicador de desplazamiento de un WheelScroll: una guía fina pegada a su borde
@@ -164,6 +187,13 @@ end
 -- Solo se ve si hay más contenido del que cabe. Deja `width` px libres a la derecha
 -- del contenido para que no tape nada. Llamar a :Update() al cambiar el contenido.
 local function ScrollIndicator(scroll, content, width)
+  -- (ya la tiene: la que se puso sola al poner el contenido, con el ancho que se pida)
+  if type(scroll.cjIndicator) == "table" then
+    if width then scroll.cjIndicator:SetWidth(width) scroll.cjIndicator.thumb:SetWidth(width) end
+    scroll.cjIndicator.content = content
+    scroll.cjIndicator:Update()
+    return scroll.cjIndicator
+  end
   width = width or 5
   local track = CreateFrame("Frame", nil, scroll:GetParent())
   track:SetWidth(width)
@@ -182,16 +212,32 @@ local function ScrollIndicator(scroll, content, width)
   Tint(false)
 
   local function Range()
-    return math.max(0, (tonumber(content:GetHeight()) or 0) - (tonumber(scroll:GetHeight()) or 0))
+    return math.max(0, (tonumber((track.content or content):GetHeight()) or 0) - (tonumber(scroll:GetHeight()) or 0))
   end
+  -- Abajo, la última fila que se ve, difuminada mientras quede más (que se note que sigue)
+  local fade = CreateFrame("Frame", nil, scroll:GetParent())
+  fade:SetPoint("BOTTOMLEFT", scroll, "BOTTOMLEFT", 0, 0)
+  fade:SetPoint("BOTTOMRIGHT", scroll, "BOTTOMRIGHT", -width, 0)
+  fade:SetHeight(26)
+  fade:SetFrameLevel(scroll:GetFrameLevel() + 4)
+  fade.tex = fade:CreateTexture(nil, "OVERLAY")
+  fade.tex:SetAllPoints()
+  fade.tex:SetColorTexture(0.06, 0.045, 0.03, 1)
+  if fade.tex.SetGradient and CreateColor then
+    pcall(fade.tex.SetGradient, fade.tex, "VERTICAL", CreateColor(0.06, 0.045, 0.03, 0.9), CreateColor(0.06, 0.045, 0.03, 0))
+  else
+    fade.tex:SetAlpha(0.5)
+  end
+  fade:Hide()
   function track:Update()
     local range, h = Range(), tonumber(track:GetHeight()) or 0
-    if range <= 1 or h <= 0 then track:Hide() return end
+    if range <= 1 or h <= 0 then track:Hide() fade:Hide() return end
     track:Show()
     local view = tonumber(scroll:GetHeight()) or 0
     local th = math.max(24, h * view / (view + range))
     thumb:SetHeight(th)
     local cur = math.max(0, math.min(range, tonumber(scroll:GetVerticalScroll()) or 0))
+    fade:SetShown(cur < range - 1)
     thumb:ClearAllPoints()
     thumb:SetPoint("TOP", track, "TOP", 0, -(h - th) * cur / range)
   end
@@ -214,7 +260,19 @@ local function ScrollIndicator(scroll, content, width)
   thumb:SetScript("OnLeave", function() Tint(false) end)
 
   scroll:HookScript("OnVerticalScroll", function() track:Update() end)
-  scroll:HookScript("OnSizeChanged", function() track:Update() end)
+  scroll:HookScript("OnSizeChanged", function()
+    -- (la ventana creció con la lista bajada hasta el final: el juego no la recoloca y quedaba
+    -- un hueco vacío debajo, stretch-main-window)
+    local range = Range()
+    if (tonumber(scroll:GetVerticalScroll()) or 0) > range then scroll:SetVerticalScroll(range) end
+    track:Update()
+  end)
+  -- (escondida la lista, también su guía; el contenido que crece o mengua la recoloca)
+  scroll:HookScript("OnHide", function() track:Hide() fade:Hide() end)
+  scroll:HookScript("OnShow", function() track:Update() end)
+  if content and content.HookScript then content:HookScript("OnSizeChanged", function() track:Update() end) end
+  track.thumb, track.content, track.fade = thumb, content, fade
+  scroll.cjIndicator = track
   track:Hide()
   return track
 end
@@ -270,6 +328,7 @@ local function RowStyle(frame)
 end
 
 ES.UI = { Label = Label, CheckBox = CheckBox, ItemLabel = ItemLabel, Panel = Panel, WheelScroll = WheelScroll,
+  ResetScrolls = ResetScrolls,
   FitButton = FitButton,
   ScrollIndicator = ScrollIndicator,
   BROWN = BROWN, GroupPanel = GroupPanel, PAD = PAD, CardHead = CardHead, ListPanel = ListPanel,
@@ -1765,8 +1824,13 @@ local function CreateRow(parent)
     -- Botón seguro encima: estrella o usar el objeto de la fila (Waypoints.lua, HoverRow)
     if WantsHover(self) then ES.Waypoints.HoverRow(self) end
     if self.tooltip then self.tooltip(self) end
+    -- Fila que publica en la AH: su precio, al día antes del clic (Sell.CheckNow)
+    if self.sale and ES:IsAuctionHouseOpen() then ES.AuctionSell.CheckNow(self.sale.itemID) end
   end)
-  row:SetScript("OnLeave", function() GameTooltip:Hide() end)
+  row:SetScript("OnLeave", function(self)
+    if self.sale then ES.AuctionSell.HoverEnd() end
+    GameTooltip:Hide()
+  end)
   -- Filas de instructor o vendedor: clic para marcar el camino al más cercano.
   -- Clic derecho: lo que diga la línea (line.onRightClick; p. ej. "no venderlo nunca")
   row:RegisterForClicks("LeftButtonUp", "RightButtonUp")
@@ -1824,8 +1888,9 @@ local function SetStepper(row, line)
       end)
       b:SetScript("OnEnter", function(self)
         GameTooltip:SetOwner(self, "ANCHOR_TOP")
-        GameTooltip:AddLine(sign > 0 and L["Fabricar más"] or L["Fabricar menos"])
-        GameTooltip:AddLine(L["Con Mayús, de 5 en 5. Tu cantidad dura hasta el siguiente escaneo; luego vuelve a la recomendada."], 0.8, 0.8, 0.8, true)
+        local t = row.stepTexts -- (Lista de compra: comprar, no fabricar)
+        GameTooltip:AddLine(sign > 0 and (t and t.more or L["Fabricar más"]) or (t and t.less or L["Fabricar menos"]))
+        GameTooltip:AddLine(t and t.tip or L["Con Mayús, de 5 en 5. Tu cantidad dura hasta el siguiente escaneo; luego vuelve a la recomendada."], 0.8, 0.8, 0.8, true)
         GameTooltip:Show()
       end)
       b:SetScript("OnLeave", function() GameTooltip:Hide() end)
@@ -1835,7 +1900,7 @@ local function SetStepper(row, line)
     s.plus = Button("+", 1, 22)
     row.stepper = s
   end
-  row.onStep = onStep
+  row.onStep, row.stepTexts = onStep, line.stepTexts
   s:ClearAllPoints()
   -- A una distancia fija del borde (la columna del valor), alineados en todas las
   -- filas: pegados al valor bailaban según lo largo que fuera ("+1g 26s 85c" o "+16s 99c")
@@ -1855,6 +1920,7 @@ end
 -- se pintaba encima del final del nombre (captura del 11/12/2026: «…Armor Kit+11 71 40»).
 -- El nombre, sin saltar de línea, se corta con «…»; el valor sale siempre entero
 local VALUE_GAP = 6
+local TABLE_COL, TABLE_VALUE_COL = 96, 118 -- columnas de tabla (line.cols) y la del valor con ellas
 local function NameBeforeValue(fs, row, value, right, minRight)
   local w = tonumber(value.GetStringWidth and value:GetStringWidth()) or 0
   fs:SetPoint("RIGHT", row, "RIGHT", -math.max(minRight or 0, math.ceil(right + w + VALUE_GAP)), 0)
@@ -1877,9 +1943,14 @@ local function StyleRow(row, line)
     local textH = tonumber(row.quote:GetStringHeight()) or 0
     height = math.max(height, math.ceil(textH) + 2 * (QUOTE_PAD + 8))
   end
+  if line.head then height = SECTION_HEIGHT end
   row:SetHeight(height)
-  if isSection then
+  if isSection or line.head then
     row:SetBackdropColor(0, 0, 0, 0)
+    row:SetBackdropBorderColor(0, 0, 0, 0)
+  elseif line.dim then
+    -- (lo de dentro de una fila abierta: más oscuro y sin borde, como el detalle del extracto)
+    row:SetBackdropColor(0.06, 0.045, 0.03, 0.92)
     row:SetBackdropBorderColor(0, 0, 0, 0)
   elseif line.total then
     row:SetBackdropColor(0.20, 0.14, 0.06, 0.95)
@@ -1888,6 +1959,10 @@ local function StyleRow(row, line)
     -- Ruta empezada: el paso en el que estás
     row:SetBackdropColor(0.17, 0.13, 0.06, 0.96)
     row:SetBackdropBorderColor(1, 0.82, 0.25, 1)
+  elseif line.smart then
+    -- Ganar dinero: elegida o cambiada con tus ventas o las de tu subasta (smart-earn-sales): borde dorado
+    row:SetBackdropColor(0.16, 0.12, 0.05, 0.96)
+    row:SetBackdropBorderColor(0.95, 0.75, 0.25, 1)
   else
     row:SetBackdropColor(BROWN.row[1], BROWN.row[2], BROWN.row[3], BROWN.row[4])
     row:SetBackdropBorderColor(0.40, 0.29, 0.13, 1)
@@ -1895,7 +1970,24 @@ local function StyleRow(row, line)
   row.section:SetText(isSection and (GOLD .. line.section .. "|r") or "")
   -- Columna de nivel: todas las filas de la ruta la llevan; el resto empieza en el borde
   local hasLevel = line.level ~= nil
-  local left = hasLevel and (LEVEL_W + 8) or 6
+  local left = (hasLevel and (LEVEL_W + 8) or 6) + (line.indent or 0)
+  -- Flecha de abrir o cerrar (line.arrow = "open" o "closed"; Mi oro): una textura, no un glifo
+  if line.arrow and not row.arrow then
+    row.arrow = row:CreateTexture(nil, "ARTWORK")
+    row.arrow:SetSize(14, 14)
+    row.arrow:SetTexture("Interface\\ChatFrame\\ChatFrameExpandArrow")
+  end
+  if row.arrow then
+    row.arrow:SetShown(line.arrow ~= nil)
+    if line.arrow then
+      row.arrow:ClearAllPoints()
+      row.arrow:SetPoint("LEFT", left, 0)
+      if row.arrow.SetRotation then row.arrow:SetRotation(line.arrow == "open" and -math.pi / 2 or 0) end
+      row.arrow.state = line.arrow
+      left = left + 20
+    end
+  end
+  row.hl:SetShown(not isQuote and not line.head)
   row.level:SetText(hasLevel and ((line.done and GREY or "") .. line.level .. (line.done and "|r" or "")) or "")
   row.levelLine:SetShown(hasLevel)
   row.iconSlot:ClearAllPoints()
@@ -1908,6 +2000,16 @@ local function StyleRow(row, line)
   row.title:SetText(not isQuote and line.title or "")
   -- "~104" -> "≈104": el "más o menos" con su icono (ES.APPROX, ver Assistant.lua)
   row.sub:SetText(not isQuote and line.sub and ES.APPROX and (line.sub:gsub("~", ES.APPROX)) or (not isQuote and line.sub) or "")
+  -- (si no cabe y la línea trae versiones más cortas, subAlt: la primera que quepa; si ninguna, la última)
+  if not isQuote and type(line.subAlt) == "table" then
+    local room = tonumber(row.sub:GetWidth()) or 0
+    if room > 0 and (tonumber(row.sub:GetStringWidth()) or 0) > room then
+      for _, alt in ipairs(line.subAlt) do
+        row.sub:SetText(ES.APPROX and (alt:gsub("~", ES.APPROX)) or alt)
+        if (tonumber(row.sub:GetStringWidth()) or 0) <= room then break end
+      end
+    end
+  end
   row.value:SetText(line.value or "")
   -- Sin icono, el texto empieza más a la izquierda
   row.title:ClearAllPoints()
@@ -1936,7 +2038,32 @@ local function StyleRow(row, line)
   -- (170 px como mínimo; más si el valor no cabe. Con − / +, SetStepper los acaba antes)
   -- Sin valor, hasta el borde: la columna de 170 px vacía cortaba el texto con «…» con
   -- sitio de sobra (Bruno: «no entiendo por qué se corta si aún hay margen»)
-  if line.value == nil or line.value == "" then
+  -- Columnas de tabla (line.cols; Mi oro): textos a la derecha en columnas fijas de line.colW,
+  -- antes del valor (que ocupa VALUE_COL); el nombre acaba antes de la primera
+  local cols = line.cols
+  local n = cols and #cols or 0
+  row.cols = row.cols or {}
+  for i = 1, math.max(#row.cols, n) do
+    local fs = row.cols[i]
+    if not fs then
+      fs = row:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
+      fs:SetJustifyH("RIGHT")
+      fs:SetWordWrap(false)
+      row.cols[i] = fs
+    end
+    fs:SetShown(i <= n)
+    fs:SetText(i <= n and cols[i] or "")
+    if i <= n then
+      fs:ClearAllPoints()
+      fs:SetPoint("RIGHT", row, "RIGHT", -(valueRight + TABLE_VALUE_COL + (n - i) * (line.colW or TABLE_COL)), 0)
+      fs:SetWidth((line.colW or TABLE_COL) - 6)
+    end
+  end
+  if n > 0 then
+    local right = -(valueRight + TABLE_VALUE_COL + n * (line.colW or TABLE_COL))
+    row.title:SetPoint("RIGHT", row, "RIGHT", right, 0)
+    row.sub:SetPoint("RIGHT", row, "RIGHT", right, 0)
+  elseif line.value == nil or line.value == "" then
     row.title:SetPoint("RIGHT", row, "RIGHT", -valueRight, 0)
     row.sub:SetPoint("RIGHT", row, "RIGHT", -valueRight, 0)
   else
@@ -1944,6 +2071,7 @@ local function StyleRow(row, line)
     NameBeforeValue(row.sub, row, row.value, valueRight, 170)
   end
   SetStepper(row, line)
+  if ES.AuctionSell then ES.AuctionSell.Bind(row, line.sale) end -- (el aviso de publicar)
   row.useItem = line.useItem
   -- Repintada con el botón seguro encima (el ratón sigue ahí): que haga lo de la fila
   -- de ahora, no el pergamino o la estrella de la de antes. (En combate ya está suelto)
@@ -1965,10 +2093,15 @@ local function ListWidth(page)
   -- (page.width: una lista más estrecha que la página, sin scroll propio; la cita de la
   -- nota de un spot en el detalle de Farmeo, farm-spot-note)
   if page.width then return page.width end
+  -- (page.wide: el ancho de siempre más lo que se haya ensanchado la ventana)
+  if page.wide then return ES.UI.WideWidth() end
   local w = page.scroll and page.scroll:GetWidth()
   return (w and w > 50) and w or LIST_WIDTH
 end
 ES.UI.ListWidth = ListWidth
+-- El ancho de las listas en la ventana principal: el de siempre más lo que se ha ensanchado
+-- (stretch-main-window). Lo usan las páginas que estaban montadas para un ancho fijo
+function ES.UI.WideWidth() return LIST_WIDTH + ES.ExtraWidth() end
 
 -- ¿Es `itemID` (GET_ITEM_INFO_RECEIVED) uno de los que faltaban al pintar la lista? Solo
 -- esos repintan: un objeto que el servidor no da nunca dejaba la lista repintándose con
@@ -1984,6 +2117,7 @@ local function ForgetRow(row)
   row.tooltip, row.item, row.go, row.ahItem, row.useItem = nil, nil, nil, nil, nil
   row.onClick, row.onRightClick, row.onStep = nil, nil, nil
   row.onSkip, row.skipTip, row.skipTitle = nil, nil, nil
+  if ES.AuctionSell then ES.AuctionSell.Bind(row, nil) end
 end
 
 -- Vacía la lista de una página (las filas, escondidas y sin sus datos): lo que pintaba
@@ -1997,7 +2131,7 @@ end
 
 -- Pinta una lista de líneas (ver StyleRow) en page.content con page.rows
 function ES.UI.RenderLines(page, lines)
-  local y = 0
+  local y = page.topPad or 0 -- (lo de arriba de la lista que pinta la página: el panel de Mi oro)
   page.pendingItems = false
   -- (y cuáles: solo su llegada repinta, ver ES.UI.WaitingForItem)
   local waiting = page.pendingItemIDs
@@ -2029,6 +2163,8 @@ function ES.UI.RenderLines(page, lines)
   -- no se quede desplazada más allá del final: el juego no lo limita solo y las
   -- primeras filas quedaban arriba, fuera de la vista, con un hueco vacío debajo
   -- (CurseForge: "falta 105-135 de Encantamiento")
+  local sc = page.scroll or page.listScroll
+  if sc and type(sc.cjIndicator) == "table" then sc.cjIndicator:Update() end
   if page.scroll then
     if page.scroll.UpdateScrollChildRect then page.scroll:UpdateScrollChildRect() end
     local range = math.max(0, y - (tonumber(page.scroll:GetHeight()) or 0))
@@ -2603,6 +2739,8 @@ function ES:CreateProfessionPage(page, profKey)
     page.content:SetWidth(width)
     for _, row in ipairs(page.rows) do row:SetWidth(width) end
   end)
+  -- (y lo que se midió al pintar, como las citas, al acabar de ensancharla)
+  page.fit = function() if page.plan then ES:RenderPlan(page) end end
   page.empty = Label(page.content, "", "GameFontDisable")
   page.empty:SetPoint("TOP", 0, -30)
   page.empty:SetWidth(600)
@@ -3380,9 +3518,9 @@ local function RouteBuy(plan, profKey, level, opts)
   local function Bags(itemID) return ES.HaveForShopping and ES:HaveForShopping(itemID) or ES:ItemCount(itemID) end
   -- (lo ya convertido cuenta como su material: ConvertedHave)
   local Have = ConvertedHave(plan, Bags, math.max(plan.from or level or 1, level or plan.from or 1))
-  -- (en los dos sitios, donde va la mayor parte: Planner.ShoppingSource)
+  -- (en los dos sitios, donde va la mayor parte; el vendedor, si te cobra menos: Planner.BuySource)
   local shopping = {}
-  for _, it in ipairs(plan.shopping or {}) do shopping[it.itemID] = ES.Planner.ShoppingSource(plan, it.itemID) end
+  for _, it in ipairs(plan.shopping or {}) do shopping[it.itemID] = ES.Planner.BuySource(plan, it.itemID) end
   local res = BuyNeed(routeNeed, Have, function(itemID) return shopping[itemID] end, plan.ctx and plan.ctx.prices)
   res.phase, res.plan, res.stop = phase, plan, phase and phase.waitRecipe or stop
   return res
@@ -6122,8 +6260,8 @@ function ES:BatchLines(opts)
       local name, texture = Name(bl.itemID)
       local n = math.max(0, (ES:ItemCount(bl.itemID) or 0) - (tonumber(bl.have0) or 0))
       local toAH = bl.sellWhere ~= "vendor"
-      -- En la AH, al precio del modo de venta con el último escaneo o, recién comprobado en
-      -- la AH, con el de ahora (Earn.BatchPostPrice, `liveInfo`); al vendedor, el suyo
+      -- En la AH, al precio del modo de venta con el último escaneo o, comprobado en
+      -- la AH, con el de entonces (Earn.BatchPostPrice, `liveInfo`); al vendedor, el suyo
       local price, startPrice, liveInfo = tonumber(bl.price) or 0, nil, nil
       if toAH then price, startPrice, liveInfo = ES.Earn.BatchPostPrice(bl) end
       local dropped = toAH and price < startPrice
@@ -6144,17 +6282,14 @@ function ES:BatchLines(opts)
           line.sub = line.sub .. GREEN .. string.format(L[" · comprobado en la AH: %s"],
             liveInfo.live and ES.MoneyExact(liveInfo.live) or L["ninguna de otros"]) .. "|r"
         end
-        -- (con la AH abierta, la fila comprueba sola su precio: así un clic anuncia, Bruno
-        -- 15-12: «no me convence pulsar 2 veces»; Sell:AutoCheck, de una en una)
-        -- (una vez por visita a la AH; caducada, se vuelve a mirar al pasar el ratón: Sell.CheckNow)
+        -- (con la AH abierta, la fila comprueba sola su precio, una vez por visita: así un clic
+        -- anuncia, Bruno 15-12: «no me convence pulsar 2 veces»; Sell:AutoCheck)
         if toAH and ahOpen then autoCheck[#autoCheck + 1] = { itemID = bl.itemID, ahN = n } end
         local action
         if toAH and ahOpen and ES.AuctionSell then
           local post = Ledger and Ledger.PostPrice and Ledger.PostPrice(price) or price
-          -- (sin precio en vivo, el primer clic lo busca en la AH: Earn.PostBatchLine)
-          local searchFirst = not liveInfo and ES.CanLiveSearch and ES:CanLiveSearch()
-          action = searchFirst and string.format(L["Comprobar el precio de %s en la AH"], name)
-            or string.format(L["Anunciar %d en la AH a %s"], n, ES.MoneyExact(post))
+          action = string.format(L["Anunciar %d en la AH a %s"], n, ES.MoneyExact(post))
+          line.sale = { place = "batch", itemID = bl.itemID, price = post }
           -- (el precio, al pulsar: un escaneo acabado después de pintar la fila manda; la
           -- duración, 24 h: Earn.DepositHours)
           line.onClick = function()
@@ -6172,7 +6307,7 @@ function ES:BatchLines(opts)
           -- (con el ratón encima, se vuelve a mirar la más barata: el clic anuncia con un
           -- precio de hace segundos, Sell.CheckNow)
           if toAH and ahOpen and ES.AuctionSell and ES.AuctionSell.CheckNow then
-            ES.AuctionSell.CheckNow(bl.itemID, function() if ES.Assistant then ES.Assistant.Refresh() end end)
+            ES.AuctionSell.CheckNow(bl.itemID)
           end
           GameTooltip:SetOwner(row, "ANCHOR_RIGHT")
           GameTooltip:AddLine(line.title)
@@ -6193,7 +6328,7 @@ function ES:BatchLines(opts)
     end
     for _, l in ipairs(lines) do if not l.done then l.current = true break end end
     if #autoCheck > 0 and ES.AuctionSell and ES.AuctionSell.AutoCheck then
-      ES.AuctionSell:AutoCheck(autoCheck, function() if ES.Assistant then ES.Assistant.Refresh() end end)
+      ES.AuctionSell:AutoCheck(autoCheck, function() if ES.Assistant then ES.Assistant.Refresh() end end, nil, "batch")
     end
   end
   -- (los recados de la ciudad: AH, buzón, vendedor y banco, el más cercano primero)
@@ -6203,7 +6338,8 @@ end
 
 -- Clic de una fila de la vista Profit: con el vendedor abierto vende lo que toca
 -- vender; con la AH abierta anuncia lo que toca anunciar; si no, marca el
--- subastador o el vendedor más cercano. Devuelve onClick, go, etiqueta del botón.
+-- subastador o el vendedor más cercano. Devuelve onClick, go, etiqueta del botón y, si
+-- anuncia, lo que anuncia (line.sale).
 local ACTION = "|cff80c0ff"
 local function SaleAction(d, advice, page)
   local Ledger = ES.Ledger
@@ -6217,9 +6353,9 @@ local function SaleAction(d, advice, page)
   elseif ES:IsAuctionHouseOpen() and toAH > 0 then
     -- Las que diga la ruta, como mucho las que llevas; con cobres (Ledger.PostPrice)
     local price = Ledger.PostPrice(advice.price)
-    -- (con confirmación, si está activada: AuctionSellUI.lua)
-    return function() ES.AuctionSell.Post(d.itemID, toAH, price, nil, function() C_Timer.After(0.5, Done) end) end, nil,
-      string.format(L["Anunciar %d en la AH a %s"], toAH, ES.MoneyExact(price))
+    -- (el mismo camino que la ventana de vender: AuctionSellUI.lua)
+    return function() ES.AuctionSell.Post(d.itemID, toAH, price, nil, function() C_Timer.After(0.5, Done) end, nil, "route") end, nil,
+      string.format(L["Anunciar %d en la AH a %s"], toAH, ES.MoneyExact(price)), { place = "route", itemID = d.itemID, price = price, ahN = toAH }
   elseif ES:IsAuctionHouseOpen() and advice.ah > 0 then
     -- AH abierta pero no llevas ninguno encima (en el banco o aún sin fabricar): el
     -- título ya dice "0 en bolsas", así que sin texto de clic (si pulsas, lo avisa)
@@ -6292,6 +6428,7 @@ local function ProfitLines(plan, page, inBags)
   table.sort(dests, function(a, b) return a.income + (a.ahExtra or 0) > b.income + (b.ahExtra or 0) end)
   local total, extra = 0, 0
   local advised, anyAH = 0, false -- (total siguiendo el consejo de cada fila)
+  local sales = {}
   inBags = inBags or InventoryByItem() -- (el de RenderPlan si ya lo tiene: Inventory:List una vez por pintado)
   for _, d in ipairs(dests) do
     local name, texture = ItemLabel(d.itemID, L["Objeto "] .. d.itemID)
@@ -6303,7 +6440,8 @@ local function ProfitLines(plan, page, inBags)
     -- Corto, como la pestaña Inventario ("AH: 5 a 1s (vigilar) · vendedor: 33 a 2c"): la
     -- frase larga se cortaba. Con la AH abierta, lo de la AH ya lo dice "Clic: anunciar
     -- 5 en la AH a 1s" (delante): no se repite
-    local onClick, go, action = SaleAction(d, advice, page)
+    local onClick, go, action, sale = SaleAction(d, advice, page)
+    if sale then sales[#sales + 1] = sale end
     local postingNow = action and ES:IsAuctionHouseOpen()
     if advice.ah > 0 and not postingNow then
       parts[#parts + 1] = string.format(L["%sAH: %d a %s|r (%s)"], GOLD, advice.ah,
@@ -6333,7 +6471,7 @@ local function ProfitLines(plan, page, inBags)
       icon = texture or 134400, title = name .. GREY .. ES.SEP .. "|r" .. bags,
       sub = table.concat(parts, ES.SEP),
       value = d.income > 0 and Signed(-d.income) or (GREY .. "—|r"), item = d.itemID,
-      onClick = onClick, go = go,
+      onClick = onClick, go = go, sale = sale,
       tooltip = function(row)
         tip(row)
         if (advice.later or 0) > 0 then
@@ -6349,6 +6487,11 @@ local function ProfitLines(plan, page, inBags)
         GameTooltip:Show()
       end,
     }
+  end
+  -- (los precios de lo que se anuncia se comprueban solos, sin que se vea: Sell:AutoCheck)
+  if #sales > 0 and page and page.IsVisible then
+    ES.AuctionSell:AutoCheck(sales, function() ES:RenderPlan(page) end,
+      function() return page:IsVisible() and page.view == "profit" end, "route")
   end
   if #lines == 0 or lines[#lines].leftoverTotal then return lines end
   lines[#lines + 1] = {

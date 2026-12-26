@@ -660,9 +660,29 @@ local function Paint()
     -- "4 fabricaciones · ~4 min", sin precios)
     banner.title:SetText(line.bannerTitle or line.title or "")
     banner.sub:SetText(((line.bannerSub or line.sub or ""):gsub("~", ES.APPROX)))
+    -- Anunciar lo del lote: el mismo aviso que en las demás filas que publican (Sell.Notice), aquí
+    -- en el texto y el color del banner
+    local sale = line.sale
+    local kind, text, why, color, spin
+    if sale then
+      ES.AuctionSell.Shown(sale.place, sale.itemID, sale.price)
+      kind, text, why, color, spin = ES.AuctionSell.Notice(sale.place, sale.itemID)
+    end
+    banner.notice = kind
+    if kind then banner.sub:SetText("|cffffffff" .. (why and (why .. ES.SEP) or "") .. text .. "|r") end
+    if kind then banner:SetBackdropColor(color[1], color[2], color[3], 0.96) else banner:SetBackdropColor(0.17, 0.13, 0.06, 0.96) end
+    if spin and not banner.spin then banner.spin = ES.AuctionSell.Spinner(banner, banner.icon, ICON) end
+    if banner.spin then banner.spin:SetShown(spin and true or false) end
+    banner.icon:SetAlpha(spin and 0.35 or 1)
   else
     banner.title:SetText(state.profName or "")
     banner.sub:SetText(GREY .. L["Abre la ventana del addon para ver la ruta."] .. "|r")
+  end
+  if banner.notice and (state.completed or not line) then -- (el aviso era de un paso que ya no está)
+    banner.notice = nil
+    banner:SetBackdropColor(0.17, 0.13, 0.06, 0.96)
+    if banner.spin then banner.spin:Hide() end
+    banner.icon:SetAlpha(1)
   end
   -- El texto se centra en vertical dentro del banner. Alto de siempre (no "baila" al
   -- cambiar de paso) salvo que el texto no quepa: entonces crece lo justo, nunca "..."
@@ -1635,6 +1655,12 @@ function A.EndHold()
   Paint()
   NavTick()
   Fade()
+end
+
+-- El aviso de publicar ha cambiado (Sell:PaintStates)
+function A.PaintNotice()
+  local line = state.peek and state.steps[state.peek] or state.line
+  if banner and frame:IsShown() and not state.completed and (banner.notice or (line and line.sale)) then Paint() end
 end
 
 -- Varias cosas cambian a la vez (comprar, fabricar...): una sola vez, al momento siguiente

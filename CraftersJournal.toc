@@ -60,6 +60,7 @@ Collection.lua
 PriceHistory.lua
 Invest.lua
 InvestMail.lua
+Archive.lua
 Sales.lua
 GoldBook.lua
 UI.lua

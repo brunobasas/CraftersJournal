@@ -175,12 +175,12 @@ end
 -- escalera de precios, y desde cuánto el resto: así se ve si un precio muy bajo es una
 -- subasta suelta o si el mercado ha bajado de verdad. nil si el escaneo es de hace más
 -- de 12 h o no tiene el objeto
--- Solo en modo «solo Crafter's Journal»: en el modo Auctionator, Inversiones usa solo lo de
--- Auctionator (su precio no se junta con la escalera de tu escaneo)
+-- En el modo Auctionator, solo con el escaneo de la comunidad, que es de donde sale el precio
+-- (el de Auctionator no se junta con la escalera de tu escaneo)
 local DEPTH_MAX_AGE = 12 * 3600
 local function DepthLine(itemID, price)
-  if PH.Available() then return nil end
   local scan = price and ES.db and ES:CurrentScan()
+  if PH.Available() and not (scan and scan.community) then return nil end
   local item = type(scan) == "table" and type(scan.items) == "table" and scan.items[itemID]
   local ladder = type(item) == "table" and item.ladder
   if type(ladder) ~= "table" or #ladder < 2 or not scan.time or time() - scan.time > DEPTH_MAX_AGE then return nil end
@@ -514,6 +514,7 @@ local CRAFT_TOP, CRAFT_ROW_H = 150, 30
 -- De dónde sale el precio de un material de fuera
 local function SrcText(src)
   if src == "vendor" then return L["Precio del vendedor"] end
+  if src == "paid" then return L["Lo que pagaste"] end
   if src == "ah" then return L["Precio de la AH"] end
   if src == "zero" then return L["Sin precio: 0"] end
   if src == "book" then return L["de tu cartera"] end
@@ -806,7 +807,7 @@ end
 
 -- Objetos del buscador: solo lo que puede ir a la AH. Lo que ha estado a la venta seguro
 -- que sí, y sale de la fuente del modo: en el modo Auctionator, lo que tiene precios en
--- Auctionator; en modo «solo Crafter's Journal», tu último escaneo (sin mezclar). Los
+-- Auctionator (y en el escaneo de la comunidad, si manda); si no, el último escaneo. Los
 -- ligados y los de misión nunca salen ahí. Sin nada de eso, los materiales y productos
 -- de las recetas, sin lo que el juego sabe que es ligado o de misión. Y siempre lo que
 -- ya tienes en la cartera. Se rehace si cambia el modo (la opción «Modo de escaneo»)
@@ -827,9 +828,10 @@ local function Candidates()
         end
       end)
     end
-  else
-    local scan = ES:CurrentScan()
-    for id in pairs(scan and scan.items or {}) do set[id] = true end
+  end
+  local scan = ES:CurrentScan()
+  if scan and (scan.community or not usesAtr) then
+    for id in pairs(scan.items or {}) do set[id] = true end
   end
   if next(set) == nil then
     for _, data in pairs(ES.Data) do
@@ -997,6 +999,17 @@ local function ConvertedText(e, short)
   return string.format(L["Convertido en %s"], name)
 end
 
+-- Lo ganado de verdad (earn-real-sell-price, mejora 1): comprado y vendido, y los depósitos perdidos
+-- que ya van restados del realizado
+local function RealLines(e)
+  if (e.sold or 0) > 0 then
+    GameTooltip:AddLine(string.format(L["Comprado %d u · vendido %d u"], e.bought or 0, e.sold), 0.8, 0.8, 0.8)
+  end
+  if (e.deposits or 0) > 0 then
+    GameTooltip:AddLine(string.format(L["Ya restados %s de depósitos de lo que caducó o retiraste."], Money(e.deposits)), 0.8, 0.8, 0.8, true)
+  end
+end
+
 local function CardTooltip(e)
   return function(card)
     GameTooltip:SetOwner(card, "ANCHOR_RIGHT")
@@ -1008,6 +1021,7 @@ local function CardTooltip(e)
     elseif e.closed then
       GameTooltip:AddLine(string.format(L["Vendido todo (%d u)."], e.sold), 1, 1, 1)
       GameTooltip:AddDoubleLine(L["Realizado"], SignedMoney(e.realized), 1, 0.82, 0, 1, 1, 1)
+      RealLines(e)
     else
       GameTooltip:AddDoubleLine(string.format(L["Tienes %d u"], e.units), string.format(L["media %s"], Money(e.avg)), 1, 1, 1, 1, 1, 1)
       GameTooltip:AddDoubleLine(L["Invertido"], Money(e.cost), 0.8, 0.8, 0.8, 1, 1, 1)
@@ -1037,6 +1051,7 @@ local function CardTooltip(e)
       end
       if e.realized ~= 0 then
         GameTooltip:AddDoubleLine(L["Realizado"], SignedMoney(e.realized), 1, 0.82, 0, 1, 1, 1)
+        RealLines(e)
       end
     end
     GameTooltip:AddLine(" ")
@@ -1317,7 +1332,7 @@ local function ListHeader(parent)
         b:SetPoint("RIGHT", self, "RIGHT", pos.right, 0)
       end
     end
-    self.columns.name:SetWidth(ES.UI.LIST_WIDTH + nameRight - NAME_X)
+    self.columns.name:SetWidth(ES.UI.WideWidth() + nameRight - NAME_X)
   end
   -- La columna del orden, en dorado y con un triángulo que dice el sentido
   function h:Mark(key, asc)
@@ -1554,9 +1569,11 @@ function ES:CreateInvestPage(page)
       C_Timer.After(0.5, function() self.refreshQueued = false ES:RenderInvest() end)
     end
   end)
+  page.fit = function() ES:RenderInvest() end
   self.investPage = page
 end
 
+local INVEST_CARD_MIN = 360 -- (con la ventana normal miden unos 370)
 function ES:RenderInvest()
   local page = self.investPage
   if not page or not page:IsVisible() then return end
@@ -1569,17 +1586,22 @@ function ES:RenderInvest()
   page.stats.realized:SetText(SignedMoney(t.realized))
 
   -- De dónde salen los precios: en el modo Auctionator, su historial; en el de Crafter's Journal, los días que
-  -- apunta el addon de sus escaneos (Invest.RecordScan). Y cuántos no tienen precio
+  -- apunta el addon de sus escaneos (Invest.RecordScan). Si manda el escaneo de la comunidad, lo
+  -- mismo que dice la cabecera. Y cuántos no tienen precio
   local missing = t.missing > 0 and string.format(L["%d sin precio: no cuentan en Vale hoy."], t.missing) or nil
-  local source = PH.Available() and L["Precios del historial de Auctionator: se ponen al día cada vez que escaneas."]
+  local scan = ES:CurrentScan()
+  local source = scan and scan.community and ES.CommunityPrices.SourceText(scan)
+    or PH.Available() and L["Precios del historial de Auctionator: se ponen al día cada vez que escaneas."]
     or L["Precios de tus escaneos con Crafter's Journal: se ponen al día cada vez que escaneas."]
   page.status:SetText(GREY .. source .. (missing and (" " .. ES.SEP .. " " .. missing) or "") .. "|r")
 
   -- Ancho: el de la zona de la lista menos la guía de scroll (antes las fichas de la
   -- derecha quedaban debajo de la guía)
-  local width = math.max(200, math.min(ES.UI.LIST_WIDTH, ES.UI.ListWidth(page) - 10))
+  local width = math.max(200, math.min(ES.UI.WideWidth(), ES.UI.ListWidth(page) - 10))
   page.content:SetWidth(width)
-  local cardW = math.floor((width - CARD_GAP) / 2)
+  -- (dos fichas por fila; más si la ventana se ensancha)
+  local cols = math.max(2, math.floor((width + CARD_GAP) / (INVEST_CARD_MIN + CARD_GAP)))
+  local cardW = math.floor((width - (cols - 1) * CARD_GAP) / cols)
   local asList = ES.db.investView == "list"
   page.views.list.icon:SetVertexColor(asList and 1 or 0.55, asList and 0.82 or 0.55, asList and 0.25 or 0.55)
   page.views.grid.icon:SetVertexColor(asList and 0.55 or 1, asList and 0.55 or 0.82, asList and 0.55 or 0.25)
@@ -1619,10 +1641,10 @@ function ES:RenderInvest()
       FillCard(card, e)
       card:SetSize(cardW, CARD_H)
       card:ClearAllPoints()
-      card:SetPoint("TOPLEFT", ((i - 1) % 2) * (cardW + CARD_GAP), -(y + math.floor((i - 1) / 2) * (CARD_H + CARD_GAP)))
+      card:SetPoint("TOPLEFT", ((i - 1) % cols) * (cardW + CARD_GAP), -(y + math.floor((i - 1) / cols) * (CARD_H + CARD_GAP)))
       card:Show()
     end
-    if #list > 0 then y = y + math.ceil(#list / 2) * (CARD_H + CARD_GAP) end
+    if #list > 0 then y = y + math.ceil(#list / cols) * (CARD_H + CARD_GAP) end
   end
   local function Section(text, collapsible, collapsed, onClick)
     s = s + 1
@@ -1991,6 +2013,7 @@ local function MoveTooltip(m)
       GameTooltip:AddDoubleLine(L["Cobras (neto)"], Money(Invest.SellNet(m)), 1, 0.82, 0, 1, 1, 1)
       if m.mail then GameTooltip:AddLine(L["Apuntada al cobrarla en el correo."], 0.6, 0.6, 0.6) end
     end
+    if m.auto then GameTooltip:AddLine(L["Apuntada sola: tu compra en la AH, al recogerla del correo."], 0.6, 0.6, 0.6) end
     GameTooltip:AddLine(" ")
     GameTooltip:AddLine(L["Clic: editar la cantidad o el precio"], 0.5, 0.8, 1)
     GameTooltip:Show()
@@ -2042,11 +2065,18 @@ function ES:CreateInvestItemPage(page)
   page.boxes = {}
   local cells = { { "now", L["Precio ahora"] }, { "avg", L["Tu media"] },
     { "since", L["Desde tu media"], true }, { "last4", L["Últimos 4 días"], true } }
-  local cellW = math.floor((ES.UI.LIST_WIDTH + 14) / #cells)
+  -- (se reparten el ancho de la ventana: RenderInvestItem)
+  local ordered = {}
+  function page.PlaceBoxes()
+    local cellW = math.floor((ES.UI.WideWidth() + 14) / #ordered)
+    for i, cell in ipairs(ordered) do
+      cell:SetPoint("TOPLEFT", (i - 1) * cellW, 0)
+      cell:SetSize(cellW, 64)
+    end
+  end
   for i, c in ipairs(cells) do
     local cell = CreateFrame("Frame", nil, strip)
-    cell:SetPoint("TOPLEFT", (i - 1) * cellW, 0)
-    cell:SetSize(cellW, 64)
+    ordered[i] = cell
     cell.label = Label(cell, c[2], "GameFontDisableSmall")
     cell.label:SetPoint("TOP", 0, -11)
     cell.value = Label(cell, "", "GameFontNormalHuge")
@@ -2154,6 +2184,7 @@ function ES:CreateInvestItemPage(page)
     PH.Watch(function() ES:RenderInvest() ES:RenderInvestItem() end)
     ES:RenderInvestItem()
   end)
+  page.fit = function() ES:RenderInvestItem() end
   self.investItemPage = page
 end
 
@@ -2257,6 +2288,7 @@ function ES:RenderInvestItem()
   page.position:SetPoint("RIGHT", canCraft and page.craft or page.buy, "LEFT", -12, 0)
 
   -- Cuatro cifras (el precio de ahora es el último punto válido de la gráfica)
+  page.PlaceBoxes()
   local b = page.boxes
   if h then
     b.now.value:SetText((h.now.stale and GREY or GOLD) .. Money(h.now.price) .. "|r")
@@ -2297,6 +2329,8 @@ function ES:RenderInvestItem()
       parts[#parts + 1] = { label = L["Si vendes"], value = SignedMoney(e.latent) .. (e.latentPct and (" (" .. Pct(e.latentPct) .. ")") or "") }
     end
     if e.realized ~= 0 or e.sold > 0 then parts[#parts + 1] = { label = L["Realizado"], value = SignedMoney(e.realized) } end
+    -- (ya restados del realizado: lo que perdiste en depósitos de lo que caducó o retiraste)
+    if (e.deposits or 0) > 0 then parts[#parts + 1] = { label = L["depósitos perdidos"], value = Money(e.deposits), drop = 3 } end
     -- Fabricado con materiales de la cartera: lo que darían hoy esos materiales (netos de
     -- la AH), para compararlo con el neto del producto. No cambia ningún total
     local mats = Invest.MaterialsValue(itemID, e.moves, e.units)

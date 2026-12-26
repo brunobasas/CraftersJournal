@@ -404,13 +404,14 @@ function ES.UI.OthersCollapsed()
   return ES.db.othersCollapsed ~= false
 end
 
--- Coloca las tarjetas (dos por fila) al ancho de la ventana; se llama también
+-- Coloca las tarjetas (dos por fila; más si la ventana se ensancha) al ancho de la ventana; se llama también
 -- al cambiar su tamaño. El recorte de la ilustración depende del tamaño.
 -- Si el personaje tiene alguna profesión, las demás van tras "Otras profesiones".
 function ES.UI.LayoutCards(page)
   if not page or not page.shownCards then return end
   local width = math.max(MIN_CARD_W * 2 + GAP, math.floor(page.scroll:GetWidth()))
-  local cardW = math.floor((width - GAP) / 2)
+  local cols = math.floor((width + GAP) / (MIN_CARD_W + GAP))
+  local cardW = math.floor((width - (cols - 1) * GAP) / cols)
   page.content:SetWidth(width)
   local learned = page.learnedCount or 0
   local others = page.shownCards - learned
@@ -422,11 +423,11 @@ function ES.UI.LayoutCards(page)
       local card, k = page.cards[i], i - first
       card:SetSize(cardW, CARD_H)
       card:ClearAllPoints()
-      card:SetPoint("TOPLEFT", (k % 2) * (cardW + GAP), -(y + math.floor(k / 2) * (CARD_H + GAP)))
+      card:SetPoint("TOPLEFT", (k % cols) * (cardW + GAP), -(y + math.floor(k / cols) * (CARD_H + GAP)))
       SetCardArt(card, card.key, card.iconPath, cardW, CARD_H)
       card:Show()
     end
-    if last >= first then y = y + math.ceil((last - first + 1) / 2) * (CARD_H + GAP) end
+    if last >= first then y = y + math.ceil((last - first + 1) / cols) * (CARD_H + GAP) end
   end
   if not split then
     Place(1, page.shownCards)
@@ -478,6 +479,7 @@ function ES:CreateHomePage(page)
   scroll:SetScrollChild(page.content)
   page.scroll = scroll
   page.cards = {}
+  page.fit = ES.UI.LayoutCards
   self.homePage = page
 end
 

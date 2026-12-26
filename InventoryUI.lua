@@ -49,9 +49,14 @@ local function BagContents()
 end
 Inventory.BagContents = BagContents -- (para pruebas)
 
--- Lo que necesitan tus rutas empezadas desde tu nivel: { [itemID] = unidades }
+-- Para qué se guarda: el lote de Ganar dinero, la lista de compra (objetos sueltos) o tus rutas
+local function KeepText(e)
+  return e.keepBatch and L["guarda %d para tu lote"] or e.keepList and L["guarda %d para tu lista"] or L["guarda %d para tus rutas"]
+end
+
+-- Lo que necesitan tus rutas empezadas desde tu nivel y los objetos sueltos de la lista: { [itemID] = unidades }
 local function RouteNeeds()
-  local need = {}
+  local need, loose = {}, {} -- (loose: los de la lista que no pide ninguna ruta)
   for _, prof in ipairs(ES.PROFESSIONS) do
     local plan = ES:RouteLock(prof.key) and ES:LockedPlan(prof.key)
     local data = ES.Data[prof.key]
@@ -63,7 +68,27 @@ local function RouteNeeds()
       end
     end
   end
-  return need
+  -- Y los objetos sueltos de la Lista de compra: recién comprados para una misión, la
+  -- ventana del vendedor proponía venderlos
+  for _, list in ipairs(ES.Shopping.Lists()) do
+    if list.kind == "items" then
+      for _, it in ipairs(list.items) do
+        loose[it.itemID] = not need[it.itemID] or nil
+        need[it.itemID] = (need[it.itemID] or 0) + it.need
+      end
+    end
+  end
+  -- Y lo que le queda por gastar al lote en marcha de Ganar dinero (link-batch-invest): recién comprado, la
+  -- ventana de vender proponía venderlo. Sus materiales, su estación y lo intermedio ya hecho
+  local forBatch = {}
+  local batch = ES.Shopping.BatchList and ES.Shopping.BatchList()
+  local function Keep(itemID, n)
+    if not need[itemID] then forBatch[itemID] = true end
+    need[itemID] = (need[itemID] or 0) + n
+  end
+  for _, it in ipairs(batch and batch.items or {}) do Keep(it.itemID, it.need) end
+  for _, c in ipairs(batch and batch.crafted or {}) do Keep(c.itemID, c.quantity) end
+  return need, loose, forBatch
 end
 
 -- Lo que no se propone vender nunca:
@@ -202,7 +227,7 @@ end
 --   value, rise (subida respecto a su referencia, 0.4 = +40%), ref, verdict, fair }
 function Inventory:List()
   local scan = ES:CurrentScan()
-  local need = RouteNeeds()
+  local need, loose, forBatch = RouteNeeds()
   local list = {}
   for id, it in pairs(BagContents()) do
     local never = Inventory.NeverSell(id, it.bound)
@@ -211,15 +236,15 @@ function Inventory:List()
     local vendor = not it.noValue and ES:VendorSellPrice(id) or 0
     -- (sellN: las que se podrían vender; con alertas dudosas solo AH_FEW van a la AH,
     -- y la ventana junto a la AH ofrece Ctrl+clic para anunciarlas todas)
-    local e = { itemID = id, count = it.count, keep = keep, never = never, vendorUnit = vendor, vendorN = 0, ahN = 0, value = 0, sellN = n, link = it.link }
+    local e = { itemID = id, count = it.count, keep = keep, never = never, vendorUnit = vendor, vendorN = 0, ahN = 0, value = 0, sellN = n, link = it.link, keepList = loose[id], keepBatch = forBatch[id] }
     -- Lo gris (calidad 0) va siempre al vendedor: ni se mira la AH (la ventana junto a
     -- la AH proponía anunciar grises). La calidad, de las bolsas o, si no, del juego
     local quality = it.quality
     if quality == nil then quality = select(2, ES:GetItemData(id)) end
     local poor = quality == 0
     local entry = not poor and scan and scan.items[id] or nil
-    -- Tu escaneo no lo tiene: el precio de Auctionator o TSM, si lo hay (solo el
-    -- mínimo; Market:AddonPrice). Tu escaneo siempre manda
+    -- El último escaneo no lo tiene: el del historial de la app, Auctionator o TSM, si lo hay
+    -- (solo el mínimo; Market:AddonPrice). El escaneo siempre manda
     if n > 0 and not it.bound and not poor and not (entry and entry.minUnit) then
       local ext = ES.Market:AddonPrice(id)
       if ext then
@@ -377,6 +402,8 @@ function ES.UI.ListPage(page, title, icon, stats)
   page.content = CreateFrame("Frame", nil, scroll)
   page.content:SetSize(ES.UI.LIST_WIDTH, 1)
   scroll:SetScrollChild(page.content)
+  page.wide = true -- (las filas, al ancho de la ventana: ES.UI.ListWidth)
+  page.fit = function() page.Render() end
   page.listScroll = scroll -- (para la página que tiene que subirla: el detalle del Farmeo)
   page.rows = {}
   page.empty = Label(page.content, "", "GameFontDisable")
@@ -404,7 +431,8 @@ local function Tooltip(e, noActions)
     if GameTooltip.SetItemByID then GameTooltip:SetItemByID(e.itemID) else GameTooltip:AddLine((ItemLabel(e.itemID))) end
     GameTooltip:AddLine(" ")
     if e.keep > 0 then
-      GameTooltip:AddLine(string.format(L["Guarda %d: las necesitan tus rutas empezadas."], e.keep), 0.4, 1, 0.4, true)
+      GameTooltip:AddLine(string.format(e.keepBatch and L["Guarda %d: las gasta tu lote de Ganar dinero."]
+        or e.keepList and L["Guarda %d: están en tu lista de compra."] or L["Guarda %d: las necesitan tus rutas empezadas."], e.keep), 0.4, 1, 0.4, true)
     end
     if e.ahN > 0 then
       GameTooltip:AddDoubleLine(string.format(L["%d en la AH a %s"], e.ahN, ES.MoneyExact(e.listPrice)),
@@ -415,7 +443,9 @@ local function Tooltip(e, noActions)
       end
       -- De cuándo es ese precio (viejo: en naranja; puede haber bajado)
       local scan = ES:CurrentScan()
-      if e.priceSource then
+      if e.priceSource == "community" then
+        GameTooltip:AddLine(L["Precio de los últimos días, de escaneos de otros jugadores: en el último escaneo no había ninguno a la venta."], 0.6, 0.6, 0.6, true)
+      elseif e.priceSource then
         GameTooltip:AddLine(e.priceAge and e.priceAge > 0 and string.format(L["Precio de %s (hace %d días): tu escaneo no tenía este objeto."], e.priceSource, e.priceAge)
           or string.format(L["Precio de %s: tu escaneo no tenía este objeto."], e.priceSource), 0.6, 0.6, 0.6, true)
       elseif scan and scan.time and ES.TimeAgo then
@@ -516,10 +546,10 @@ Inventory.CanForceAH = CanForceAH
 -- Clic: con la AH abierta anuncia lo que va a la AH; con el vendedor, vende lo suyo
 local function Act(e)
   if e.ahN > 0 and ES:IsAuctionHouseOpen() then
-    -- (con confirmación, si está activada: AuctionSellUI.lua)
+    -- (el mismo camino que la ventana de vender: AuctionSellUI.lua)
     ES.AuctionSell.Post(e.itemID, e.ahN, e.listPrice, e.hours, function()
       C_Timer.After(0.6, function() ES:RenderInventory() end)
-    end)
+    end, nil, "inventory")
     return
   elseif e.vendorN > 0 and ES.Ledger:MerchantOpen() then
     ES.Ledger:SellToVendor(e.itemID, e.vendorN)
@@ -542,7 +572,7 @@ local function Line(e, mode)
       or e.never == "gear" and L["tu equipo: no se vende"] or L["lo marcaste para no venderlo"])
       .. ES.SEP .. L["clic derecho: volver a proponerlo"] .. "|r"
   elseif mode == "keep" then
-    sub = GREEN .. string.format(L["guarda %d para tus rutas"], e.keep) .. "|r"
+    sub = GREEN .. string.format(KeepText(e), e.keep) .. "|r"
       .. (e.count > e.keep and (GREY .. ES.SEP .. string.format(L["%d de sobra"], e.count - e.keep) .. "|r") or "")
   else
     local parts = {}
@@ -562,7 +592,7 @@ local function Line(e, mode)
     end
     if e.de then parts[#parts + 1] = GOLD .. string.format(L["desencantado: ~%s"], ES.Money(e.de.value)) .. "|r" end
     if e.rise then parts[1] = GREEN .. string.format(L["+%d%% sobre su precio habitual"], math.floor(e.rise * 100 + 0.5)) .. "|r" .. ES.SEP .. (parts[1] or "") end
-    if e.keep > 0 then parts[#parts + 1] = GREY .. string.format(L["guarda %d para tus rutas"], e.keep) .. "|r" end
+    if e.keep > 0 then parts[#parts + 1] = GREY .. string.format(KeepText(e), e.keep) .. "|r" end
     sub = table.concat(parts, ES.SEP)
   end
   local sells = mode ~= "keep" and mode ~= "never" and mode ~= "notworth"
@@ -570,6 +600,7 @@ local function Line(e, mode)
     icon = texture or 134400, title = string.format("%d× %s", e.count, name or ("#" .. e.itemID)), sub = sub,
     value = sells and ES.UI.Signed(-e.value) or "", item = e.itemID,
     tooltip = Tooltip(e), onClick = sells and function() Act(e) end or nil,
+    sale = sells and e.ahN > 0 and ES:IsAuctionHouseOpen() and { place = "inventory", itemID = e.itemID, price = e.listPrice } or nil,
     -- Clic derecho: no venderlo nunca (o, en "No se venden", volver a proponerlo).
     -- Ctrl+clic derecho: lo de la AH (o sin precio fiable) al vendedor, o lo que pasaste
     -- al vendedor de vuelta a la AH
@@ -714,8 +745,14 @@ function ES:RenderInventory()
   Section(L["Ha subido: véndelo ahora"], rising)
   Section(L["Vender en la Casa de Subastas"], ah)
   Section(L["Vender al vendedor"], vendor)
-  Section(L["Guardar para tus rutas"], keep, "keep")
+  Section(L["Guardar para tus rutas y tu lista"], keep, "keep")
   Section(L["No compensa venderlo ahora"], sec.notWorth, "notworth")
   page.empty:SetText(#lines == 0 and L["No llevas nada que se pueda vender."] or "")
   ES.UI.RenderLines(page, lines)
+  -- Con la AH abierta, los precios se comprueban solos (sin que se vea, Sell:AutoCheck)
+  if ES:IsAuctionHouseOpen() and not merchant then
+    local check = {}
+    for _, items in ipairs({ rising, ah }) do for _, e in ipairs(items) do check[#check + 1] = e end end
+    ES.AuctionSell:AutoCheck(check, function() ES:RenderInventory() end, function() return page:IsVisible() end, "inventory")
+  end
 end

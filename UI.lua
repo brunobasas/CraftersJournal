@@ -90,17 +90,28 @@ ES.TimeAgo = TimeAgo -- (también el estado de los precios al anunciar, Ledger.l
 -- Panel principal
 ---------------------------------------------------------------------------
 local main
+local TABS_W = 55 -- las pestañas de la derecha, por fuera de la ventana
 local PAGE_MARGIN = 14 -- margen negro de las páginas a los lados y abajo
 
 -- Escalar arrastrando la esquina inferior derecha: toda la ventana se amplía o
 -- reduce a la vez (mismo factor en ancho y alto). La esquina superior izquierda
 -- se queda donde está. La escala se recuerda en ES.db[dbKey]. Lo usan la ventana
--- principal (frameScale) y la de opciones (optionsScale, Options.lua)
-function ES.AddScaleGrip(f, dbKey)
-  local BASE_W, BASE_H = f:GetWidth(), f:GetHeight()
-  local MIN_SCALE, MAX_SCALE = 0.6, 1.8
+-- principal (frameScale) y la de opciones (optionsScale, Options.lua). En la principal la
+-- esquina estira (ES.AddStretch) y escala con Mayús (Bruno 25-12: tiraba de la esquina)
+-- normalW, normalH: lo que ocupa a tamaño normal; ampliada, no pasa de la pantalla
+function ES.AddScaleGrip(f, dbKey, normalW, normalH)
+  local BASE_W, BASE_H = f:GetWidth(), f:GetHeight() -- (las de ahora: ES.AddStretch las cambia)
+  local MIN_SCALE, MAX_SCALE = 0.8, 1.8 -- (0.8: más pequeña no se leía, Bruno 25-12)
+  -- Los límites, solo al escalar con el ratón. `from`: la escala al empezar, que si ya estaba
+  -- fuera de ellos se respeta (sin saltos; de ahí solo se puede ir hacia dentro)
+  local function Clamp(scale, from)
+    local fits = math.min((tonumber(UIParent:GetWidth()) or 0) / normalW, (tonumber(UIParent:GetHeight()) or 0) / normalH)
+    return math.max(math.min(MIN_SCALE, from), math.min(math.max(math.min(MAX_SCALE, math.max(1, fits)), from), scale))
+  end
+  -- La guardada se deja como está (Bruno 25-12: al actualizar «no le cambiamos el tamaño»): solo
+  -- los topes de siempre, 0.6 y 1.8
   local savedScale = tonumber(ES.db[dbKey])
-  if savedScale then f:SetScale(math.min(MAX_SCALE, math.max(MIN_SCALE, savedScale))) end
+  if savedScale then f:SetScale(math.min(MAX_SCALE, math.max(0.6, savedScale))) end
 
   f.resize = CreateFrame("Button", nil, f)
   f.resize:SetSize(16, 16)
@@ -111,12 +122,12 @@ function ES.AddScaleGrip(f, dbKey)
   f.resize:SetPushedTexture("Interface\\ChatFrame\\UI-ChatIM-SizeGrabber-Down")
 
   -- Escala para que la esquina inferior derecha quede bajo el ratón
-  local function ScaleToCursor(left, top)
+  local function ScaleToCursor(left, top, from)
     local ui = UIParent:GetEffectiveScale()
     local x, y = GetCursorPosition()
     x, y = x / ui, y / ui
     local scale = math.max((x - left) / BASE_W, (top - y) / BASE_H)
-    scale = math.min(MAX_SCALE, math.max(MIN_SCALE, scale))
+    scale = Clamp(scale, from)
     f:SetScale(scale)
     -- Los desplazamientos van en la escala del propio marco
     f:ClearAllPoints()
@@ -125,35 +136,182 @@ function ES.AddScaleGrip(f, dbKey)
 
   f.resize:SetScript("OnMouseDown", function(self, button)
     if button ~= "LeftButton" then return end
+    if f.startStretch then ES:StretchTipSeen() end -- (ya sabe usarla)
+    if f.startStretch and not (IsShiftKeyDown and IsShiftKeyDown()) then return f.startStretch(self) end
     -- Esquina superior izquierda en coordenadas de la pantalla (UIParent)
     local scale = f:GetScale()
+    BASE_W, BASE_H = f:GetWidth(), f:GetHeight()
     local left, top = f:GetLeft() * scale, f:GetTop() * scale
-    self:SetScript("OnUpdate", function() ScaleToCursor(left, top) end)
+    self:SetScript("OnUpdate", function() ScaleToCursor(left, top, scale) end)
   end)
-  f.resize:SetScript("OnMouseUp", function(self)
+  f.resize:SetScript("OnHide", function(self) -- (cerrada con Escape a mitad)
+    if self.dragging then f.stopStretch(self) end
+    self:SetScript("OnUpdate", nil)
+  end)
+  -- Tamaño normal: doble clic o clic derecho en la esquina, y el botón de las opciones
+  local function Reset(self)
+    self:SetScript("OnUpdate", nil)
+    if f.resetStretch then f.resetStretch(self) end -- (en la principal, también el tamaño)
+    local s = f:GetScale()
+    local left, top = f:GetLeft(), f:GetTop()
+    f:SetScale(1)
+    if left and top then -- (sin colocar aún: se queda donde esté)
+      f:ClearAllPoints()
+      f:SetPoint("TOPLEFT", UIParent, "BOTTOMLEFT", left * s, top * s)
+    end
+    ES.db[dbKey] = 1
+    if f.fitSize then f.fitSize() end
+  end
+  function f.resetSize() Reset(f.resize) end
+  f.resize:SetScript("OnMouseUp", function(self, button)
+    if button == "RightButton" then return Reset(self) end
+    if self.dragging then return f.stopStretch(self) end
     self:SetScript("OnUpdate", nil)
     ES.db[dbKey] = math.floor(f:GetScale() * 100 + 0.5) / 100
+    if f.fitSize then f.fitSize() end
   end)
   f.resize:SetScript("OnEnter", function(self)
     GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
-    GameTooltip:AddLine(L["Arrastra para ampliar o reducir la ventana"])
-    GameTooltip:AddLine(L["Doble clic: tamaño normal"], 0.8, 0.8, 0.8)
+    if f.startStretch then
+      GameTooltip:AddLine(L["Arrastra para agrandar la ventana con la misma letra"])
+      GameTooltip:AddLine(L["Mayús + arrastrar: ampliar o reducir todo"], 0.8, 0.8, 0.8)
+    else
+      GameTooltip:AddLine(L["Arrastra para ampliar o reducir la ventana"])
+    end
+    GameTooltip:AddLine(L["Clic derecho o doble clic: tamaño normal"], 0.8, 0.8, 0.8)
     GameTooltip:Show()
   end)
   f.resize:SetScript("OnLeave", function() GameTooltip:Hide() end)
-  f.resize:SetScript("OnDoubleClick", function()
-    local s = f:GetScale()
-    local left, top = f:GetLeft() * s, f:GetTop() * s
-    f:SetScale(1)
-    f:ClearAllPoints()
-    f:SetPoint("TOPLEFT", UIParent, "BOTTOMLEFT", left, top)
-    ES.db[dbKey] = 1
-  end)
+  f.resize:SetScript("OnDoubleClick", Reset)
 end
 
+-- Estirar (stretch-main-window): la esquina hace la ventana más ancha y más alta, y el borde de
+-- abajo, solo más alta, con la misma letra: caben más filas y más fichas. La esquina superior
+-- izquierda se queda donde está. Lo elegido va en ES.db.frameWidth y frameHeight (nada con el
+-- tamaño normal, que es el mínimo); si no cabe en la pantalla, se ve al que quepa sin perderlo
+local STRETCH_EVERY = 0.05 -- s entre dos cambios al arrastrar (la Calculadora se repinta con cada uno)
+local FIT_AFTER = 0.15     -- s con el ancho quieto para recolocar la página (Farmeo repinta entera)
+function ES.AddStretch(f, minW, minH)
+  -- (el tamaño de verdad, sin copia: el juego guarda el de las ventanas movidas y se lo devuelve)
+  local function Width() return math.floor((tonumber(f:GetWidth()) or minW) + 0.5) end
+  local function Height() return math.floor((tonumber(f:GetHeight()) or minH) + 0.5) end
+  local function SetTo(w, h)
+    local scale = f:GetScale()
+    local roomW = (tonumber(UIParent:GetWidth()) or 0) / scale - TABS_W
+    local roomH = (tonumber(UIParent:GetHeight()) or 0) / scale
+    w = math.floor(math.max(minW, math.min(roomW, w)) + 0.5)
+    h = math.floor(math.max(minH, math.min(roomH, h)) + 0.5)
+    if w ~= Width() then f:SetWidth(w) end
+    if h ~= Height() then f:SetHeight(h) end
+  end
+  -- Cuánto más ancha que la normal, y la página a la vista recolocada si ha cambiado
+  -- (page.fit; las que no se ven se pintan al abrirse)
+  function f.extraWidth() return math.max(0, Width() - minW) end
+  local fitted = 0
+  local function FitPage()
+    local extra = f.extraWidth()
+    if extra == fitted then return end
+    fitted = extra
+    for _, page in pairs(f.pages or {}) do
+      if page.fit and page:IsVisible() then page.fit(page) end
+    end
+  end
+  function f.fitSize()
+    SetTo(tonumber(ES.db.frameWidth) or minW, tonumber(ES.db.frameHeight) or minH)
+    FitPage()
+  end
+
+  -- Anclada por arriba a la izquierda, para que crezca hacia abajo y hacia la derecha (los
+  -- desplazamientos, en su propia escala)
+  local function PinTop()
+    local left, top = f:GetLeft(), f:GetTop()
+    if not (left and top) then return end -- (sin colocar aún)
+    f:ClearAllPoints()
+    f:SetPoint("TOPLEFT", UIParent, "BOTTOMLEFT", left, top)
+  end
+
+  local b = CreateFrame("Button", nil, f)
+  f.stretch = b
+  b:SetPoint("BOTTOMLEFT", 14, 2)
+  b:SetPoint("BOTTOMRIGHT", -28, 2) -- (sin tapar la esquina)
+  b:SetHeight(11)
+  b:SetFrameLevel(f:GetFrameLevel() + 20)
+  local mark = b:CreateTexture(nil, "ARTWORK")
+  mark:SetSize(90, 4)
+  mark:SetPoint("CENTER", 7, 0) -- (el centro de la ventana)
+  local function Tint(hover) mark:SetColorTexture(0.80, 0.62, 0.26, hover and 1 or 0.85) end
+  Tint(false)
+
+  local function Cursor()
+    local x, y = GetCursorPosition()
+    local scale = f:GetEffectiveScale()
+    return x / scale, y / scale
+  end
+  local function Stop(self)
+    if not self.dragging then return end
+    self.dragging = nil
+    self:SetScript("OnUpdate", nil)
+    -- (el borde de abajo no toca el ancho elegido, aunque ahora no quepa)
+    if self ~= b then ES.db.frameWidth = Width() > minW and Width() or nil end
+    ES.db.frameHeight = Height() > minH and Height() or nil
+    FitPage()
+  end
+  -- (self: el tirador, el borde de abajo o la esquina)
+  local function Start(self)
+    PinTop()
+    self.dragging = true
+    local startX, startY = Cursor()
+    local startW, startH, since, still = Width(), Height(), 0, 0
+    self:SetScript("OnUpdate", function(_, elapsed)
+      since = since + (elapsed or 0)
+      if since < STRETCH_EVERY then return end
+      local x, y = Cursor()
+      local before = Width()
+      SetTo(self == b and startW or startW + x - startX, startH + startY - y)
+      still = Width() == before and still + since or 0
+      since = 0
+      if still >= FIT_AFTER then FitPage() end
+    end)
+  end
+  local function Reset(self)
+    Stop(self) -- (el segundo clic ya había empezado a arrastrar)
+    PinTop()
+    ES.db.frameWidth, ES.db.frameHeight = nil, nil
+    f.fitSize()
+  end
+  f.startStretch, f.stopStretch, f.resetStretch = Start, Stop, Reset
+  b:SetScript("OnMouseDown", function(self, button)
+    if button ~= "LeftButton" then return end
+    ES:StretchTipSeen()
+    Start(self)
+  end)
+  b:SetScript("OnMouseUp", Stop)
+  b:SetScript("OnHide", Stop) -- (cerrada con Escape a mitad)
+  b:SetScript("OnDoubleClick", Reset)
+  b:SetScript("OnEnter", function(self)
+    Tint(true)
+    GameTooltip:SetOwner(self, "ANCHOR_CURSOR")
+    GameTooltip:AddLine(L["Arrastra para ver más filas"])
+    GameTooltip:AddLine(L["Doble clic: tamaño normal"], 0.8, 0.8, 0.8)
+    GameTooltip:Show()
+  end)
+  b:SetScript("OnLeave", function() Tint(false) GameTooltip:Hide() end)
+  f.fitSize()
+end
+
+-- La ventana principal, a su tamaño normal (el botón de las opciones); sin crear aún, lo guardado
+function ES:ResetMainSize()
+  if main then return main.resetSize() end
+  self.db.frameScale, self.db.frameWidth, self.db.frameHeight = nil, nil, nil
+end
+
+-- Cuánto se ha ensanchado la ventana principal (ES.UI.WideWidth, ProfessionUI.lua)
+function ES.ExtraWidth() return main and main.extraWidth() or 0 end
+
+local MAIN_W, MAIN_H = 840, 612 -- el tamaño normal
 local function CreateMainFrame()
   local f = CreateFrame("Frame", "CraftersJournalMainFrame", UIParent, "BackdropTemplate")
-  f:SetSize(840, 612)
+  f:SetSize(MAIN_W, MAIN_H)
   -- Marco de roca oscura con borde de diálogo del juego
   f:SetBackdrop({
     bgFile = "Interface\\FrameGeneral\\UI-Background-Rock",
@@ -176,8 +334,10 @@ local function CreateMainFrame()
   -- Cabecera: Informar, título e idioma (HeaderUI.lua)
   ES:CreateHeader(f)
 
-  -- Escalar arrastrando la esquina (ES.AddScaleGrip): la escala va en ES.db.frameScale
-  ES.AddScaleGrip(f, "frameScale")
+  -- Escalar con Mayús y arrastrando la esquina (ES.AddScaleGrip): la escala va en ES.db.frameScale
+  ES.AddScaleGrip(f, "frameScale", MAIN_W + TABS_W, MAIN_H)
+  -- Y más grande, con la misma letra, arrastrando la esquina o el borde de abajo
+  ES.AddStretch(f, MAIN_W, MAIN_H)
 
   -- Navegación: la portada (tarjetas) y una página por tarjeta. Encima de la
   -- página, el título y "Volver" a la portada
@@ -284,6 +444,7 @@ local function CreateMainFrame()
   -- Cerrada un rato, fuera las cachés que se rehacen al momento (ES:ScheduleIdleRelease)
   f:HookScript("OnHide", function() ES:ScheduleIdleRelease() end)
   f:SetScript("OnShow", function(self)
+    self.fitSize() -- (la pantalla pudo cambiar)
     ES.Jobs.Resume() -- rutas pendientes de cuando estaba cerrada (Jobs.lua)
     -- (el de la cabecera, también según el modo de Auctionator, que pudo cambiar)
     ES:PlaceScanButtons()
@@ -292,6 +453,11 @@ local function CreateMainFrame()
     ES:SelectPage(self.openPage or ES.sessionPage or ES.Tabs.StartKey())
     self.openPage = nil
     ES:KeepTabsOnScreen() -- (sin pestañas a la vista no se puede cambiar de página)
+    ES:RefreshStretchTip()
+  end)
+  -- (el globo de la esquina, solo la primera vez que se abre)
+  f:HookScript("OnHide", function(self)
+    if self.stretchTip and self.stretchTip:IsShown() then ES:StretchTipSeen() end
   end)
 
   main = f
@@ -618,12 +784,13 @@ local function CreateNewBadge(parent)
   return b
 end
 
--- El globo: borde dorado como el banner del asistente, flecha hacia la pestaña. Clic =
--- abre Farmeo; X = no volver a enseñarlo
-local function CreateFarmTip(f)
+-- Un globo: borde dorado como el banner del asistente y una flecha hacia lo que señala (la
+-- coloca quien lo usa). o = { title, text, width, badge (con «NUEVO»), onClick, onClose (la X) }
+local function CreateTip(f, o)
+  local width = o.width or TIP_W
   local tip = CreateFrame("Button", nil, f, "BackdropTemplate")
   tip:SetFrameLevel(f:GetFrameLevel() + 40)
-  tip:SetWidth(TIP_W)
+  tip:SetWidth(width)
   tip:SetBackdrop({ bgFile = "Interface\\Buttons\\WHITE8X8", edgeFile = "Interface\\Tooltips\\UI-Tooltip-Border",
     tile = true, tileSize = 16, edgeSize = 12, insets = { left = 3, right = 3, top = 3, bottom = 3 } })
   tip:SetBackdropColor(0.10, 0.08, 0.04, 0.97)
@@ -635,25 +802,30 @@ local function CreateFarmTip(f)
   tip.title = tip:CreateFontString(nil, "OVERLAY", "GameFontNormal")
   tip.title:SetPoint("TOPLEFT", TIP_PAD, -TIP_PAD)
   tip.title:SetJustifyH("LEFT")
-  tip.title:SetText(L["Farmeo"])
-  tip.badge = CreateNewBadge(tip)
-  tip.badge:SetPoint("LEFT", tip.title, "RIGHT", 6, 0)
+  tip.title:SetText(o.title)
+  local titleH = 14
+  if o.badge then
+    tip.badge = CreateNewBadge(tip)
+    tip.badge:SetPoint("LEFT", tip.title, "RIGHT", 6, 0)
+  else
+    -- (un título largo: hasta la X, y en dos líneas si no cabe)
+    tip.title:SetWidth(width - 2 * TIP_PAD - 14)
+    tip.title:SetWordWrap(true)
+    titleH = math.max(titleH, tonumber(tip.title:GetStringHeight()) or 0)
+  end
   tip.text = tip:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
   tip.text:SetPoint("TOPLEFT", tip.title, "BOTTOMLEFT", 0, -5)
-  tip.text:SetWidth(TIP_W - 2 * TIP_PAD)
+  tip.text:SetWidth(width - 2 * TIP_PAD)
   tip.text:SetJustifyH("LEFT")
   tip.text:SetWordWrap(true)
-  tip.text:SetText(L["Dónde farmear oro y cuánto da cada sitio por hora. Haz clic para verlo."])
+  tip.text:SetText(o.text)
   local h = tonumber(tip.text:GetStringHeight()) or 0
-  tip:SetHeight(TIP_PAD + 14 + 5 + math.max(h, 26) + TIP_PAD)
+  tip:SetHeight(TIP_PAD + titleH + 5 + math.max(h, 26) + TIP_PAD)
   tip.close = CreateFrame("Button", nil, tip, "UIPanelCloseButton")
   tip.close:SetSize(22, 22)
   tip.close:SetPoint("TOPRIGHT", 1, 1)
-  tip.close:SetScript("OnClick", function()
-    ES.db.farmTipClosed = true
-    tip:Hide()
-  end)
-  tip:SetScript("OnClick", function() ES:SelectPage("farm") end)
+  tip.close:SetScript("OnClick", function() o.onClose(tip) end)
+  tip:SetScript("OnClick", function() o.onClick(tip) end)
   -- La flecha: un rombo dorado medio tapado por el globo (con otro oscuro dentro)
   tip.arrow = CreateFrame("Frame", nil, f)
   tip.arrow:SetFrameLevel(f:GetFrameLevel() + 39)
@@ -676,6 +848,78 @@ local function CreateFarmTip(f)
   tip:Hide()
   tip.arrow:Hide()
   return tip
+end
+
+-- El de Farmeo: clic = abre Farmeo; X = no volver a enseñarlo
+local function CreateFarmTip(f)
+  return CreateTip(f, { title = L["Farmeo"], badge = true,
+    text = L["Dónde farmear oro y cuánto da cada sitio por hora. Haz clic para verlo."],
+    onClick = function() ES:SelectPage("farm") end,
+    onClose = function(tip) ES.db.farmTipClosed = true tip:Hide() end })
+end
+
+---------------------------------------------------------------------------
+-- El globo de la esquina (stretch-main-window, Bruno 25-12): una sola vez, al abrir la ventana,
+-- dice que se puede agrandar y las dos formas. Se quita para siempre (ES.db.stretchTipSeen, de la
+-- cuenta) al pulsarlo, con su X, al tirar de la esquina o del borde de abajo, o al cerrar la
+-- ventana. Con Novedades delante, espera a que se cierre
+---------------------------------------------------------------------------
+function ES:StretchTipSeen()
+  self.db.stretchTipSeen = true
+  if main and main.stretchTip then main.stretchTip:Hide() end
+end
+
+-- Por fuera de la ventana (Bruno 25-12: «dentro no se ve bien»), a la derecha de la esquina y con
+-- la punta hacia ella. Si no cabe en la pantalla, debajo de la esquina; y si tampoco, por dentro
+local STRETCH_TIP_W, STRETCH_TIP_TOP = 300, 34 -- (34: justo bajo la última pestaña, con las 9)
+local function PlaceStretchTip(tip)
+  local right, bottom = tonumber(main:GetRight()), tonumber(main:GetBottom())
+  local ratio = main:GetEffectiveScale() / UIParent:GetEffectiveScale()
+  local screenW = GetScreenWidth and tonumber(GetScreenWidth())
+  local h = tonumber(tip:GetHeight()) or 0
+  local side = "right"
+  if right and screenW and (right + 12 + STRETCH_TIP_W) * ratio > screenW then
+    side = (bottom or 0) >= h + 12 and "below" or "inside"
+  end
+  -- (a la derecha cuelga por debajo de la ventana: pegada abajo, sube lo que falte)
+  local up = bottom and math.max(0, h - STRETCH_TIP_TOP - bottom) or 0
+  if tip.side == side and tip.up == up then return end
+  tip.side, tip.up = side, up
+  tip:ClearAllPoints()
+  tip.arrow:ClearAllPoints()
+  if side == "right" then
+    tip:SetPoint("TOPLEFT", main, "BOTTOMRIGHT", 12, STRETCH_TIP_TOP + up)
+    tip.arrow:SetPoint("CENTER", main, "BOTTOMRIGHT", 12, 16)
+  elseif side == "below" then
+    tip:SetPoint("TOPRIGHT", main, "BOTTOMRIGHT", 0, -10)
+    tip.arrow:SetPoint("CENTER", tip, "TOPRIGHT", -16, 0)
+  else
+    tip:SetPoint("BOTTOMRIGHT", main.resize, "TOPRIGHT", 8, 12)
+    tip.arrow:SetPoint("CENTER", tip, "BOTTOMRIGHT", -16, 0)
+  end
+end
+
+function ES:RefreshStretchTip()
+  if not main or self.db.stretchTipSeen then return end
+  local news = ES.WhatsNewFrame and ES.WhatsNewFrame()
+  local on = main:IsShown() and not (news and news:IsShown())
+  local tip = main.stretchTip
+  if on and not tip then
+    local function Seen() ES:StretchTipSeen() end
+    tip = CreateTip(main, { width = STRETCH_TIP_W, title = L["Ahora puedes agrandar la ventana"],
+      text = L["Arrastra esta esquina: caben más cosas, con la misma letra."] .. "\n"
+        .. L["Mayús + arrastrar: se amplía todo, también la letra."],
+      onClick = Seen, onClose = Seen })
+    -- (la ventana se puede mover, o ponerla la AH a su lado, con el globo puesto)
+    local wait = 0
+    tip:SetScript("OnUpdate", function(_, dt)
+      wait = wait + (dt or 0)
+      if wait >= 0.2 then wait = 0 PlaceStretchTip(tip) end
+    end)
+    main.stretchTip = tip
+  end
+  if on then PlaceStretchTip(tip) end
+  if tip then tip:SetShown(on) end
 end
 
 -- Coloca el globo a la derecha de la pestaña (a la izquierda si ahí no cabe en pantalla)
@@ -807,6 +1051,9 @@ function ES:SelectPage(key)
   if not main or not main.pages[key] then key = Tabs.StartKey() end
   self.db.lastPage = key
   self.sessionPage = key -- lo que recuerda la ventana al volver a abrirla (solo esta sesión)
+  -- Otra página: empieza arriba, sin el desplazamiento de la última vez (Bruno 24-12)
+  if main.shownKey ~= key and ES.UI.ResetScrolls then ES.UI.ResetScrolls(main.pages[key]) end
+  main.shownKey = key
   for k, page in pairs(main.pages) do page:SetShown(k == key) end
   local tab, back = TabOf(key)
   self.tabLastPage[tab] = key -- (la pestaña vuelve aquí al pulsarla otra vez)

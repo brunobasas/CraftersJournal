@@ -10,12 +10,13 @@ local _, ES = ...
 -- comprobando cada fila. Si falla o cambia de forma, el objeto queda sin precio,
 -- como sin Auctionator. No se guarda copia: solo lo que Auctionator tiene ahora.
 --
--- En el modo de escaneo Auctionator, solo Auctionator (si no se puede leer su historial,
--- sin precio: nunca tus días). En modo Crafter's Journal, los precios por día de tus
--- escaneos con el addon (Invest.OwnDays). El mismo análisis para los dos.
+-- En el modo de escaneo Auctionator, su historial (nunca tus días). En modo Crafter's
+-- Journal, los precios por día de tus escaneos con el addon (Invest.OwnDays). En los dos,
+-- la app completa los días que faltan y el precio de ahora es el del escaneo más reciente
+-- (app-prices-everywhere, CommunityPrices.Complete). El mismo análisis para los dos.
 --
 -- PriceHistory:Get(itemID) -> nil (sin datos) o
---   { source = "auctionator" | "scans",
+--   { source = "auctionator" | "scans" | "community" (de dónde sale el precio de ahora),
 --     days = { { day, price, avail, time, dubious }, ... } (del más antiguo al más reciente),
 --     now = { day, price, avail, age (días), stale, unconfirmed },
 --     change4 = cambio de los últimos 4 días (0,1 = +10 %) o nil }
@@ -39,8 +40,7 @@ local function Database()
 end
 
 -- ¿Los precios salen del historial de Auctionator? Sí en el modo de escaneo Auctionator
--- (es la única fuente: si su historial no se puede leer, sin precio, sin caer a tus
--- días); en modo Crafter's Journal, no: solo los días de tus escaneos
+-- (si su historial no se puede leer, no se cae a tus días); en modo Crafter's Journal, no: solo los días de tus escaneos
 function PH.Available()
   return ES.Scanner ~= nil and ES.Scanner.UsesAuctionator()
 end
@@ -187,15 +187,19 @@ function PH.Analyze(days, today)
   return { days = days, now = now, change4 = ref and (last.price / ref.price - 1) or nil, ref4 = ref }
 end
 
--- Historial analizado de un objeto, o nil. En el modo Auctionator, SOLO Auctionator
--- (h.source = "auctionator"): precio, gráfica y "últimos 4 días" son lo mismo que su
--- historial, y se ponen al día al escanear o buscar con Auctionator. En modo Crafter's
--- Journal, los precios por día de tus escaneos con el addon (h.source = "scans",
--- Invest.OwnDays) o, si no tienes ninguno de ese objeto, los 7 días de la comunidad que
--- escribe la app (h.source = "community", CommunityPrices.HistoryDays). En el modo
--- Auctionator no: solo Auctionator.
--- (Se probó juntar las dos fuentes por día: con dos formas de medir el precio en una
--- misma gráfica, los precios no cuadraban con los de Auctionator)
+local function AuctionatorDay(t) return math.floor((t - Day0()) / DAY) end
+local function MinPrice(entry) return entry.minUnit end
+-- ¿Lo ha visto Auctionator hoy, en esta sesión? Lo que escribió la app se carga al entrar:
+-- una búsqueda de después es más nueva
+local function SeenNow(d) return PH.updated and d.latest and d.day == PH.Today() end
+
+-- Historial analizado de un objeto, o nil. En el modo Auctionator, el suyo; en modo
+-- Crafter's Journal, el de tus escaneos con el addon (Invest.OwnDays). Los dos, completados
+-- con la app (CommunityPrices.Complete): los días que faltan y, si es el escaneo más
+-- reciente, el precio de ahora. Bruno 25-12: con Auctionator y días sin escanear, la
+-- cartera se quedaba en precios de hace días. Sin la app, solo la fuente del modo.
+-- (Tus días y los de Auctionator no se juntan: el addon mide el precio con la escalera y no
+-- cuadraban. El de la app en el modo Auctionator es el mínimo, como el suyo)
 function PH:Get(itemID)
   if not itemID then return nil end
   local m = memo[itemID]
@@ -203,19 +207,19 @@ function PH:Get(itemID)
     if PH.Available() then
       local days = WithLatest(itemID, ReadDays(itemID) or {})
       for _, d in ipairs(days) do d.source = "auctionator" end
-      m = PH.Analyze(days)
-      if m then m.source = "auctionator" end
-    elseif ES.Invest then
-      -- Sin días tuyos del objeto, los 7 días de la comunidad (free-community-prices 3.4,
-      -- h.source = "community"): no se guardan ni se mezclan con los tuyos
-      local days, source = ES.Invest.OwnDays(itemID), "scans"
-      if #days == 0 and ES.CommunityPrices then
-        days, source = ES.CommunityPrices.HistoryDays(itemID) or {}, "community"
+      if ES.CommunityPrices then
+        ES.CommunityPrices.Complete(days, itemID, AuctionatorDay, MinPrice, SeenNow)
       end
-      for _, d in ipairs(days) do d.source = source end
+      m = PH.Analyze(days)
+    elseif ES.Invest then
+      local days = ES.Invest.OwnDays(itemID)
+      for _, d in ipairs(days) do d.source = "scans" end
+      if ES.CommunityPrices then
+        ES.CommunityPrices.Complete(days, itemID, ES.Invest.Day, ES.Invest.ScanPrice)
+      end
       m = PH.Analyze(days, ES.Invest.Day())
-      if m then m.source = source end
     end
+    if m then m.source = m.now.source end
     memo[itemID] = m or false
   end
   return m or nil
@@ -223,13 +227,22 @@ end
 
 -- Auctionator acaba de guardar precios (su escaneo): se vuelven a leer y la pestaña se
 -- repinta si se ve. Su API pública lo avisa (si no la tiene, al volver a abrir la pestaña)
+-- Se apunta al entrar, para saber qué precios son de esta sesión (PH.updated)
 function PH.Watch(onUpdate)
+  PH.onUpdate = onUpdate or PH.onUpdate
   if PH.watching then return end
   local api = Auctionator and Auctionator.API and Auctionator.API.v1
   if not (api and type(api.RegisterForDBUpdate) == "function") then return end
   PH.watching = true
   pcall(api.RegisterForDBUpdate, "CraftersJournal", function()
+    PH.updated = true
     PH.Clear()
-    if onUpdate then onUpdate() end
+    if PH.onUpdate then PH.onUpdate() end
   end)
+end
+
+do
+  local f = CreateFrame("Frame")
+  ES.SafeRegister(f, "PLAYER_LOGIN")
+  f:SetScript("OnEvent", function() PH.Watch() end)
 end

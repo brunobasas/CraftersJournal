@@ -2813,6 +2813,7 @@ end
 -- (Discord). Todo anuncio va con cobres (Forever los admite)
 test("anunciar con cobres: el panel de vender anuncia a 8s 99c, no a 8s", function()
   PostingAH({ commodity = true }, function(ah)
+    ES.Earn.SetLive(POST_ITEM, 899)
     ES.AuctionSell.Post(POST_ITEM, 2, 899, 8)
     local call = expect(ah.calls[1], "no llama a la AH")
     expect_eq(call[1], "PostCommodity", "llamada")
@@ -2828,6 +2829,7 @@ end, { state = "scan" })
 -- que anuncia la ruta (Sell.Post sin duración); sin fijar, 24 h
 test("duración elegida: lo que anuncia la ruta va con ella (sin fijar, 24 h)", function()
   PostingAH({ commodity = true }, function(ah)
+    ES.Earn.SetLive(POST_ITEM, 899)
     for i, case in ipairs({ { nil, 3, 24 }, { 2, 1, 2 }, { 8, 2, 8 }, { 24, 3, 24 } }) do
       ES.db.auctionHours = case[1]
       ES.Ledger.pendingPost = nil
@@ -2853,6 +2855,7 @@ test("anunciar no pregunta: ni con varias unidades ni con precios viejos", funct
     local ok, err = pcall(function()
       scan.time = time() - 2 * 3600 - 60
       ES.db.noPostConfirm, ES.db.noOldPricesConfirm = nil, nil
+      ES.Earn.SetLive(POST_ITEM, 899)
       ES.AuctionSell.Post(POST_ITEM, 5, 899, 8)
       local d = ES.ConfirmFrame()
       expect(not (d and d._shown), "pregunta antes de anunciar")
@@ -2864,6 +2867,132 @@ test("anunciar no pregunta: ni con varias unidades ni con precios viejos", funct
     end)
     scan.time, ES.Scanner.Start = when, start
     if not ok then error(err, 0) end
+  end)
+end, { state = "scan" })
+
+-- Discord 25-12 (Elementals Deck a ~70g valiendo 360g, con un clic): se pregunta SOLO si queda
+-- muy por debajo de lo que vale o si no se pudo comparar y vale mucho (confirm-cheap-post). Con el
+-- aviso de la fila (one-post-flow; los cuatro sitios, en posting.lua), hasta la AH de verdad
+local function CheapCase(c, fn)
+  local M, Earn = ES.Market, ES.Earn
+  local scan = ES.db.scans[ES:RealmKey()]
+  local saved = { M.ReferencePrice, M.UsualPrice, M.AuctionatorPrice, scan.items[POST_ITEM] }
+  M.ReferencePrice = function() return c.usual end
+  M.UsualPrice = function() return c.usual end
+  M.AuctionatorPrice = function() return c.auctionator end
+  scan.items[POST_ITEM] = c.scan and { minUnit = c.scan } or nil
+  Earn.ClearLive()
+  ES.AuctionSell.ResetAutoCheck() -- (otra visita a la AH: sin lo elegido en la anterior)
+  if c.live ~= nil then Earn.SetLive(POST_ITEM, c.live) end
+  local ok, err = pcall(PostingAH, c.ah or {}, fn)
+  Earn.ClearLive()
+  M.ReferencePrice, M.UsualPrice, M.AuctionatorPrice, scan.items[POST_ITEM] = saved[1], saved[2], saved[3], saved[4]
+  if not ok then error(err, 0) end
+end
+local function Offered(id)
+  local kind, text, why = ES.AuctionSell.Notice("panel", id or POST_ITEM)
+  return kind == "offer" and { text = tostring(text), why = why } or nil
+end
+local G = 10000
+local CHEAP_CASES = {
+  { "suelto a 76g, lo habitual 360g", { live = 76 * G, usual = 360 * G }, 360 * G, 1, true },
+  { "suelto a 76g, 360g en Auctionator y 61g de habitual", { live = 76 * G, usual = 61 * G, auctionator = 360 * G }, 76 * G, 1, true },
+  { "sin habitual ni Auctionator, 360g en el escaneo", { live = 76 * G, scan = 360 * G }, 360 * G, 1, true },
+  { "la AH no contesta, 76g", {}, 76 * G, 1, true },
+  { "nadie más lo vende, 76g", { live = false }, 76 * G, 1, true },
+  { "a su precio", { live = 350 * G, usual = 360 * G }, 360 * G, 1, false },
+  { "justo en dos tercios", { live = 240 * G, usual = 360 * G, scan = 240 * G }, 240 * G, 1, false },
+  { "algo por encima de lo habitual", { live = 80 * G, usual = 61 * G }, 76 * G, 1, false },
+  { "seis veces lo habitual", { live = 360 * G, usual = 61 * G }, 76 * G, 1, true },
+  { "un material que baja unos cobres", { live = 100, usual = 300, ah = { commodity = true } }, 300, 5, false },
+  { "sin comparar, pero vale poco", { live = false }, 2 * G, 5, false },
+}
+
+test("anunciar demasiado barato o caro: otro clic solo si se sale de lo normal o no se pudo comparar", function()
+  for _, c in ipairs(CHEAP_CASES) do
+    local name, case, unit, n, ask = c[1], c[2], c[3], c[4], c[5]
+    CheapCase(case, function(ah)
+      local price = type(case.live) == "number" and case.live or unit
+      local function Click() ES.AuctionSell.Post(POST_ITEM, n, price, 24, nil, nil, "panel") end
+      Click()
+      local d = Offered()
+      if not ask then
+        expect(not d, "%s: pide otro clic sin hacer falta", name)
+        expect_eq(#ah.calls, 1, name .. ": anuncios con un clic")
+        return
+      end
+      if not expect(d, "%s: anuncia con un clic", name) then return end
+      expect(d.text:find(ES.MoneyExact(price), 1, true) and d.why, "%s: no dice a cuánto o por qué: %s", name, d.text)
+      Click()
+      expect_eq(#ah.calls, 0, name .. ": un doble clic anuncia")
+      NOW = NOW + 1
+      Click()
+      expect_eq(#ah.calls, 1, name .. ": el segundo clic no anuncia")
+      if ah.calls[1] then expect_eq(ah.calls[1][6], price, name .. ": precio anunciado") end
+    end)
+  end
+end, { state = "scan" })
+
+test("ha bajado desde el escaneo: otro clic; aceptado, no se repite en esa visita al mismo precio", function()
+  local Sell = ES.AuctionSell
+  local function Click(price) Sell.Post(POST_ITEM, 1, price, 24, nil, nil, "panel") end
+  -- (la fila ya enseña el precio de ahora: aun así se dice, que es menos de lo que esperabas)
+  CheapCase({ live = 146033, usual = 182530, scan = 182530 }, function(ah)
+    Click(146033)
+    local d = expect(Offered(), "14g 60s contando con 18g 25s: no avisa")
+    if not d then return end
+    expect_eq(d.why, ES.L["ha bajado"], "el motivo")
+    NOW = NOW + 1
+    Click(146033)
+    expect_eq(ah.calls[1] and ah.calls[1][6], 146033, "al cobre")
+    ES.Ledger.pendingPost = nil
+    Click(146033)
+    expect_eq(#ah.calls, 2, "vuelve a avisar de lo mismo")
+    -- Si el precio cambia, o en la visita siguiente, avisa
+    ES.Ledger.pendingPost = nil
+    ES.Earn.SetLive(POST_ITEM, 140000)
+    Click(140000)
+    expect(Offered(), "con otro precio no avisa")
+    ES.Earn.SetLive(POST_ITEM, 146033)
+    Sell.ResetAutoCheck()
+    Click(146033)
+    expect(Offered(), "en otra visita no avisa")
+  end)
+  -- Por unos cobres, o si baja menos del 5 %, iguala con un clic
+  for _, c in ipairs({ { live = 80, usual = 100, scan = 100 }, { live = 96 * G, usual = 100 * G, scan = 100 * G } }) do
+    CheapCase(c, function(ah)
+      Click(c.live)
+      expect(not Offered(), "a %d: avisa sin hacer falta", c.live)
+      expect_eq(#ah.calls, 1, "anuncios a " .. c.live)
+    end)
+  end
+end, { state = "scan" })
+
+test("muy barato: avisa siempre, aunque ya lo aceptaras", function()
+  CheapCase({ live = 76 * G, usual = 360 * G }, function(ah)
+    for i = 1, 2 do
+      ES.AuctionSell.Post(POST_ITEM, 1, 76 * G, 24, nil, nil, "panel")
+      local d = expect(Offered(), "la vez %d no avisa", i)
+      if not d then return end
+      expect_eq(d.why, ES.L["muy barato"], "el motivo")
+      NOW = NOW + 1
+      ES.AuctionSell.Post(POST_ITEM, 1, 76 * G, 24, nil, nil, "panel")
+      expect_eq(#ah.calls, i, "anuncios")
+      ES.Ledger.pendingPost = nil
+    end
+  end)
+end, { state = "scan" })
+
+test("si la AH pide confirmar después del aviso, su pregunta sale y se queda", function()
+  CheapCase({ live = 76 * G, usual = 360 * G, ah = { needs = true } }, function(ah)
+    ES.AuctionSell.Post(POST_ITEM, 1, 76 * G, 24, nil, nil, "panel")
+    NOW = NOW + 1
+    ES.AuctionSell.Post(POST_ITEM, 1, 76 * G, 24, nil, nil, "panel")
+    local d = ES.ConfirmFrame()
+    if not expect(d and d._shown and d.pending, "la pregunta de la AH no sale") then return end
+    d.ok:GetScript("OnClick")(d.ok)
+    expect_eq(ah.calls[2] and ah.calls[2][1], "ConfirmPostItem", "lo que hace el «Sí»")
+    expect(not d._shown, "la pregunta sigue abierta")
   end)
 end, { state = "scan" })
 
@@ -3186,9 +3315,14 @@ test("precios de la comunidad: más nuevos que tu escaneo, mandan (sin guardarse
   expect(text:find(ES.L["escaneo de otro jugador"], 1, true), "la cabecera no dice que es de otro jugador: %s", text)
 end, { state = "scan" })
 
-test("precios de la comunidad: con tu escaneo de hace menos de 1 h más, el tuyo", function()
-  CommunityPrices(1800)
-  expect(ES:CurrentScan() == ES.db.scans[ES:RealmKey()], "no es tu escaneo")
+-- (app-prices-everywhere, Bruno 25-12: antes tenía que ser al menos 1 h más nuevo)
+test("precios de la comunidad: manda el escaneo más reciente, aunque sea por 1 min", function()
+  CommunityPrices(60)
+  expect(ES:CurrentScan().community, "1 min más nuevo y no manda el de la comunidad")
+  CommunityPrices(0)
+  expect(ES:CurrentScan() == ES.db.scans[ES:RealmKey()], "a la misma hora (el tuyo, subido por la app): no es tu escaneo")
+  CommunityPrices(-60)
+  expect(ES:CurrentScan() == ES.db.scans[ES:RealmKey()], "el tuyo es más nuevo y no manda")
 end, { state = "scan" })
 
 test("precios de la comunidad: sin escaneo tuyo, el de la comunidad; otra Casa de Subastas, nada", function()
@@ -3275,11 +3409,11 @@ test("precios de la comunidad: de más de 72 h no se usan; de 2 h sí", function
   expect_eq(ES.CommunityPrices.MAX_AGE, 72 * 3600, "edad máxima")
 end, { state = "empty" })
 
-test("precios de la comunidad: el tuyo 30 min más viejo que el de la comunidad, el tuyo; comunidad vieja, el tuyo", function()
+test("precios de la comunidad: el tuyo 30 min más viejo que el de la comunidad, el de la comunidad; comunidad vieja, el tuyo", function()
   local own = ES.db.scans[ES:RealmKey()]
   own.time = time() - 3 * 3600
   CommunityAt(own.time + 1800)
-  expect(ES:CurrentScan() == own, "30 min más nuevo no basta: el tuyo")
+  expect(ES:CurrentScan().community, "30 min más nuevo: el de la comunidad")
   own.time = time() - 100 * 3600
   CommunityAt(time() - 80 * 3600)
   expect(ES:CurrentScan() == own, "la de la comunidad tiene más de 72 h: tu escaneo viejo")
@@ -3972,9 +4106,6 @@ test("precios viejos: 6 h fijas, el botón de la AH escanea según la edad de lo
   expect(CP.AgeColor(100 * 60) ~= "|cff40ff40", "100 min con la opción en 90 sale en verde")
   expect_eq(CP.MinutesText(90), string.format(L["%d h %d min"], 1, 30), "90 min")
   expect_eq(CP.MinutesText(45), string.format(L["%d min"], 45), "45 min")
-  -- Qué precios se usan no cambia: la app solo manda si es al menos 1 h más nueva
-  ES.CommunityPrices.STALE_MINUTES = 15
-  expect_eq(CP.MIN_LEAD, 3600, "MIN_LEAD")
 end, { state = "empty" })
 
 test("Auctionator con el escaneo automático sin su configuración o con error: como si no lo tuviera", function()

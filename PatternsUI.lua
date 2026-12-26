@@ -15,6 +15,7 @@ function ES:CreatePatternsPage(page)
   scroll:SetScrollChild(page.content)
   page.scroll = scroll
   page.cards = {}
+  page.fit = ES.UI.LayoutCards
   page:SetScript("OnShow", function() ES:RenderPatterns() end)
   self.patternsPage = page
 end
@@ -28,6 +29,7 @@ function ES:CreatePatternPage(page, profKey)
   ES:CreateCollectionView(frame, profKey)
   frame:Show() -- se refresca al mostrarse la página (OnShow de la vista)
   page.collectionFrame = frame
+  page.fit = function() if frame.data then ES:RenderCollectionDetail(frame) end end -- (la lista no se ensancha; la ficha, sí)
   self.patternPages = self.patternPages or {}
   self.patternPages[#self.patternPages + 1] = page
 end

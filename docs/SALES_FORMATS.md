@@ -30,6 +30,7 @@ CraftersJournalDB.sales = {
 
 - `t`: segundos Unix. En lo del correo, cuando llegó el correo: los de la subasta duran 30 días, así que es ahora − (30 − días que le quedan). Nunca en el futuro.
 - Sin nombres de compradores ni vendedores.
-- Se guardan 130 días y 2000 líneas por día como mucho.
-- Tope por personaje: 30.000 líneas. Pasado, se quitan los días más viejos **enteros** (nunca se recorta un día, para que la app no suba un día recortado encima del completo del servidor) y nunca los de los últimos 14 días.
+- Línea a línea se guardan 130 días y 2000 líneas por día. Después (o lo que pase de 2000 en un día) se suma en `chars[..].old["AAAA-MM-DD"]` y **no se borra** (gold-history-forever, 0.80.10): filas separadas por `;`, campos por `,`: tipo, objeto, unidades, cobre (unidades × precio), comisión, líneas. Ejemplo: `"sale,2589,40,2000,100,2;post,2589,60,3300,0,3"`.
+- Un día está entero en `days` o en `old` (salvo lo que pase de 2000 líneas). Lo que llega tarde a un día ya sumado va a `old`: la app no vuelve a subir ese día a medias.
+- Topes: 30.000 líneas por personaje y 60.000 en la cuenta. Pasados, se suman en `old` los días más viejos **enteros** (nunca se recorta un día, para que la app no suba un día recortado encima del completo del servidor) y nunca los de los últimos 14 días.
 - Vendedor: si cambian varias cosas a la vez sin cuadrar con el dinero (recompra, fichas, tirar algo), no se apunta.

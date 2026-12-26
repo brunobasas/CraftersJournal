@@ -28,6 +28,9 @@ local L = ES.L
 -- capturas de tools/whatsnew/shots/) y se pasan a TGA con tools/gen_whatsnew_images.py
 -- <nombres> (que imprime w y h). Las de la 0.66.0 (Inversiones y Pestañas) se quitaron
 -- del addon (12 MB); sus PNG siguen en tools/whatsnew/. La 0.79.0 lleva 5 (Bruno 19-12)
+-- `solo = true` (en la versión, no en la novedad): la ventana enseña solo lo de esa versión,
+-- aunque te saltaras otras, y es pequeña, del alto de sus filas (whatsnew-0-80-10, Bruno
+-- 25-12: «pequeño, que si no luego no se entiende»). Para una o dos novedades sin imagen
 -- `choice`: la clave de una opción de varias casillas de ES.OPTIONS (kind = "radio",
 -- Options.lua) para elegirla ahí mismo. Una novedad con elección es lo único que sale en
 -- la ventana (ver WhatsNewItems): una diapositiva pequeña con su título y, debajo, una
@@ -41,6 +44,18 @@ ES.APP_HINT = { icon = "Interface\\Icons\\INV_Misc_Spyglass_03", top = true, tit
   text = "Con la app de Crafter's Journal (gratis, para Windows), el addon usa el último escaneo de tu Casa de Subastas que haya subido cualquier jugador: si es reciente, no tienes que escanear tú. El aviso bajo Escanear te da el enlace.",
   image = { file = SHOTS .. "App", w = 1531, h = 1024 } }
 ES.WHATS_NEW = {
+  {
+    version = "0.80.10", solo = true,
+    items = {
+      { icon = "Interface\\Icons\\INV_Misc_Note_01", title = "Añade cualquier objeto a la lista de compra",
+        text = "Escribe su nombre en la casilla de la Lista de compra, aunque no sea de ninguna receta." },
+      { icon = "Interface\\Icons\\INV_Misc_Coin_02", title = "Vender en la subasta, sin sustos",
+        text = "Precio normal: un clic y listo. Si ha cambiado o es raro, la fila te lo dice y espera otro clic." },
+      -- (los dos gestos, contados como en el globo de la esquina: ES:RefreshStretchTip)
+      { icon = "Interface\\Icons\\INV_Misc_Spyglass_02", title = "Cambia el ancho y el alto de la ventana",
+        text = "Arrastra la esquina de abajo a la derecha: caben más cosas, con la misma letra.\nMayús + arrastrar: se amplía todo, también la letra." },
+    },
+  },
   {
     version = "0.80.6",
     items = {
@@ -319,6 +334,7 @@ end
 -- página de filas, `{ rows = { novedades } }`, con el mismo orden y tope. `plain`: sin
 -- páginas aunque haya imágenes (la bienvenida, con su cabecera)
 function ES.WhatsNewItems(notes, plain)
+  if notes and notes[1] and notes[1].solo then notes = { notes[1] } end
   local items, withImage = {}, false
   for _, v in ipairs(notes or {}) do
     for _, it in ipairs(v.items) do
@@ -363,7 +379,9 @@ local frame
 -- Medidas de la lista: arriba la cabecera (30 + 70 + 8), abajo el pie (52), y 10 de
 -- margen del scroll arriba y abajo
 -- (choice: la diapositiva de una novedad con elección, más pequeña que la lista)
-local SIZES = { rows = { w = 540, h = 500 }, pages = { w = 900, h = 660 }, choice = { w = 520, h = 330 } }
+local SIZES = { rows = { w = 540, h = 500 }, pages = { w = 900, h = 660 }, choice = { w = 520, h = 330 },
+  -- (la de una versión `solo`: h es el alto máximo; ShowWhatsNew la deja en lo que ocupan sus filas)
+  solo = { w = 440, h = 500 } }
 for _, s in pairs(SIZES) do
   s.content = s.w - 28 - 24
   s.visible = s.h - 108 - 52 - 20
@@ -601,7 +619,12 @@ local function CreateWindow()
   f.never:SetPoint("BOTTOMLEFT", 16, 17)
   f.neverLabel = UI.Label(f, "", "GameFontHighlightSmall")
   f.neverLabel:SetPoint("LEFT", f.never, "RIGHT", 2, 1)
+  -- (el globo de la esquina de la ventana principal espera a que esta se cierre)
+  f:SetScript("OnShow", function() ES:RefreshStretchTip() end)
   f:SetScript("OnHide", function()
+    -- (un momento después: Escape cierra también la principal, justo detrás de esta, y el globo
+    -- saldría y se daría por visto sin haberse visto)
+    C_Timer.After(0, function() ES:RefreshStretchTip() end)
     -- Suelta la imagen (6 MB de textura): el juego la libera en vez de guardarla
     -- hasta que la necesite otra cosa. Al volver a abrir, ShowPage la pone otra vez
     page.tex:SetTexture(nil)
@@ -781,16 +804,25 @@ function ES:ShowWhatsNew(notes, dev, welcome)
   f.page:Hide()
   f.head:Show()
   f.list:Show()
-  local S = SIZES.rows
+  local solo = notes[1].solo
+  local S = solo and SIZES.solo or SIZES.rows
   f.size = S -- (para las pruebas)
   f:SetSize(S.w, S.h)
-  f.ok:SetPoint("BOTTOM", 0, 16)
-  f.devTag:SetPoint("BOTTOMRIGHT", -18, 22)
+  if solo then
+    -- (estrecha: el botón a la derecha, que en el centro pisa «No volver a mostrar»)
+    f.sub:SetText("Crafter's Journal " .. notes[1].version)
+    f.ok:SetPoint("BOTTOMRIGHT", -16, 16)
+    f.devTag:SetPoint("TOPLEFT", 16, -12)
+  else
+    f.ok:SetPoint("BOTTOM", 0, 16)
+    f.devTag:SetPoint("BOTTOMRIGHT", -18, 22)
+  end
   f.ok:SetText(L["¡Entendido!"])
   -- Una sola lista, sin cabeceras de versión: si te saltaste versiones, lo de todas
   -- junto, de la más nueva a la más antigua y como mucho MAX_ITEMS (antes una
   -- sección por versión, una tras otra: salía muy larga), las destacadas primero
   FillRows(f, items, S.content)
+  if solo then f:SetHeight(math.min(S.h, S.h - S.visible + f.content:GetHeight())) end
   f:Show()
 end
 

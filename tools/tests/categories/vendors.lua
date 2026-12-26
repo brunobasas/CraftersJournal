@@ -651,3 +651,74 @@ test("Dalaran es de la Alianza: ninguna ruta 1-300 de la Horda compra recetas a 
   expect(seen > 0, "las rutas de la Horda no compran ninguna receta al vendedor: la prueba no prueba nada")
   expect(#bad == 0, "la Horda compra recetas a vendedores que no la atienden:\n    %s", table.concat(bad, "\n    "))
 end, { boot = false })
+
+-- openspec route-real-vendor-price (Discord, riverjack 22-12): Heavy Silken Thread a 16s 20c en
+-- el vendedor (20s de base, con descuento) y la ruta mandaba a la AH a 17s 50c
+test("ruta empezada: lo que el vendedor cobra más barato que la AH se compra al vendedor", function()
+  local THREAD = 8343
+  local items = ES.db.scans[ES:RealmKey()].items
+  local function SetAH(p) items[THREAD] = { listings = 9, quantity = 5000, minUnit = p, avgUnit = p, median = p, sellers = 5, topShare = 0.2, ladder = { p, 5000 } } end
+  SetAH(1750)
+  -- (solo las recetas que gastan el hilo, sabidas: la ruta tiene que pedirlo)
+  for id, r in pairs(ES.Data.Tailoring.recipes) do
+    local uses = false
+    for _, rq in ipairs(r.r or {}) do if rq[1] == THREAD then uses = true end end
+    if uses then KNOWN_SPELLS[id] = true else ES.Data.Tailoring.recipes[id] = nil end
+  end
+  ES.db.prof.Tailoring = ES.db.prof.Tailoring or {}
+  ES.db.prof.Tailoring.byPhase = false
+  StartRoute("Tailoring", 221, 240)
+  local plan = LearnRouteRecipes("Tailoring")
+  local total = plan.shopping[1].total
+  local function Where(source, unit, what)
+    local inList, inRows
+    for _, s in ipairs(ES.Shopping.Status().lists) do
+      for _, e in ipairs(s.items) do if e.it.itemID == THREAD then inList = e end end
+    end
+    for _, l in ipairs(ES:RouteLines("Tailoring", { buy = true }) or {}) do
+      for _, it in ipairs(l.buyItems or {}) do if it.itemID == THREAD then inRows = { l.buyRow, it.unit } end end
+    end
+    expect_eq(expect(inList, "%s: el hilo no está en la lista", what).it.source, source, what .. ": lista")
+    expect_near(inList.unit, unit, 0.01, what .. ": precio de la lista")
+    expect_eq(expect(inRows, "%s: el asistente no pide el hilo", what)[1], source, what .. ": asistente")
+    expect_near(inRows[2], unit, 0.01, what .. ": precio del asistente")
+  end
+  local function Visit(price, avail)
+    OpenMerchant({ { item = THREAD, price = price, avail = avail } })
+    CloseMerchant()
+  end
+  Where("ah", 1750, "sin ver ningún vendedor")
+  Visit(2000)
+  Where("ah", 1750, "vendedor sin descuento")
+  Visit(1620, 2)
+  Where("ah", 1750, "existencias limitadas")
+  Visit(1620)
+  Where("vendor", 1620, "vendedor con descuento")
+  expect_eq(ES:LockedPlan("Tailoring").shopping[1].total, total, "el total de la ruta no cambia")
+  -- Un escaneo más nuevo con la AH por debajo del vendedor: otra vez la AH
+  ES.db.scans[ES:RealmKey()].time = NOW + 60
+  SetAH(1200)
+  expect_eq(ES.Planner.BuySource(plan, THREAD).source, "ah", "AH más barata en un escaneo nuevo")
+end, { state = "scan" })
+
+-- openspec shopping-any-item: un objeto suelto de la lista lo compra la ventana del
+-- vendedor que lo tiene, aunque no sea un material de los datos, y no se propone venderlo
+test("objeto suelto de la lista: sale en su vendedor y no se propone vender lo comprado", function()
+  local ITEM = 6529 -- (Shiny Bauble: sin receta)
+  ES.Shopping.AddItem(ITEM, 3)
+  local L = ES.Ledger
+  local saved = { GetMerchantNumItems, L.MerchantItemID, L.MerchantInfo }
+  GetMerchantNumItems = function() return 1 end
+  L.MerchantItemID = function() return ITEM end
+  L.MerchantInfo = function() return 50, 1, -1, true end
+  local list = ES.VendorShop:List()
+  GetMerchantNumItems, L.MerchantItemID, L.MerchantInfo = unpack(saved)
+  expect_eq(#list, 1, "filas del vendedor")
+  expect_eq(list[1].qty, 3, "cuántos compra")
+  BAGS[ITEM] = 4
+  ITEM_INFO[ITEM] = { name = "Shiny Bauble", sell = 12 }
+  for _, e in ipairs(ES.Inventory:List()) do
+    if e.itemID == ITEM then expect_eq(e.keep, 3, "se guardan los de la lista") return end
+  end
+  expect(false, "no está en el inventario")
+end, { state = "scan" })

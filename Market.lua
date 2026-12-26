@@ -24,6 +24,7 @@ local PRICE_STUCK_DAYS = 1
 local SUPPLY_AGE = 20 * HOUR    -- comparar con la foto de hace ~1 día
 local SUPPLY_GROWTH = 0.5       -- +50% de unidades a la venta
 local SUPPLY_MIN_UNITS = 10     -- y al menos 10 unidades más
+local SUPPLY_MAX_AGE = 3 * DAY  -- una foto más vieja no dice que haya más oferta «cada día» (Bruno 25-12: 5 días sin escanear)
 local WALL_BAND = 1.05          -- "en el precio mínimo": hasta un 5% por encima
 -- (sale de ES.db.track, que guarda solo hasta History.STUCK_BAND sobre el mínimo: no
 -- puede ser mayor que eso; lo comprueba una prueba)
@@ -90,7 +91,10 @@ local function Stamp()
   local history = ES.History:Entries()
   local track = ES.db.track and ES.db.track[key]
   local last = history[#history]
-  return key .. ":" .. (#history) .. ":" .. (last and last.time or 0) .. ":" .. (track and track.time or 0), history, track
+  local _, app = nil, nil
+  if ES.CommunityPrices then _, app = ES.CommunityPrices.HistoryText(key) end
+  return key .. ":" .. (#history) .. ":" .. (last and last.time or 0) .. ":" .. (track and track.time or 0)
+    .. (app and ":" .. app or ""), history, track
 end
 
 -- `pause()` se llama cada poco: en segundo plano cede el fotograma si se pasa del presupuesto
@@ -98,10 +102,15 @@ end
 -- cantidad, ... de más antiguo a más nuevo): mediana de los mínimos de cada día de los
 -- últimos REF_DAYS días con escaneo, sin las últimas REF_GAP horas. Devuelve referencia,
 -- nº de días usados y hace cuántos días es el más reciente, o nil
+-- appDays (openspec earn-fresh-usual-price): { día, precio, ... } del historial de 7 días que escribe
+-- la app para tu Casa de Subastas; cubre los días que no escaneaste. Sin él, con 5 días sin
+-- escanear «lo habitual» era de hace una semana y el lote dejaba fuera recetas buenas (Bruno
+-- 25-12). El día que sí escaneaste, mandan los tuyos. now: la hora de los precios de ahora
+-- (los de la app pueden ser más nuevos que tu último escaneo)
 local REF_DAYS, REF_GAP = 3, 6 * HOUR
-local function ComputeReference(list)
-  if #list < 6 then return nil end -- (menos de 2 puntos)
-  local last = list[#list - 2]
+local function ComputeReference(list, appDays, now)
+  if #list < 6 and not appDays then return nil end -- (menos de 2 puntos)
+  local last = math.max(list[#list - 2] or 0, now or 0)
   local byDay = {}
   for i = 1, #list, 3 do
     local t, min = list[i], list[i + 1]
@@ -109,6 +118,12 @@ local function ComputeReference(list)
       local day = math.floor(t / DAY)
       if not byDay[day] or min < byDay[day] then byDay[day] = min end
     end
+  end
+  for i = 1, #(appDays or {}), 2 do
+    local day = appDays[i]
+    -- (el precio de un día vale como el de su mediodía)
+    local t = day * DAY + 12 * HOUR
+    if not byDay[day] and t <= last - REF_GAP and last - t < WINDOW then byDay[day] = appDays[i + 1] end
   end
   local days = {}
   for day in pairs(byDay) do days[#days + 1] = day end
@@ -167,6 +182,27 @@ local function Build(stamp, history, track, pause)
       end
     end
   end
+  -- Los días de la app (CommunityPrices.HistoryText): solo para la referencia
+  local appDays, refNow = {}, nil
+  local CP = ES.CommunityPrices
+  local text = CP and CP.HistoryText(ES:RealmKey())
+  if text then
+    local scan = ES:CurrentScan()
+    refNow = scan and tonumber(scan.time) or nil
+    for id, days in text:gmatch(";(%d+)=([%d:,]+)") do
+      id = tonumber(id)
+      if points[id] or ES.History:IsTracked(id) then
+        local list = {}
+        for day, price in days:gmatch("(%d+):(%d+)") do
+          day, price = tonumber(day), tonumber(price)
+          if price > 0 then list[#list + 1] = day list[#list + 1] = price end
+        end
+        if list[1] then appDays[id] = list end
+      end
+      n = n + 1
+      if n % 64 == 0 then pause() end
+    end
+  end
   -- Lo que depende del último punto de cada objeto (precio clavado, más oferta, referencia)
   for id, list in pairs(points) do
     local it = Item(id)
@@ -182,15 +218,26 @@ local function Build(stamp, history, track, pause)
     it[I_LAST_Q] = lastQ
     if lastQ then
       for i = li - 3, 1, -3 do
+        if lastT - list[i] > SUPPLY_MAX_AGE then break end
         if list[i + 2] and lastT - list[i] >= SUPPLY_AGE then
           it[I_OLD_Q], it[I_OLD_T] = list[i + 2], list[i]
           break
         end
       end
     end
-    local ref, days, ago = ComputeReference(list)
+    local ref, days, ago = ComputeReference(list, appDays[id], refNow)
     if ref then it[I_REF], it[I_REF_N], it[I_REF_AGO] = ref, days, ago end
-    points[id] = nil
+    points[id], appDays[id] = nil, nil
+    n = n + 1
+    if n % 64 == 0 then pause() end
+  end
+  -- (los que solo tiene la app: sin escaneos tuyos también se sabe lo habitual)
+  for id, list in pairs(appDays) do
+    local ref, days, ago = ComputeReference({}, list, refNow)
+    if ref then
+      local it = Item(id)
+      it[I_REF], it[I_REF_N], it[I_REF_AGO] = ref, days, ago
+    end
     n = n + 1
     if n % 64 == 0 then pause() end
   end
@@ -264,17 +311,19 @@ end
 -- Las tres partes de la firma la última vez que coincidió con la del índice en uso:
 -- iguales, la firma es la misma y no hace falta montar la cadena (un cálculo de ruta
 -- pide el índice cientos de miles de veces). Lo mismo que Stamp, sin la cadena
-local seenFor, seenKey, seenN, seenLast, seenTrack
+local seenFor, seenKey, seenN, seenLast, seenTrack, seenApp
 function Market:Index()
   local key = ES:RealmKey()
   local history = ES.History:Entries()
   local track = ES.db.track and ES.db.track[key]
   local last = history[#history]
   local n, lastTime, trackTime = #history, last and last.time or 0, track and track.time or 0
-  if cache and seenFor == cache and key == seenKey and n == seenN and lastTime == seenLast and trackTime == seenTrack then return cache end
-  local stamp = key .. ":" .. n .. ":" .. lastTime .. ":" .. trackTime
+  local app = rawget(_G, "CraftersJournalPrices")
+  if cache and seenFor == cache and key == seenKey and n == seenN and lastTime == seenLast and trackTime == seenTrack
+    and app == seenApp then return cache end
+  local stamp = Stamp()
   if cache and cache.stamp == stamp then
-    seenFor, seenKey, seenN, seenLast, seenTrack = cache, key, n, lastTime, trackTime
+    seenFor, seenKey, seenN, seenLast, seenTrack, seenApp = cache, key, n, lastTime, trackTime, app
     return cache
   end
   if not (debugprofilestop and C_Timer and coroutine) then
@@ -650,24 +699,39 @@ function Market.AddonPricesAvailable()
   return TSM_API ~= nil and TSM_API.GetCustomPriceValue ~= nil
 end
 
--- { price, source = "Auctionator" | "TSM", age (días, si se sabe) } o nil
+-- Precio de Auctionator y su edad en días (si se sabe), o nil: sin él, en modo Crafter's
+-- Journal (ES.Scanner.UsesAuctionator) o con más de ADDON_PRICE_MAX_DAYS días
+function Market:AuctionatorPrice(itemID)
+  local atr = ES.Scanner.UsesAuctionator() and Auctionator and Auctionator.API and Auctionator.API.v1
+  if not (atr and atr.GetAuctionPriceByItemID) then return nil end
+  local ok, price = pcall(atr.GetAuctionPriceByItemID, CALLER, itemID)
+  if not (ok and type(price) == "number" and price > 0) then return nil end
+  local age
+  if atr.GetAuctionAgeByItemID then
+    local okAge, days = pcall(atr.GetAuctionAgeByItemID, CALLER, itemID)
+    if okAge and type(days) == "number" then age = days end
+  end
+  if age and age > ADDON_PRICE_MAX_DAYS then return nil end
+  return price, age
+end
+
+-- { price, source = "community" | "Auctionator" | "TSM", age (días, si se sabe) } o nil.
+-- "community" (app-prices-everywhere): el último día del historial de la app, salvo que
+-- Auctionator lo haya visto después
 function Market:AddonPrice(itemID)
   if not itemID then return nil end
-  -- (en modo Crafter's Journal, nada de Auctionator: ES.Scanner.UsesAuctionator)
-  local atr = ES.Scanner.UsesAuctionator() and Auctionator and Auctionator.API and Auctionator.API.v1
-  if atr and atr.GetAuctionPriceByItemID then
-    local ok, price = pcall(atr.GetAuctionPriceByItemID, CALLER, itemID)
-    if ok and type(price) == "number" and price > 0 then
-      local age
-      if atr.GetAuctionAgeByItemID then
-        local okAge, days = pcall(atr.GetAuctionAgeByItemID, CALLER, itemID)
-        if okAge and type(days) == "number" then age = days end
-      end
-      if not age or age <= ADDON_PRICE_MAX_DAYS then
-        return { price = price, source = "Auctionator", age = age }
-      end
-    end
+  local app
+  local days = ES.CommunityPrices and ES.CommunityPrices.HistoryDays(itemID)
+  local last = days and days[#days]
+  if last then
+    local age = math.max(0, ES.Invest.Day() - last.day)
+    if age <= ADDON_PRICE_MAX_DAYS then app = { price = last.price, source = "community", age = age } end
   end
+  local price, age = self:AuctionatorPrice(itemID)
+  if price and (not app or (age and age < app.age)) then
+    return { price = price, source = "Auctionator", age = age }
+  end
+  if app then return app end
   if TSM_API and TSM_API.GetCustomPriceValue then
     local ok, price = pcall(TSM_API.GetCustomPriceValue, "DBMinBuyout", "i:" .. itemID)
     if ok and type(price) == "number" and price > 0 then

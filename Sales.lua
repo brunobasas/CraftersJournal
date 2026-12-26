@@ -26,13 +26,16 @@ local Sales = {}
 ES.Sales = Sales
 
 Sales.VERSION = 1
-Sales.KEEP_DAYS = 130       -- días que se guardan (la app ya los subió)
+-- (gold-history-forever, Bruno 26-12: «que no se borre») Las líneas, una a una, duran esto; después se
+-- suman por día y objeto en c.old (Archive.lua) y no se borran
+Sales.KEEP_DAYS = 130       -- días con sus líneas (la app ya los subió)
 Sales.MAX_DAY_LINES = 2000  -- líneas por día como mucho (como el servidor)
--- Tope del personaje (Bruno 24-12, rendimiento): con más líneas, fuera los días más viejos ENTEROS,
+-- Tope del personaje (Bruno 24-12, rendimiento): con más líneas, a c.old los días más viejos ENTEROS,
 -- nunca los de los últimos SAFE_DAYS. Un día se quita entero y nunca se recorta: la app sube día a
 -- día lo que cambió (app/core/src/sales.rs, day_print), y un día recortado se subiría encima del
 -- completo del servidor; uno que ya no está, no se toca allí
 Sales.MAX_CHAR_LINES = 30000
+Sales.MAX_ALL_LINES = 60000 -- y el de toda la cuenta (el límite del juego al cargar, ver Archive.lua)
 Sales.SAFE_DAYS = 14
 Sales.MAIL_DAYS = 30        -- lo que dura un correo de la subasta
 Sales.PAIR_WAIT = 3         -- s que se espera al dinero tras cambiar las bolsas con el vendedor (o al revés)
@@ -61,39 +64,79 @@ end
 local TYPES = { sale = true, buy = true, expire = true, cancel = true, post = true, vsale = true, vbuy = true }
 Sales.TYPES = TYPES
 
--- Quita los días viejos y lo que no tiene la forma
-function Sales.Prune(now)
+-- Quita lo que no tiene la forma. Por viejo no se quita nada (gold-history-forever)
+function Sales.Prune()
   local root = Sales.Root()
   if not root then return end
-  local cutoff = Sales.Day((now or time()) - Sales.KEEP_DAYS * 86400)
   for key, c in pairs(root.chars) do
+    local old = type(c) == "table" and type(c.old) == "table" and next(c.old) and c.old
+    if type(c) == "table" and not old then c.old = nil end
+    if old and type(c.days) ~= "table" then c.days = {} end
     if type(key) ~= "string" or type(c) ~= "table" or type(c.days) ~= "table" then
       root.chars[key] = nil
     else
-      local any = false
       for d, lines in pairs(c.days) do
-        if type(d) == "string" and d:match("^%d%d%d%d%-%d%d%-%d%d$") and type(lines) == "table" and (not cutoff or d >= cutoff) then
-          any = true
-        else
-          c.days[d] = nil
-        end
+        if not (type(d) == "string" and d:match("^%d%d%d%d%-%d%d%-%d%d$") and type(lines) == "table") then c.days[d] = nil end
       end
-      if not any then root.chars[key] = nil end
+      if not next(c.days) and not old then root.chars[key] = nil end
     end
   end
-  local safe = Sales.Day((now or time()) - Sales.SAFE_DAYS * 86400)
-  for _, c in pairs(root.chars) do
-    local total, days = 0, {}
-    for d, lines in pairs(c.days) do
-      total = total + #lines
-      days[#days + 1] = d
+end
+
+-- Las líneas de un día, a su suma (c.old, Archive.lua). Claves de una fila: tipo y objeto; sumas: unidades,
+-- cobre (unidades × precio), comisión y líneas
+Sales.OLD_KEYS, Sales.OLD_SUMS = 2, 4
+local function AddOld(c, day, lines)
+  local adds = {}
+  for _, l in ipairs(lines) do
+    if type(l) == "table" and TYPES[l[2]] and type(l[3]) == "number" then
+      local units = tonumber(l[4]) or 0
+      adds[#adds + 1] = { ES.Archive.Key(l[2], l[3]), units, units * (tonumber(l[5]) or 0), l[6], 1 }
     end
-    if total > Sales.MAX_CHAR_LINES then
-      table.sort(days)
-      for _, d in ipairs(days) do
-        if total <= Sales.MAX_CHAR_LINES or not safe or d >= safe then break end
-        total = total - #c.days[d]
-        c.days[d] = nil
+  end
+  local old = type(c.old) == "table" and c.old or {}
+  local text = ES.Archive.Merge(old[day], Sales.OLD_KEYS, Sales.OLD_SUMS, adds)
+  if text ~= "" then old[day], c.old = text, old end
+end
+
+-- Un paso: el día más viejo de un personaje, entero, si tiene más de KEEP_DAYS o se pasa de los topes
+-- (nunca los últimos SAFE_DAYS por los topes). true si hizo algo
+function Sales.CompactStep(now)
+  local root = Sales.Root()
+  if not root then return false end
+  local cutoff, safe = Sales.Day(now - Sales.KEEP_DAYS * 86400), Sales.Day(now - Sales.SAFE_DAYS * 86400)
+  if not cutoff then return false end
+  local all, pick, day, oldest, oldestDay = 0, nil, nil, nil, nil
+  for _, c in pairs(root.chars) do
+    local total, first = 0, nil
+    for d, lines in pairs(type(c) == "table" and type(c.days) == "table" and c.days or {}) do
+      if type(d) == "string" and type(lines) == "table" then
+        total = total + #lines
+        if not first or d < first then first = d end
+      end
+    end
+    all = all + total
+    if first and (first < cutoff or (total > Sales.MAX_CHAR_LINES and first < safe)) then pick, day = c, first end
+    if first and (not oldestDay or first < oldestDay) then oldest, oldestDay = c, first end
+  end
+  if not pick and all > Sales.MAX_ALL_LINES and oldestDay < safe then pick, day = oldest, oldestDay end
+  if not pick then return false end
+  AddOld(pick, day, pick.days[day])
+  pick.days[day] = nil
+  return true
+end
+
+-- Lo sumado desde el día `from` de los personajes que se miran: fn({ day, kind, itemID, units, copper, fee, lines })
+function Sales.EachOld(from, fn)
+  local root = Sales.Root()
+  local chars = root and root.chars
+  if ES.GoldBook and ES.GoldBook.Scoped then chars = ES.GoldBook.Scoped(chars) end
+  for _, c in pairs(chars or {}) do
+    for d, text in pairs(type(c) == "table" and type(c.old) == "table" and c.old or {}) do
+      if d >= from then
+        ES.Archive.Each(text, Sales.OLD_KEYS, function(f)
+          fn({ day = d, kind = f[1], itemID = tonumber(f[2]), units = f[3], copper = f[4], fee = f[5], lines = f[6] })
+        end)
       end
     end
   end
@@ -117,10 +160,11 @@ local function Char()
   return c
 end
 
--- Apunta una línea. t: segundos Unix; precio por unidad y comisión en cobre. Devuelve la línea o nil
-function Sales.Add(t, kind, itemID, units, unit, fee)
+-- Apunta una línea. t: segundos Unix; precio por unidad y comisión en cobre. Devuelve la línea o nil.
+-- noted: el diario de oro ya sabe de qué objeto es (GoldBook.NoteMany)
+function Sales.Add(t, kind, itemID, units, unit, fee, noted)
   -- (el objeto del movimiento del extracto de Mi oro, add-gold-statement: aunque no se guarden las ventas)
-  if ES.GoldBook and ES.GoldBook.Note then ES.GoldBook.Note(kind, itemID, tonumber(units), (kind == "vbuy" or kind == "vsale") and tonumber(unit) or nil) end
+  if ES.GoldBook and ES.GoldBook.Note and not noted then ES.GoldBook.Note(kind, itemID, tonumber(units), (kind == "vbuy" or kind == "vsale") and tonumber(unit) or nil) end
   if not Sales.Enabled() or not TYPES[kind] then return nil end
   units, unit, fee = tonumber(units), tonumber(unit) or 0, tonumber(fee) or 0
   if type(itemID) ~= "number" or itemID <= 0 or not units or units <= 0 or units > 100000 then return nil end
@@ -130,14 +174,19 @@ function Sales.Add(t, kind, itemID, units, unit, fee)
   local day = c and Sales.Day(t)
   if not day then return nil end
   local lines = c.days[day]
-  if type(lines) ~= "table" then
-    lines = {}
-    c.days[day] = lines
-  end
-  if #lines >= Sales.MAX_DAY_LINES then return nil end
   local line = { t, kind, itemID, math.floor(units), math.max(0, math.floor(unit + 0.5)),
     kind == "sale" and math.max(0, math.floor(fee + 0.5)) or 0 }
-  lines[#lines + 1] = line
+  -- (un día ya sumado, o con sus líneas al tope: a la suma. Empezar otra vez el día haría que la app lo
+  -- subiera a medias encima del completo del servidor)
+  if type(lines) == "table" and #lines >= Sales.MAX_DAY_LINES or type(lines) ~= "table" and type(c.old) == "table" and c.old[day] then
+    AddOld(c, day, { line })
+  else
+    if type(lines) ~= "table" then
+      lines = {}
+      c.days[day] = lines
+    end
+    lines[#lines + 1] = line
+  end
   -- (lo que te ha dado Ganar dinero, add-earn-tally: si salió de un lote)
   if ES.Earn and ES.Earn.TallySold then ES.Earn.TallySold(t, kind, itemID, line[4], line[5], line[6]) end
   -- (Bruno 24-12: «que el automatismo de Inversiones funcione con el registro nuevo»): lo comprado
@@ -322,6 +371,13 @@ function Sales.Bought(since)
       end
     end
   end
+  Sales.EachOld(Sales.Day(since) or "", function(o)
+    if o.kind ~= "buy" and o.kind ~= "sale" then return end
+    local x = by[o.itemID] or { itemID = o.itemID, bought = 0, boughtUnits = 0, sold = 0, soldUnits = 0 }
+    by[o.itemID] = x
+    if o.kind == "buy" then x.bought, x.boughtUnits = x.bought + o.copper, x.boughtUnits + o.units
+    else x.sold, x.soldUnits = x.sold + o.copper - o.fee, x.soldUnits + o.units end
+  end)
   local out = {}
   for _, x in pairs(by) do
     if x.boughtUnits > 0 then x.net = x.sold - x.bought out[#out + 1] = x end
@@ -353,6 +409,12 @@ function Sales.Business(since)
       end
     end
   end
+  Sales.EachOld(Sales.Day(since) or "", function(o)
+    if o.kind == "sale" then r.sold, r.soldUnits, r.sales = r.sold + o.copper - o.fee, r.soldUnits + o.units, r.sales + o.lines
+    elseif o.kind == "buy" then r.bought, r.boughtUnits = r.bought + o.copper, r.boughtUnits + o.units
+    elseif o.kind == "expire" then r.expired = r.expired + o.units
+    elseif o.kind == "cancel" then r.cancelled = r.cancelled + o.units end
+  end)
   local listed = r.soldUnits + r.expired + r.cancelled
   r.sellThrough = listed > 0 and r.soldUnits / listed or nil
   return r
@@ -414,6 +476,7 @@ function Sales.OnTake(index)
   elseif invoiceType == "buyer" then
     local itemID, n = Attachment(index)
     if itemID and bid > 0 then line = Sales.Add(t, "buy", itemID, count and count > 0 and count or n, bid / (count and count > 0 and count or n)) end
+    if line and ES.GoldBook and ES.GoldBook.NoteBuy then ES.GoldBook.NoteBuy(itemID, line[4], bid, t) end
     -- Si ya inviertes en ese objeto, a Inversiones sin escribir nada (Invest.AutoBuy)
     if line and ES.Invest and ES.Invest.AutoBuy then ES.Invest.AutoBuy(itemID, line[4], line[5], t) end
   elseif not invoiceType or invoiceType == "" then
@@ -441,6 +504,12 @@ Sales.OnPost = OnPost
 -- Vendedor: con su ventana abierta, lo que cambia en las bolsas a la vez que tu dinero
 ---------------------------------------------------------------------------
 local merchantOpen, snapshot, lastMoney = false, nil, nil
+local seenBags, seenMoney -- lo del último aviso, mientras se espera a su pareja (waitSince)
+local function SameBags(a, b)
+  for id, n in pairs(a) do if b[id] ~= n then return false end end
+  for id in pairs(b) do if a[id] == nil then return false end end
+  return true
+end
 
 local function Bags()
   local counts = {}
@@ -466,7 +535,7 @@ Sales.Bags = Bags
 local function Money() return GetMoney and GetMoney() or 0 end
 
 function Sales.MerchantShow()
-  merchantOpen, Sales.waitSince = true, nil
+  merchantOpen, Sales.waitSince, seenBags = true, nil, nil
   snapshot, lastMoney = Sales.Bags(), Money()
 end
 
@@ -501,6 +570,14 @@ Sales.MerchantUnitPrice = MerchantUnitPrice
 function Sales.MerchantBags()
   if not merchantOpen or not snapshot or not Sales.Enabled() then return end
   local now, money = Sales.Bags(), Money()
+  -- (gold-log-truth, Bruno 25-12: una venta de 2g 61s sin apuntar) Las bolsas cambiaron sin dinero (ponerse
+  -- o quitarse algo) y no hubo más avisos: pasada la espera, aquello ya no es pareja de lo de ahora
+  -- (si las bolsas siguen como en aquel aviso, es su dinero, que llega tarde)
+  if Sales.waitSince and seenBags and (GetTime and GetTime() or time()) - Sales.waitSince >= Sales.PAIR_WAIT
+    and not SameBags(seenBags, now) then
+    snapshot, lastMoney, Sales.waitSince = seenBags, seenMoney, nil
+  end
+  seenBags, seenMoney = now, money
   local delta = money - (lastMoney or money)
   local up, down = {}, {}
   for id, n in pairs(now) do
@@ -556,7 +633,8 @@ function Sales.MerchantBags()
         sum = sum + p * x[2]
       end
       if ok and math.abs(sum - delta) <= #down then
-        for _, x in ipairs(down) do Sales.Add(time(), "vsale", x[1], x[2], x[3]) end
+        if ES.GoldBook and ES.GoldBook.NoteMany then ES.GoldBook.NoteMany("vsale", down) end
+        for _, x in ipairs(down) do Sales.Add(time(), "vsale", x[1], x[2], x[3], nil, true) end
       end
     end
   end
@@ -585,9 +663,8 @@ function Sales.Install()
   local AH = C_AuctionHouse
   if AH and AH.PostItem then
     hooksecurefunc(AH, "PostItem", function(location, _, quantity, bid, buyout)
-      local q = tonumber(quantity) or 1
-      local price = tonumber(buyout) or tonumber(bid)
-      OnPost(location, q, price and q > 0 and price / q or 0)
+      -- (el precio que recibe PostItem es el de cada objeto, no el del total: GitHub #27)
+      OnPost(location, tonumber(quantity) or 1, tonumber(buyout) or tonumber(bid) or 0)
     end)
   end
   if AH and AH.PostCommodity then

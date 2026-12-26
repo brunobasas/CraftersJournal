@@ -235,7 +235,8 @@ function History:Entries(key)
     for _, h in pairs(ES.db.history) do
       for _, e in ipairs(h) do e.sold, e.cancelled, e.expired, e.bulk, e.v = nil, nil, nil, nil, nil end
     end
-    ES.db.sales = nil
+    -- (sin versión: aquellas ventas estimadas, no el libro de ventas de Sales.lua recién empezado)
+    if type(ES.db.sales) == "table" and ES.db.sales.v == nil then ES.db.sales = nil end
     ES.db.historyCleaned = true
   end
   return history

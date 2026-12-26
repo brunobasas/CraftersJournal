@@ -41,6 +41,19 @@ function VisibilityChanged(f, script)
   end
 end
 
+-- ¿`region` depende de `target` por sus anclajes? (de cada punto vale el último; sin marco, su padre)
+local function DependsOn(region, target, seen)
+  if region == target then return true end
+  if type(region) ~= "table" or seen[region] then return false end
+  seen[region] = true
+  local last = {}
+  for _, p in ipairs(rawget(region, "_points") or {}) do last[p[1]] = p[2] or rawget(region, "_parent") or false end
+  for _, to in pairs(last) do
+    if to and DependsOn(to, target, seen) then return true end
+  end
+  return false
+end
+
 local function Mock(name)
   local m = { _scripts = {}, _events = {}, _name = name, _shown = false }
   return setmetatable(m, { __index = function(t, k)
@@ -161,7 +174,13 @@ local function Mock(name)
     end end
     -- Anclajes: cuántos puntos tiene y a qué marco el último (ClearAllPoints los quita)
     -- (y la lista de puntos en `_points`: { punto, marco o nil, su punto, x, y })
+    -- Como en el juego: anclarse a algo que ya depende de uno mismo, aunque sea por otro lado, es
+    -- un error (26-12: la ventana de vender no salía, con la fila a medio crear)
     if k == "SetPoint" then return function(self, point, rel, relPoint, x, y)
+      -- (midiendo instrucciones, perf.lua, no: contaría como trabajo del addon)
+      if type(rel) == "table" and not debug.gethook() and DependsOn(rel, self, {}) then
+        error("Action[SetPoint] failed because[Cannot anchor to a region dependent on it]", 2)
+      end
       self._anchors = (self._anchors or 0) + 1
       if type(rel) == "table" then self._anchorTo = rel end
       self._points = self._points or {}

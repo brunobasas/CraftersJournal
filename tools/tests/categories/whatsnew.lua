@@ -69,6 +69,32 @@ test("0.73.1: viniendo de la 0.73.0 sale lo de fabricar en Inversiones", functio
   expect_eq(items[1].title, "Inversiones: lo que fabricas con tu cartera", "la que sale")
 end, { boot = false })
 
+-- (whatsnew-0-80-10, Bruno 25-12) Pequeña y con poco texto: solo sus tres novedades, también
+-- para quien se saltó versiones, y la ventana del alto de sus filas
+test("0.80.10: ventana pequeña con solo la lista de compra, vender y el tamaño de la ventana", function()
+  local want = { "Añade cualquier objeto a la lista de compra", "Vender en la subasta, sin sustos", "Cambia el ancho y el alto de la ventana" }
+  for _, seen in ipairs({ "0.80.9", "0.80.4", "0.61.0" }) do
+    local notes = ES:WhatsNewSince(seen, "0.80.10")
+    local items = ES.WhatsNewItems(notes)
+    expect_eq(#items, #want, "novedades viniendo de la " .. seen)
+    for i, title in ipairs(want) do expect_eq(items[i].title, title, "novedad " .. i) end
+    ES:ShowWhatsNew(notes)
+    local f, S = ES.WhatsNewFrame(), ES.WHATS_NEW_SIZES
+    expect(f:IsShown() and f.size == S.solo, "no es la ventana pequeña")
+    expect(f._width < S.rows.w and f._height < S.rows.h, "no es más pequeña: %sx%s", f._width, f._height)
+    expect_eq(f.sub:GetText(), "Crafter's Journal 0.80.10", "subtítulo")
+    f:Hide()
+  end
+  -- Con una versión posterior normal, salen juntas en la ventana de siempre
+  local later = { version = "0.80.11", items = { { title = "Otra", text = "a" } } }
+  local both = { later, Notes("0.80.10") }
+  expect_eq(#ES.WhatsNewItems(both), 4, "con la siguiente versión")
+  ES:ShowWhatsNew(both, true)
+  local f = ES.WhatsNewFrame()
+  expect(f.size == ES.WHATS_NEW_SIZES.rows and f._width == ES.WHATS_NEW_SIZES.rows.w, "no vuelve al tamaño de siempre")
+  f:Hide()
+end)
+
 -- (Bruno, 2026-12-18) Lo más destacado de la 0.79.0: con la app, el escaneo que sube
 -- cualquier jugador de tu Casa de Subastas; luego Farmeo. (Bruno 19-12) En páginas con
 -- capturas de marketing: la app, Farmeo, el detalle del spot y Ganar dinero; lo demás, en

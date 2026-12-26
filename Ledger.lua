@@ -490,6 +490,29 @@ local function MerchantInfo(i)
 end
 Ledger.MerchantInfo = MerchantInfo
 
+-- Lo que te cobra de verdad el vendedor abierto (con tu descuento), por unidad y personaje:
+-- ES.charData.vendorPrices[itemID] = cobre. Solo los materiales de vendedor de los datos y
+-- sin límite de existencias. Lo usa la ruta empezada (Planner.BuySource). Discord: Heavy
+-- Silken Thread a 16s 20c en el vendedor (20s de base) y la ruta mandaba a la AH a 17s 50c.
+-- Devuelve true si algún precio ha cambiado
+function Ledger.NoteVendorPrices()
+  if type(ES.charData) ~= "table" or not Ledger:MerchantOpen() then return false end
+  if type(ES.charData.vendorPrices) ~= "table" then ES.charData.vendorPrices = {} end
+  local seen, changed = ES.charData.vendorPrices, false
+  for i = 1, (GetMerchantNumItems and GetMerchantNumItems()) or 0 do
+    local id = MerchantItemID(i)
+    if id and ES.Data.VendorPrices[id] then
+      local price, batch, avail, gold = MerchantInfo(i)
+      -- (0 o nil: el juego aún no lo ha cargado)
+      if price and price > 0 and gold and (avail or -1) < 0 then
+        local unit = price / math.max(batch or 1, 1)
+        if seen[id] ~= unit then seen[id], changed = unit, true end
+      end
+    end
+  end
+  return changed
+end
+
 ---------------------------------------------------------------------------
 -- Lo que paga el vendedor: el precio que da el juego (o el de los datos), y nada
 -- más. Antes se "aprendía" de tus ventas (el dinero que entraba tras vender), pero

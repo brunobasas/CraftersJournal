@@ -1104,6 +1104,12 @@ events:SetScript("OnEvent", function(_, event, arg1)
       ES.db.earnMinPct, ES.db.earnMinMode, ES.db.earnMinProfit = nil, nil, nil
       ES.db.earnMinGold = true
     end
+    -- (openspec earn-worth-crafting, 25-12) El mínimo en oro es por fabricación, no por receta, y vuelve el
+    -- de retorno: lo guardado (50s por receta) no vale como 50s por fabricación. Una vez
+    if not ES.db.earnMinPerCraft then
+      ES.db.earnMinPct, ES.db.earnMinProfit = nil, nil
+      ES.db.earnMinPerCraft = true
+    end
     ES.db.earnMinInOptions = nil -- (la marca de la vez de la 0.79.0)
     ES.db.activeAH = nil -- (la última AH abierta: siempre es la de tu facción, ver RealmKey)
     ES.db.sellGear = nil -- (la opción del equipo es ahora protectGear, desactivada por defecto)

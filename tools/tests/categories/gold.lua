@@ -1,5 +1,5 @@
 -- Diario de oro (GoldBook.lua, openspec add-gold-book): saldo diario por personaje,
--- ingresos y gastos por categoría según el contexto, poda de 120 días y la opción.
+-- ingresos y gastos por categoría según el contexto, lo viejo sumado por día y la opción.
 -- Formato: docs/GOLD_FORMATS.md (lo lee la app de Windows)
 
 local GB = ES.GoldBook
@@ -164,7 +164,7 @@ test("cada día el suyo: el oro es el último visto de ese día", function()
   expect_eq(c.days[d2].inc, nil, "sin ingresos el día 2")
 end)
 
-test("poda: fuera lo de más de 120 días y lo roto", function()
+test("poda: solo lo roto; los días viejos y los personajes que no entran se quedan", function()
   Start(1000)
   local key = ES:CharKey()
   local root = ES.db.goldBook
@@ -176,13 +176,13 @@ test("poda: fuera lo de más de 120 días y lo roto", function()
   root.chars["Otro-Player-1-2"] = { days = { [old] = { gold = 1 } } }
   root.chars["Roto"] = "x"
   GB.Prune(T0)
-  expect_eq(c.days[old], nil, "día de hace 130")
+  expect_eq(c.days[old] and c.days[old].gold, 5, "día de hace 130")
   expect(c.days[kept], "día de hace 100")
   expect_eq(c.days[kept].inc.vendor, 3, "categoría buena")
   expect_eq(c.days[kept].inc.bogus, nil, "categoría desconocida")
   expect_eq(c.days[kept].out, nil, "out roto")
   expect_eq(c.days["ayer"], nil, "clave que no es fecha")
-  expect_eq(root.chars["Otro-Player-1-2"], nil, "personaje sin días que guardar")
+  expect(root.chars["Otro-Player-1-2"], "un personaje que no entra desde hace 130 días pierde su oro")
   expect_eq(root.chars["Roto"], nil, "personaje roto")
 end)
 
@@ -282,18 +282,22 @@ test("lo que entra nunca es reparación, instructor ni vuelo", function()
   expect_eq(day.out.repair, 2200, "y la reparación también")
 end)
 
-test("Extracto: poda de 35 días y de 2.000, y lo roto fuera", function()
+test("Extracto: lo viejo y lo que pasa del tope, sumado por día; lo roto, fuera", function()
   Start(1000)
   local c = ES.db.goldBook.chars[ES:CharKey()]
-  c.moves = { { t = NOW - 40 * DAY, d = 5, c = "ah", g = 5 }, { t = NOW, d = 1, c = "bank", g = 1 }, "mal",
+  c.moves = { { t = NOW - (GB.MOVE_DAYS + 1) * DAY, d = 5, c = "ah", g = 5 }, { t = NOW, d = 1, c = "bank", g = 1 }, "mal",
     { t = NOW - DAY, d = 7, c = "vendor", g = 1007 } }
   GB.Prune(NOW)
+  while ES.Archive.Step(NOW) do end
   expect_eq(#c.moves, 1, "solo el bueno")
+  expect_eq(c.old[GB.Day(NOW - (GB.MOVE_DAYS + 1) * DAY)], "ah,,,,,+,5,0,1", "el viejo, sumado en su día")
   expect_eq(c.moves[1].d, 7, "el del vendedor")
   c.moves = {}
   for i = 1, GB.MAX_MOVES + 5 do GB.AddMove(c, 1, "loot", i) end
+  while ES.Archive.Step(NOW) do end
   expect_eq(#c.moves, GB.MAX_MOVES, "tope de movimientos")
-  expect_eq(c.moves[1].g, 6, "se van los más viejos")
+  expect_eq(c.moves[1].g, 6, "salen los más viejos")
+  expect_eq(c.old[GB.Day(NOW)], "loot,,,,,+,5,0,5", "y quedan sumados")
 end)
 
 -- (24-12) El oro que te mandas entre tus personajes no cuenta como ganado ni gastado, aunque llegue otro día
@@ -630,28 +634,17 @@ test("auditoría al azar: 40 secuencias de 150 pasos cuadran al cobre y sin repe
         end
       end
       if not catsOk then return false end
-      -- El libro de ventas con lo que pasó (anuncios, caducadas y retiradas, ventas) y los anuncios
-      -- marcados en el extracto (lo que leerán Inversiones y Mi oro)
-      local got = { post = 0, lost = 0, sale = 0, saleNet = 0 }
-      for _, lines in pairs(ES.Sales.Root().chars[ES:CharKey()] and ES.Sales.Root().chars[ES:CharKey()].days or {}) do
-        for _, l in ipairs(lines) do
-          if l[3] == ID then
-            if l[2] == "post" then got.post = got.post + l[4]
-            elseif l[2] == "expire" or l[2] == "cancel" then got.lost = got.lost + l[4]
-            elseif l[2] == "sale" then got.sale, got.saleNet = got.sale + l[4], got.saleNet + l[4] * l[5] - l[6] end
-          end
-        end
-      end
-      expect_eq(got.post, inv.postUnits, "anunciado en el libro: " .. where)
-      expect_eq(got.lost, inv.lost, "caducado o retirado en el libro: " .. where)
-      expect_eq(got.sale, inv.soldUnits, "vendido en el libro: " .. where)
-      expect_eq(got.saleNet, inv.soldNet, "cobrado neto en el libro: " .. where)
+      -- Inversiones con el registro: depósitos perdidos, lo ganado y los anuncios marcados en el extracto
+      local item = ES.Invest:Item(ID)
+      local dep = inv.postUnits > 0 and math.floor(inv.lost * inv.postDep / inv.postUnits + 0.5) or 0
+      expect_eq(item.deposits, dep, "depósitos perdidos: " .. where)
+      expect_eq(item.realized, inv.soldNet - inv.soldUnits * COST - dep, "lo ganado en Inversiones: " .. where)
       local stamped = 0
       for _, m in ipairs(c.moves or {}) do if m.k == "post" and m.i == ID then stamped = stamped + 1 end end
       expect_eq(stamped, inv.posts, "cada depósito con su objeto en el extracto: " .. where)
       local listed = ES.Sales.Listed(ID)
       expect(listed and listed >= 0 and listed <= inv.postUnits, "anunciado imposible (%s): %s", tostring(listed), where)
-      if got.post ~= inv.postUnits or got.saleNet ~= inv.soldNet or stamped ~= inv.posts then return false end
+      if item.deposits ~= dep or stamped ~= inv.posts then return false end
       return net == seen and sum == seen and count == changes and day and day.gold == MONEY
     end
     for step = 1, 150 do
@@ -820,3 +813,443 @@ test("actualizar desde la 0.80.8: los días de antes siguen, y empiezan los movi
     expect(k == "gold" or k == "inc" or k == "out" or k == "play", "un campo nuevo en el día: %s", tostring(k))
   end
 end)
+
+---------------------------------------------------------------------------
+-- (openspec gold-log-truth, Bruno 25-12: «he hecho un Zul'Farrak… solo sale que he vendido 2»)
+---------------------------------------------------------------------------
+test("ventana que se quedó abierta: el botín de Zul'Farrak y lo vendido después no son Correo", function()
+  ES.db.goldBook = nil
+  Start(1000000)
+  FireEvent("MAIL_SHOW") -- (y el juego no avisa de que se cerró)
+  NOW = NOW + 300
+  LOOT.slots = { { guid = "Creature-0-1-209-1-5648-000001" } }
+  FireEvent("LOOT_READY")
+  Change(1433)
+  NOW = NOW + 60
+  FireEvent("MAIL_SHOW")
+  NOW = NOW + 60
+  FireEvent("MERCHANT_SHOW")
+  Change(28042)
+  FireEvent("MERCHANT_CLOSED")
+  NOW = NOW + 60
+  FireEvent("MAIL_SHOW")
+  FireEvent("PLAYER_ENTERING_WORLD") -- (pantalla de carga)
+  NOW = NOW + 60
+  Change(-500)
+  local day = Today()
+  expect_eq(day.inc.loot, 1433, "botín")
+  expect_eq(day.inc.vendor, 28042, "vendedor")
+  expect_eq(day.inc.mail, nil, "nada de correo que entre")
+  expect_eq(day.out.other, 500, "tras la carga, el buzón está cerrado")
+end)
+
+test("abrir una almeja con el vendedor abierto no lo cierra; el comercio aguanta otra ventana", function()
+  ES.db.goldBook = nil
+  Start(1000000)
+  FireEvent("MERCHANT_SHOW")
+  LOOT.slots = { { guid = "Item-4746-0-4000000000000001" } }
+  FireEvent("LOOT_READY")
+  Change(-300)
+  FireEvent("MERCHANT_CLOSED")
+  NOW = NOW + 60
+  FireEvent("TRADE_SHOW")
+  FireEvent("MAIL_SHOW")
+  NOW = NOW + 5
+  Change(700)
+  local day = Today()
+  expect_eq(day.out.vendor, 300, "sigue en el vendedor")
+  expect_eq(day.inc.trade, 700, "sigue el comercio")
+end)
+
+test("la venta de importe exacto que cayó en otra ventana pasa a Vendedor, también en el día", function()
+  ES.db.goldBook = nil
+  Start(1000000)
+  FireEvent("MAIL_SHOW")
+  Change(28042)
+  GB.Note("vsale", 9379, 1, 28042)
+  Change(900)
+  GB.Note("vsale", 9379, 1, 28042) -- (otro importe: no se toca)
+  local day, c = Today()
+  expect_eq(day.inc.vendor, 28042, "vendedor")
+  expect_eq(day.inc.mail, 900, "correo")
+  expect_eq(c.moves[1].i, 9379, "con su objeto")
+  expect_eq(c.moves[2].i, nil, "el otro, sin él")
+end)
+
+test("compra de la subasta: al recogerla del correo dice qué se compró, solo si el importe casa", function()
+  ES.db.goldBook = nil
+  Start(1000000)
+  FireEvent("AUCTION_HOUSE_SHOW")
+  Change(-5600)
+  Change(-81920)
+  FireEvent("AUCTION_HOUSE_CLOSED")
+  NOW = NOW + 5
+  expect(GB.NoteBuy(260822, 2, 81920, NOW), "la encuentra")
+  expect(not GB.NoteBuy(260822, 2, 81920, NOW), "una sola vez")
+  expect(not GB.NoteBuy(2589, 1, 5601, NOW), "otro importe, no")
+  local _, c = Today()
+  expect_eq(c.moves[2].k .. ":" .. c.moves[2].i .. ":" .. c.moves[2].n, "buy:260822:2", "su objeto")
+  expect_eq(c.moves[1].i, nil, "la otra sigue sin objeto")
+end)
+
+test("lo guardado mal se corrige una vez, con el libro de ventas y el farmeo, sin cambiar el total del día", function()
+  Start(1000)
+  local T, key = GB.Day(), "Ana-Player-1-A"
+  local function M(t, d, cat, g, more) local m = { t = NOW + t, d = d, c = cat, g = g } for k, v in pairs(more or {}) do m[k] = v end return m end
+  ES.db.goldBook = { v = 1, chars = { [key] = { name = "Ana",
+    days = { [T] = { gold = 39039, inc = { mail = 717 + 500 + 28042 + 90, vendor = 2997 }, out = { ah = 5600 } } },
+    moves = {
+      M(-900, -5600, "ah", 6693),
+      M(-600, 717, "mail", 7410),                                    -- farmeando y sin remitente: botín
+      M(-590, 500, "mail", 7910, { p = "Bea" }),                     -- de Bea: correo
+      M(-300, 2997, "vendor", 10907, { k = "vsale", i = 6302, n = 1 }), -- eran cuatro objetos
+      M(-200, 28042, "mail", 38949),                                 -- la espada
+      M(-100, 90, "mail", 39039),                                    -- fuera del farmeo: se queda
+    } } } }
+  ES.db.sales = { v = 1, chars = { [key] = { name = "Ana", days = { [T] = {
+    { NOW - 895, "buy", 251291, 1, 5600, 0 },
+    { NOW - 300, "vsale", 9242, 1, 2421, 0 },
+    { NOW - 300, "vsale", 2608, 1, 63, 0 }, { NOW - 300, "vsale", 8750, 1, 1863, 0 },
+    { NOW - 300, "vsale", 6300, 1, 443, 0 }, { NOW - 300, "vsale", 6302, 1, 628, 0 },
+    { NOW - 200, "vsale", 9379, 1, 28042, 0 },
+  } } } } }
+  ES.db.farm = { v = 1, totals = {}, sessions = { { char = key, started = NOW - 700, ended = NOW - 500, segs = {} } } }
+  local before = GB.Report(T, T).days[1]
+  expect_eq(GB.FixLog(), 4, "cuatro arreglos")
+  local c = ES.db.goldBook.chars[key]
+  local day = c.days[T]
+  expect_eq(day.inc.loot, 717, "botín")
+  expect_eq(day.inc.vendor, 2997 + 28042, "vendedor")
+  expect_eq(day.inc.mail, 590, "correo: lo de Bea y lo que no se sabe")
+  local after = GB.Report(T, T).days[1]
+  expect_eq(after.inc - after.out, before.inc - before.out, "el neto del día no cambia")
+  expect_eq(#c.moves, 9, "uno por objeto")
+  expect_eq(c.moves[1].k, "buy", "la compra, con su objeto")
+  local g = c.moves[1].g - c.moves[1].d
+  for k, m in ipairs(c.moves) do
+    g = g + m.d
+    expect_eq(m.g, g, "el oro encadena en el movimiento " .. k)
+  end
+  expect_eq(GB.FixLog(), 0, "una sola vez")
+end)
+
+-- La cuenta de Ganar dinero (add-earn-tally, link-batch-invest): se apunta aunque aquí no se enseñe
+test("Con Ganar dinero: solo lo del lote y vendido; si te dice 5 y haces 20, cuentan 5", function()
+  Start(100000)
+  local E, S = ES.Earn, ES.Sales
+  ES.db.earnTally = nil
+  local BAG, OTHER = 14046, 4306 -- Runecloth Bag, Silk Cloth
+  local line = { recipeID = 18405, profKey = "tailoring", itemID = BAG, qty = 1, crafts = 5, done = 0, buy = {}, made = {} }
+  ES.charData.batch = { started = NOW, scanTime = NOW, lines = { line } }
+  -- 5 con el lote; la sexta ya no es del lote (las 15 de más se hacen fuera)
+  for _ = 1, 6 do E.BatchCrafted(18405) end
+  expect_eq(line.done, 5, "fabricaciones del lote")
+  ES.charData.batch = nil
+  expect_eq(E.TallySummary(), nil, "sin ventas, nada que enseñar")
+  -- Vende 20: cuentan 5 (la parte de lo cobrado: 20 × 3000 − 3000 de comisión = 57000 → 5/20 = 14250)
+  S.Add(NOW + 60, "sale", BAG, 20, 3000, 3000)
+  -- Caducadas y retiradas no sacan nada; otro objeto no cuenta
+  S.Add(NOW + 70, "expire", BAG, 4, 0)
+  S.Add(NOW + 80, "sale", OTHER, 10, 500, 250)
+  local sum = E.TallySummary(NOW + 90)
+  expect(sum, "resumen")
+  expect_eq(sum.units, 5, "unidades")
+  expect_eq(sum.total, 14250, "oro")
+  expect_eq(#sum.items, 1, "objetos")
+  expect_eq(sum.items[1].itemID, BAG, "objeto")
+  expect_eq(sum.month, 14250, "este mes")
+  local month = ES.db.earnTally.months[os.date("%Y-%m", NOW)]
+  expect_eq(month.it[BAG], 5, "recetas del mes")
+  expect_eq(month.it[OTHER], nil, "otro objeto fuera del mes")
+  -- El bote está vacío: otra venta ya no cuenta
+  expect_eq(S.Add(NOW + 100, "sale", BAG, 3, 3000, 450) and E.TallySummary(NOW + 110).units, 5, "bote vacío")
+  -- Otro lote de 2 (2 por fabricación) y una venta al vendedor de 10: cuentan 4
+  local line2 = { recipeID = 18405, profKey = "tailoring", itemID = BAG, qty = 2, crafts = 2, done = 0, buy = {}, made = {} }
+  ES.charData.batch = { started = NOW, scanTime = NOW, lines = { line2 } }
+  E.BatchCrafted(18405); E.BatchCrafted(18405)
+  ES.charData.batch = nil
+  S.Add(NOW + 200, "vsale", BAG, 10, 100, 0)
+  sum = E.TallySummary(NOW + 210)
+  expect_eq(sum.units, 9, "unidades con el vendedor")
+  expect_eq(sum.total, 14250 + 400, "oro con el vendedor")
+  -- Lo del lote que pasa 30 días sin venderse caduca
+  ES.charData.batch = { started = NOW, scanTime = NOW, lines = { { recipeID = 18405, itemID = BAG, qty = 1, crafts = 1, done = 0, buy = {}, made = {} } } }
+  E.BatchCrafted(18405)
+  ES.charData.batch = nil
+  NOW = NOW + 31 * DAY
+  S.Add(NOW, "sale", BAG, 1, 3000, 150)
+  expect_eq(E.TallySummary(NOW).units, 9, "bote caducado")
+  -- Lo roto se quita sin fallar
+  ES.db.earnTally.items[BAG].u = "x"
+  ES.db.earnTally.pool[OTHER] = { { "a", 1 } }
+  ES.db.earnTally.months.bad = { g = 1 }
+  expect_eq(E.TallySummary(NOW), nil, "roto fuera")
+  expect_eq(ES.db.earnTally.pool[OTHER], nil, "bote roto fuera")
+  ES.db.earnTally = nil
+end)
+
+test("Con Ganar dinero: se restan los materiales, y puede salir a perder", function()
+  Start(100000)
+  local E, S = ES.Earn, ES.Sales
+  local savedPaid = S.Paid
+  S.Paid = function() end
+  local BAG, CLOTH = 14046, 14047
+  local function Batch(crafts, invest)
+    ES.charData.batch = { started = NOW, scanTime = NOW, lines = { { recipeID = 18405, itemID = BAG, qty = 1, crafts = crafts,
+      done = 0, made = {}, invest = invest, buy = { { itemID = CLOTH, per = 5, source = "ah", unit = 40 } } } } }
+    for _ = 1, crafts do E.BatchCrafted(18405) end
+    ES.charData.batch = nil
+  end
+  -- 5 bolsas con 1000 de materiales; se venden 2: 2000 − 100 de comisión − 400 de materiales
+  ES.db.earnTally = nil
+  Batch(5, 1000)
+  S.Add(NOW + 1, "sale", BAG, 2, 1000, 100)
+  local sum = E.TallySummary(NOW + 2)
+  expect_eq(sum.total, 1500, "total")
+  expect_eq(sum.month, 1500, "este mes")
+  expect_eq(sum.items[1].g, 1500, "la receta")
+  expect_eq(sum.noCost, 0, "sin coste apuntado")
+  -- Pagaste cada tela a 60 y no a 40: 100 más por bolsa
+  ES.db.earnTally = nil
+  S.Paid = function(id) return id == CLOTH and 60 or nil end
+  Batch(5, 1000)
+  S.Paid = function() end
+  S.Add(NOW + 1, "sale", BAG, 2, 1000, 100)
+  expect_eq(E.TallySummary(NOW + 2).total, 1300, "con lo pagado de verdad")
+  -- A perder
+  ES.db.earnTally = nil
+  Batch(1, 5000)
+  S.Add(NOW + 1, "sale", BAG, 1, 1000, 0)
+  expect_eq(E.TallySummary(NOW + 2).total, -4000, "a perder")
+  -- Lo de antes de apuntar materiales: no se inventa, y se dice cuántas son
+  ES.db.earnTally = { v = 1, pool = { [BAG] = { { NOW, 1 } } }, items = { [BAG] = { u = 3, g = 900 } }, months = {} }
+  S.Add(NOW + 1, "sale", BAG, 1, 300, 0)
+  sum = E.TallySummary(NOW + 2)
+  expect_eq(sum.total, 1200, "lo de antes, sin restar")
+  expect_eq(sum.noCost, 4, "unidades sin coste")
+  S.Paid, ES.db.earnTally = savedPaid, nil
+end)
+
+test("Listas: indicador de scroll con la última fila difuminada, y ResetScrolls las sube todas", function()
+  local parent = CreateFrame("Frame", nil, UIParent)
+  local scroll = ES.UI.WheelScroll(parent)
+  local content = CreateFrame("Frame", nil, scroll)
+  scroll:SetScrollChild(content)
+  local ind = scroll.cjIndicator
+  expect(ind, "la guía se pone sola al poner el contenido")
+  expect_eq(ES.UI.ScrollIndicator(scroll, content, 8), ind, "pedirla otra vez da la misma")
+  content.GetHeight = function() return 500 end
+  scroll.GetHeight = function() return 200 end
+  ind.GetHeight = function() return 200 end
+  ind:Update()
+  expect(ind:IsShown(), "con más contenido del que cabe, se ve")
+  expect(ind.fade:IsShown(), "la última fila, difuminada")
+  scroll:SetVerticalScroll(300)
+  expect(not ind.fade:IsShown(), "al final, sin difuminar")
+  ES.UI.ResetScrolls(parent)
+  expect_eq(scroll:GetVerticalScroll(), 0, "arriba")
+  expect(ind.fade:IsShown(), "y vuelve a difuminarse")
+  content.GetHeight = function() return 150 end
+  ind:Update()
+  expect(not ind:IsShown() and not ind.fade:IsShown(), "si cabe, ni guía ni difuminado")
+end)
+
+-- (openspec release-without-gold-tab, Bruno 25-12) La versión sin Mi oro, con lo guardado por la que sí lo lleva
+test("sin Mi oro: lo guardado por la versión que lo lleva abre bien, Inversiones es una pestaña y no se pierde nada", function()
+  local db = Fixtures.State("scan")
+  db.lastPage = "gold"
+  db.tabOrder = { "gold", "calc", "home", "shopping", "money", "farm", "inventory", "favor", "patterns" }
+  db.hiddenTabs = { favor = true }
+  db.goldWidgets, db.goldScope = { "today", "earned" }, "char"
+  CraftersJournalCommunity = { v = 1, farms = {} } -- (con la app, Mi oro era la portada)
+  NOW = T0
+  Boot(db)
+  RunTimers()
+  expect(ES.CreateGoldPage == nil and ES.GoldWidgets == nil, "sigue Mi oro")
+  expect(ES.Tabs.Info("gold") == nil, "sigue su pestaña")
+  expect_eq(ES.Tabs.StartKey(), "calc", "se abre en la siguiente de tu orden")
+  OpenMain()
+  local f = ES:GetMainFrame()
+  expect(f.pages.gold == nil and f.goldSub == nil, "ni su página ni las subpestañas")
+  ES:SelectPage("gold")
+  expect_eq(ES.db.lastPage, "calc", "pedir Mi oro lleva a la de inicio")
+  ES:SelectPage("invest")
+  local tab
+  for _, x in ipairs(f.tabs) do if x:IsShown() and x.selected[1]:IsShown() then tab = x.key end end
+  expect_eq(tab, "invest", "Inversiones, con su icono marcado")
+  expect(not f.back:IsShown(), "sin Volver en Inversiones")
+  ES:SelectPage("investItem")
+  expect(f.back:IsShown(), "Volver, en el detalle de una inversión")
+  -- Al volver a la otra versión, todo como estaba
+  expect_eq(ES.db.tabOrder[1], "gold", "tu orden de pestañas")
+  expect_eq(table.concat(ES.db.goldWidgets, ","), "today,earned", "tus widgets")
+  expect_eq(ES.db.goldScope, "char", "toda la cuenta o este personaje")
+  -- El registro sigue apuntando
+  Start(1000)
+  FireEvent("MERCHANT_SHOW")
+  Change(500)
+  expect_eq(Today().inc.vendor, 500, "el oro se sigue apuntando")
+end, { boot = false })
+
+-- openspec gold-log-keep-more: Mi oro (sin publicar) enseña hasta 90 días. Lo que se borre antes no vuelve
+test("registro de oro: el detalle de 90 días de quien juega mucho sigue ahí al volver a entrar", function()
+  local GB = ES.GoldBook
+  local days, perDay = 89, 50 -- (4.450 movimientos)
+  local moves = {}
+  for d = days, 1, -1 do
+    for k = 1, perDay do moves[#moves + 1] = { t = NOW - d * 86400 + k, d = 1, c = "vendor", g = #moves + 1, k = "vsale", i = 2589, n = 1 } end
+  end
+  ES.db.goldBook = { v = GB.VERSION, chars = { [ES:CharKey()] = { days = { [GB.Day(NOW)] = { gold = #moves } }, moves = moves } } }
+  GB.Prune(NOW)
+  local kept = ES.db.goldBook.chars[ES:CharKey()].moves
+  expect_eq(#kept, days * perDay, "se han borrado movimientos")
+  expect_eq(GB.Day(kept[1].t), GB.Day(NOW - days * 86400 + 1), "el más viejo")
+end)
+
+---------------------------------------------------------------------------
+-- openspec gold-history-forever (Bruno 26-12: «que no se borre»): el detalle viejo se suma por día
+---------------------------------------------------------------------------
+-- Lo ganado y gastado por día y todo lo que se sabe de cada movimiento, de los sueltos y de los sumados
+local function Everything()
+  local by, n = {}, 0
+  local function Put(day, key, cat, k, i, z, p, d, units, x)
+    local id = table.concat({ day, key, cat, tostring(k), tostring(i), tostring(z), tostring(p), d > 0 and "+" or "-" }, "|")
+    by[id] = by[id] or { 0, 0, 0 }
+    by[id][1], by[id][2], by[id][3] = by[id][1] + d, by[id][2] + (units or 0), by[id][3] + (x or 1)
+    n = n + 1
+  end
+  for key, c in pairs(ES.db.goldBook.chars) do
+    for _, m in ipairs(c.moves or {}) do Put(GB.Day(m.t), key, m.c, m.k, m.i, m.z, m.p, m.d, m.n, m.x) end
+  end
+  GB.EachOld("0000-00-00", "9999-99-99", function(o) Put(o.day, o.key, o.c, o.k, o.i, o.z, o.p, o.d, o.n, o.x) end)
+  local out = {}
+  for id, v in pairs(by) do out[#out + 1] = id .. "=" .. table.concat(v, "/") end
+  table.sort(out)
+  return table.concat(out, "\n"), n
+end
+
+-- `chars` personajes que juegan `days` días con `perDay` movimientos al día
+local function Year(chars, days, perDay)
+  local root = { v = GB.VERSION, chars = {} }
+  local zones = { "Tanaris", "Zul'Farrak", "Bahía; del, \"Botín\" 100%", "Un'Goro" }
+  for c = 1, chars do
+    local list, book, gold = {}, {}, 1000000
+    for d = days, 0, -1 do
+      for k = 1, perDay do
+        local kind = k % 4
+        local delta = (kind == 3 and -1 or 1) * (10 + (k * 7 + d) % 900)
+        gold = gold + delta
+        local m = { t = NOW - d * DAY - perDay * 20 + k * 20, d = delta, g = gold }
+        if kind == 0 then m.c, m.z, m.x = "loot", zones[1 + (d + k) % 4], 1 + k % 5
+        elseif kind == 1 then m.c, m.k, m.i, m.n, m.nm = "vendor", "vsale", 2000 + (k + d) % 30, 1 + k % 20, "Algo"
+        elseif kind == 2 then m.c, m.p = "mail", k % 3 == 0 and "Ana, la; de %3B" or "Bea"
+        else m.c, m.k, m.i, m.n = "ah", "post", 3000 + k % 10, 5 end
+        list[#list + 1] = m
+      end
+      book[GB.Day(NOW - d * DAY)] = { gold = gold, inc = { loot = 5 }, out = { ah = 3 } }
+    end
+    root.chars[c == 1 and ES:CharKey() or ("Alter" .. c .. "-Player-1-0000000" .. c)] = { name = "P" .. c, days = book, moves = list }
+  end
+  ES.db.goldBook = root
+  return root
+end
+
+test("un año de oro: ni un cobre, unidad, zona o persona se pierde al sumar lo viejo por día", function()
+  Start(1000)
+  local root = Year(3, 365, 40)
+  local before = Everything()
+  local daysBefore = 0
+  for _, c in pairs(root.chars) do for _ in pairs(c.days) do daysBefore = daysBefore + 1 end end
+  GB.Prune(NOW)
+  local steps, worst = 0, 0
+  while true do
+    local left = 0
+    for _, c in pairs(root.chars) do left = left + #c.moves end
+    if not ES.Archive.Step(NOW) then break end
+    for _, c in pairs(root.chars) do left = left - #c.moves end
+    steps, worst = steps + 1, math.max(worst, left)
+    if steps == 50 then expect_eq(Everything(), before, "a medias (se cierra el juego) también cuadra") end
+    if steps > 5000 then error("no acaba") end
+  end
+  expect(worst <= GB.COMPACT_STEP, "un paso de %d movimientos", worst)
+  local after = Everything()
+  expect(after == before, "lo sumado no cuadra con lo de antes")
+  local daysAfter = 0
+  for _, c in pairs(root.chars) do
+    for _ in pairs(c.days) do daysAfter = daysAfter + 1 end
+    expect(#c.moves <= GB.MAX_MOVES and c.moves[1].t >= NOW - GB.MOVE_DAYS * DAY, "quedan sueltos de más")
+  end
+  expect_eq(daysAfter, daysBefore, "días")
+  local r = GB.Report(GB.AddDays(GB.Day(), -364), GB.Day())
+  expect(r.start > 0 and r.days[1].total > 0, "la gráfica de un año empieza vacía")
+end)
+
+test("tope de la cuenta: con muchos personajes salen los movimientos más viejos, sin perder nada", function()
+  Start(1000)
+  local root = Year(6, 80, 60)
+  local before = Everything()
+  while ES.Archive.Step(NOW) do end
+  local n = 0
+  for _, c in pairs(root.chars) do n = n + #c.moves end
+  expect_eq(n, GB.MAX_ALL_MOVES, "movimientos sueltos de la cuenta")
+  expect(Everything() == before, "se ha perdido algo")
+end)
+
+test("lo viejo se suma un rato después de entrar y nunca en combate", function()
+  Start(1000)
+  local root = Year(1, 200, 5)
+  local c = root.chars[ES:CharKey()]
+  local n = #c.moves
+  GB.Reset()
+  FireEvent("PLAYER_ENTERING_WORLD")
+  expect_eq(#c.moves, n, "al entrar, nada")
+  local A, saved = ES.Archive, InCombatLockdown
+  expect(A.frame:IsShown(), "no queda apuntado para después")
+  A.Tick(A.START_DELAY - 1)
+  expect_eq(#c.moves, n, "antes de tiempo")
+  InCombatLockdown = function() return true end
+  A.Tick(2)
+  expect_eq(#c.moves, n, "en combate")
+  InCombatLockdown = function() return false end
+  A.Tick(A.COMBAT_WAIT + 1)
+  expect(#c.moves < n, "al acabar el combate no sigue")
+  for _ = 1, 2000 do if A.frame:IsShown() then A.Tick(1) end end
+  InCombatLockdown = saved
+  expect(not A.frame:IsShown(), "sigue gastando con todo hecho")
+  expect(c.moves[1].t >= NOW - GB.MOVE_DAYS * DAY, "queda algo viejo")
+end)
+
+-- La actualización, con los datos de verdad guardados por la 0.80.9 (tools/tests/real)
+test("actualizar desde la 0.80.9 con datos reales: no se pierde ningún día, movimiento ni venta", function()
+  local db = RealData("db").CraftersJournalDB
+  local function Count(d)
+    local r = { days = 0, play = 0, gold = 0, moves = 0, net = 0, lines = 0, units = 0, chars = 0 }
+    for _, c in pairs(d.goldBook and d.goldBook.chars or {}) do
+      r.chars = r.chars + 1
+      for _, day in pairs(c.days) do r.days, r.gold, r.play = r.days + 1, r.gold + (day.gold or 0), r.play + (day.play or 0) end
+      for _, m in ipairs(c.moves or {}) do r.moves, r.net = r.moves + 1, r.net + m.d end
+      for _, text in pairs(c.old or {}) do
+        ES.Archive.Each(text, GB.OLD_KEYS, function(f) r.moves, r.net = r.moves + f[9], r.net + (f[6] == "-" and -f[7] or f[7]) end)
+      end
+    end
+    for _, c in pairs(d.sales and d.sales.chars or {}) do
+      for _, lines in pairs(c.days) do for _, l in ipairs(lines) do r.lines, r.units = r.lines + 1, r.units + l[4] end end
+      for _, text in pairs(c.old or {}) do ES.Archive.Each(text, ES.Sales.OLD_KEYS, function(f) r.lines, r.units = r.lines + f[6], r.units + f[3] end) end
+    end
+    return r
+  end
+  -- (sin las correcciones de una vez, que parten movimientos: tienen sus pruebas)
+  if db.goldBook then db.goldBook.logFix, db.goldBook.lootFix = 1, 1 end
+  Boot(db)
+  local a = Count(ES.db)
+  GB.Prune(NOW)
+  ES.Sales.Prune(NOW)
+  -- Y pasado un año sin tocar nada, todo a la suma
+  local later = NOW + 400 * DAY
+  while ES.Archive.Step(later) do end
+  local b = Count(ES.db)
+  note("%d personajes, %d días, %d movimientos y %d líneas", a.chars, a.days, a.moves, a.lines)
+  expect(a.chars > 0, "los datos reales no traen el registro de oro")
+  -- (los movimientos de botín llevan sus veces: al sumarse cuentan las veces, así que se comparan los netos)
+  for _, k in ipairs({ "chars", "days", "gold", "play", "net", "lines", "units" }) do expect_eq(b[k], a[k], k) end
+end, { boot = false })

@@ -1870,40 +1870,84 @@ end)
 -- Historial de 7 días de la comunidad (free-community-prices 3.4, la app lo escribe en
 -- CraftersJournalPrices.houses[clave].history)
 ---------------------------------------------------------------------------
-test("historial de la comunidad: solo si no tienes días tuyos del objeto, marcado y sin guardarlo", function()
-  local key = ES:RealmKey()
-  local today = ES.Invest.Day()
-  CraftersJournalPrices = { v = 1, region = "eu", generated = NOW, houses = { [key] = { time = NOW - 600, total = 1,
-    items = ";" .. SILK .. ":500:10:2:500:500;",
-    history = ";" .. SILK .. "=" .. (today - 2) .. ":480," .. (today - 1) .. ":490," .. today .. ":500;"
-      .. LOTUS .. "=" .. today .. ":9;" } } }
+-- app-prices-everywhere (Bruno 25-12: «TODO el addon tiene que alimentarse del último escaneo de la
+-- comunidad»): la app completa los días que faltan y pone el precio de ahora si es la más reciente
+-- La app con SILK: `days` = { [días atrás] = precio } y el escaneo de hace `ago` s a `now`
+local function AppSilk(days, now, ago, qty)
+  local list = {}
+  for d, price in pairs(days) do list[#list + 1] = (ES.Invest.Day() - d) .. ":" .. price end
+  CraftersJournalPrices = { v = 1, region = "eu", generated = NOW, houses = { [ES:RealmKey()] = { time = NOW - ago, total = 1,
+    items = ";" .. SILK .. ":" .. now .. ":" .. (qty or 100) .. ":2:500:500;", history = ";" .. SILK .. "=" .. table.concat(list, ",") .. ";" } } }
+  ES.CommunityPrices.Clear()
   ES.PriceHistory.Clear()
+end
+
+test("historial de la comunidad: completa tus días, sin pisarlos ni guardarse", function()
+  local key = ES:RealmKey()
+  ES.db.scans[key].time = NOW - 5 * 86400
+  AppSilk({ [2] = 480, [1] = 490, [0] = 495 }, 500, 600)
   Buy(SILK, 1, 4 * S)
   local h = expect(ES.PriceHistory:Get(SILK), "sin precio con el historial de la comunidad")
   expect_eq(h.source, "community", "fuente")
-  expect_eq(h.now.price, 500, "precio de hoy")
+  expect_eq(h.now.price, 500, "precio de ahora: el del último escaneo, no el del historial")
   expect_eq(#h.days, 3, "días")
   expect_eq(h.days[1].source, "community", "fuente de cada día")
   local saved = ES.db.investPrices and ES.db.investPrices[key]
   expect(not (saved and saved[SILK]), "el de la comunidad se ha guardado en ES.db")
-  -- Otra Casa de Subastas o una cadena rara: nada
   expect_eq(ES.CommunityPrices.HistoryDays(SILK, "gm99-Alliance"), nil, "otra casa")
   expect_eq(ES.CommunityPrices.HistoryDays(WOOL), nil, "objeto sin historial")
-  -- Con días tuyos del objeto, los tuyos (no se mezclan)
-  ES.Invest.RecordScan(ScanWith(SILK, { 7 * S, 5 }))
+  -- Escaneaste ayer: ese día es tuyo; los demás y el precio de ahora, de la app
+  ES.Invest.RecordScan(ScanWith(SILK, { 520, 5 }, NOW - 86400))
   ES.PriceHistory.Clear()
-  h = expect(ES.PriceHistory:Get(SILK), "sin precio con tu escaneo")
-  expect_eq(h.source, "scans", "con días tuyos")
-  expect_eq(h.now.price, 7 * S, "tu precio")
-  expect_eq(#h.days, 1, "solo tus días")
-  -- En el modo Auctionator, solo Auctionator
-  InstallAuctionator()
+  h = expect(ES.PriceHistory:Get(SILK), "sin precio con tu escaneo de ayer")
+  expect_eq(#h.days, 3, "días con los tuyos")
+  expect_eq(h.days[2].price, 520, "ayer, tu precio")
+  expect_eq(h.days[2].source, "scans", "ayer, de tu escaneo")
+  expect(h.now.price == 500 and h.now.source == "community", "ahora: %s, %s", tostring(h.now.price), tostring(h.now.source))
+  -- Acabas de escanear: manda el tuyo
+  ES.Invest.RecordScan(ScanWith(SILK, { 510, 5 }))
   ES.PriceHistory.Clear()
-  expect_eq(ES.PriceHistory:Get(LOTUS), nil, "modo Auctionator con el de la comunidad")
+  h = ES.PriceHistory:Get(SILK)
+  expect(h.now.price == 510 and h.source == "scans", "recién escaneado: %s, %s", tostring(h.now.price), tostring(h.source))
   CraftersJournalPrices.houses[key].history = "basura"
   expect_eq(ES.CommunityPrices.HistoryDays(SILK), nil, "cadena rara")
   CraftersJournalPrices = nil
   expect_eq(ES.CommunityPrices.HistoryDays(SILK), nil, "sin precios de la comunidad")
+end)
+
+test("Auctionator sin escanear desde hace 5 días: el precio de ahora y los días que faltan, de la app", function()
+  InstallAuctionator()
+  ES.db.scans[ES:RealmKey()].time = NOW - 5 * 86400
+  Days(SILK, { [6] = 190, [5] = 200 })
+  AUCTIONATOR_LATEST = { [SILK] = { price = 200, age = 5 } }
+  Buy(SILK, 10, 200)
+  expect_eq(ES.PriceHistory:Get(SILK).now.price, 200, "sin la app, lo último de Auctionator")
+  AppSilk({ [5] = 999, [2] = 280, [1] = 290 }, 300, 3600)
+  local h = expect(ES.PriceHistory:Get(SILK), "sin precio")
+  expect(h.now.price == 300 and h.now.age == 0 and not h.now.stale, "ahora: %s, hace %s días", tostring(h.now.price), tostring(h.now.age))
+  expect_eq(h.now.source, "community", "de dónde sale")
+  expect_eq(#h.days, 5, "días")
+  expect_eq(h.days[2].price, 200, "el día que Auctionator sí tiene es el suyo")
+  expect_eq(ES.Invest.ProposedPrice(SILK), 300, "precio propuesto al apuntar una fabricación")
+  -- En la pestaña: lo que vale y de dónde sale
+  OpenPage("invest")
+  expect_near(ES.Invest:Summary().totals.value, 3000, 0.01, "vale hoy")
+  local source = ES.CommunityPrices.SourceText(ES:CurrentScan())
+  expect(Page().status:GetText():find(source, 1, true), "la línea del origen dice: %s", Page().status:GetText())
+end)
+
+test("Auctionator: lo que buscas en esta sesión es más nuevo que la app", function()
+  InstallAuctionator()
+  ES.PriceHistory.Watch()
+  ES.db.scans[ES:RealmKey()].time = NOW - 5 * 86400
+  Days(SILK, { [0] = 250 })
+  AUCTIONATOR_LATEST = { [SILK] = { price = 250, age = 0 } }
+  AppSilk({ [1] = 290 }, 300, 3600)
+  expect_eq(ES.PriceHistory:Get(SILK).now.price, 300, "visto hoy, antes de entrar: la app")
+  AUCTIONATOR_LATEST[SILK].price = 270
+  AuctionatorUpdated()
+  local h = ES.PriceHistory:Get(SILK)
+  expect(h.now.price == 270 and h.now.source == "auctionator", "tras buscarlo: %s, %s", tostring(h.now.price), tostring(h.now.source))
 end)
 
 ---------------------------------------------------------------------------
@@ -2066,6 +2110,36 @@ test("correo: cobrar todo de golpe da una sola ventana con una línea por objeto
   expect_eq(ES.Invest:Item(GROMS).units, 20, "Gromsblood tras apuntar")
   expect_eq(ES.Invest:Item(DREAM).units, 30, "Dreamfoil desmarcado se apuntó")
   expect_eq(#IM().Lines(), 0, "lo desmarcado se vuelve a proponer")
+end)
+
+-- (link-batch-invest, 25-12) Estaban solo en memoria: recargando antes de contestar se perdían
+test("correo: las ventas sin contestar vuelven a salir después de recargar", function()
+  Buy(GROMS, 40, 50 * S)
+  Mailbox({ SaleMail("Gromsblood", 20, 12 * G, 60 * S) })
+  Take(1)
+  IM().Forget() -- (recargar: la memoria se pierde, lo guardado no)
+  expect_eq(#IM().Lines(), 0, "la prueba no prueba nada: siguen en memoria")
+  IM().OnLogin()
+  RunTimers()
+  local rows = ShownRows()
+  expect_eq(#rows, 1, "líneas tras recargar")
+  if not rows[1] then return end
+  expect_eq(rows[1].qty:GetText(), "20", "cantidad")
+  -- (otra zona no las suma otra vez)
+  IM().OnLogin()
+  expect_eq(IM().Lines()[1].n, 20, "se suman dos veces")
+  ClickOk()
+  expect_eq(ES.Invest:Item(GROMS).units, 20, "unidades tras apuntar")
+  expect_eq(ES.db.investMail, nil, "apuntadas, siguen guardadas")
+  -- Descartadas: no vuelven
+  Mailbox({ SaleMail("Gromsblood", 5, 3 * G, 15 * S) })
+  Take(1)
+  RunTimers()
+  MailWin():Hide()
+  IM().Forget()
+  IM().OnLogin()
+  RunTimers()
+  expect_eq(#ShownRows(), 0, "lo descartado vuelve a salir")
 end)
 
 test("correo: el mismo correo cobrado dos veces cuenta una; dos ventas iguales seguidas, dos", function()

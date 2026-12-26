@@ -28,7 +28,7 @@ local _, ES = ...
 --     media, para enseñarla; into: el producto)
 --   en el producto: { t, kind = "craft", n, unit, total, craft, from = { { item, n, unit,
 --     src } } }: una compra con lo que costaron los materiales, fijado al fabricar.
---     src: "book" (de la cartera, a su media), "vendor", "ah", "zero" o "manual"
+--     src: "book" (de la cartera, a su media), "vendor", "paid" (lo que pagaste en la AH), "ah", "zero" o "manual"
 -- (Una versión anterior del addon lee "use" como una compra: sin errores, con unidades
 -- de más en el material hasta que se actualice)
 ---------------------------------------------------------------------------
@@ -172,6 +172,34 @@ function Invest:Add(itemID, kind, n, price, isTotal, extra)
   return true
 end
 
+-- Compra de la AH recogida en el correo (Sales.OnTake, libro de ventas, smart-earn-sales): si ya
+-- inviertes en ese objeto (unidades en la cartera), se apunta sola, sin escribir nada (Bruno 24-12:
+-- «en las inversiones teníamos que imputar las cosas manualmente»). Lo que no está en tu cartera
+-- no se toca. Se borra con su X como cualquier otra. Opción: ES.db.noInvestAutoBuy
+function Invest.AutoBuy(itemID, n, unit, t)
+  if not ES.db or type(itemID) ~= "number" then return false end
+  -- (link-batch-invest) Lo que pide el lote en marcha de Ganar dinero es para fabricar, no una inversión
+  if ES.Earn and ES.Earn.BatchReserve then n = ES.Earn.BatchReserve(itemID, n, t) end
+  if ES.db.noInvestAutoBuy or not n or n <= 0 then return false end
+  local entry = Invest.Book()[itemID]
+  if type(entry) ~= "table" or type(entry.moves) ~= "table" then return false end
+  local r = Invest.Compute(entry.moves)
+  if r.broken or r.units <= 0 then return false end
+  local move = MakeMove("buy", n, unit, false, t)
+  if not move then return false end
+  move.auto = true
+  -- (en orden de fecha: el correo puede ser de antes que tu último movimiento; lo demás no se mueve)
+  local at = #entry.moves + 1
+  while at > 1 and (entry.moves[at - 1].t or 0) > move.t do at = at - 1 end
+  table.insert(entry.moves, at, move)
+  if Invest.Compute(entry.moves).broken then
+    table.remove(entry.moves, at)
+    entry.moves[#entry.moves + 1] = move
+  end
+  Invest.Dirty()
+  return true
+end
+
 -- Cambia la cantidad y el precio del movimiento i de un objeto (sigue siendo compra o
 -- venta, con su fecha). Mismos motivos que Add; además, si el cambio deja una venta de
 -- más unidades de las que había (y antes cuadraba): "units" y cuántas había para esa
@@ -272,11 +300,15 @@ function Invest.Recipes(itemID)
 end
 function Invest.CanCraft(itemID) return #Invest.Recipes(itemID) > 0 end
 
--- El precio propuesto por unidad de un material de fuera: el del vendedor; si no, el de
--- ahora en la AH; si no, 0. Devuelve precio, src ("vendor", "ah", "zero")
+-- El precio propuesto por unidad de un material de fuera: el del vendedor; si no, lo que
+-- pagaste de verdad en tus compras de la AH de los últimos días (libro de ventas, Sales.Paid:
+-- earn-real-sell-price, mejora 1, «beneficio real»); si no, el de ahora en la AH; si no, 0.
+-- Devuelve precio, src ("vendor", "paid", "ah", "zero")
 function Invest.ProposedPrice(itemID)
   local vendor = ES.Data.VendorPrices and ES.Data.VendorPrices[itemID]
   if vendor and vendor > 0 then return vendor, "vendor" end
+  local paid = ES.Sales and ES.Sales.Paid and ES.Sales.Paid(itemID)
+  if paid and paid > 0 then return paid, "paid" end
   local h = ES.PriceHistory and ES.PriceHistory:Get(itemID)
   local p = h and h.now and h.now.price
   if p and p > 0 then return p, "ah" end
@@ -573,11 +605,121 @@ function Invest.OwnDays(itemID)
 end
 
 -- Un objeto de la cartera con su precio (PriceHistory): Compute + itemID, moves, history
+-- Depósitos perdidos en la AH (earn-real-sell-price, mejora 1: «lo ganado de verdad»). Al anunciar
+-- pagas un depósito; si se vende te lo devuelven con el cobro (la factura no lo cuenta: ni se suma ni
+-- se resta), si caduca o lo retiras, se pierde. Por objeto: las unidades caducadas o retiradas desde
+-- `since` (libro de ventas) por lo que pagaste de depósito por unidad (los anuncios del registro de
+-- oro). Tus personajes de este servidor. 0 sin datos
+local depIndex, depKey
+local function SameServer(key, mine)
+  local a, b = type(key) == "string" and key:match("%-Player%-(%d+)%-"), mine
+  return not (a and b) or a == b
+end
+local function DepositIndex()
+  local GB, S = ES.GoldBook, ES.Sales
+  local gRoot = GB and ES.db and GB.Root()
+  local sRoot = S and S.Enabled and S.Enabled() and S.Root()
+  local mine = ES.CharKey and ES:CharKey()
+  mine = mine and mine:match("%-Player%-(%d+)%-")
+  -- (se guarda hasta que cambian los datos: cuántos movimientos y el último de cada personaje, y cuántas
+  -- líneas por día del libro; rendimiento: Inversiones lo pide por cada objeto en cada repintado)
+  -- (solo números: la clave se mira por cada objeto)
+  local moves, lastT, chars, days, lines = 0, 0, 0, 0, 0
+  for _, c in pairs(gRoot and gRoot.chars or {}) do
+    local mv = type(c) == "table" and type(c.moves) == "table" and c.moves
+    if mv then
+      local last = mv[#mv]
+      moves, chars = moves + #mv, chars + 1
+      lastT = lastT + (type(last) == "table" and tonumber(last.t) or 0)
+    end
+  end
+  for _, c in pairs(sRoot and sRoot.chars or {}) do
+    for _, l in pairs(type(c) == "table" and type(c.days) == "table" and c.days or {}) do
+      days, lines = days + 1, lines + (type(l) == "table" and #l or 0)
+    end
+  end
+  -- (solo los días desde la inversión más antigua: el libro guarda 130)
+  local oldest
+  for _, e in pairs(Invest.Book()) do
+    local m = type(e) == "table" and type(e.moves) == "table" and e.moves[1]
+    if type(m) == "table" and type(m.t) == "number" and (not oldest or m.t < oldest) then oldest = m.t end
+  end
+  local fromDay = oldest and S and S.Day and S.Day(oldest - 86400) or ""
+  local key = string.format("%s|%s|%d|%d|%d|%d|%d|%s|%d", tostring(mine), tostring(ES.RealmKey and ES:RealmKey()), moves, lastT, chars, days, lines, fromDay, ES.Archive.rev)
+  if depKey == key then return depIndex end
+  local idx = {}
+  local function At(id) idx[id] = idx[id] or { dep = 0, units = 0, lost = {} } return idx[id] end
+  for k, c in pairs(gRoot and gRoot.chars or {}) do
+    if SameServer(k, mine) then
+      for _, m in ipairs(type(c) == "table" and type(c.moves) == "table" and c.moves or {}) do
+        if type(m) == "table" and m.k == "post" and type(m.i) == "number" and type(m.d) == "number" and m.d < 0
+          and type(m.n) == "number" and m.n > 0 then
+          local x = At(m.i)
+          x.dep, x.units = x.dep - m.d, x.units + m.n
+        end
+      end
+    end
+  end
+  for k, c in pairs(sRoot and sRoot.chars or {}) do
+    if S.SameServer(k, c) then
+      for d, lines in pairs(type(c) == "table" and type(c.days) == "table" and c.days or {}) do
+        if type(d) ~= "string" or d < fromDay then lines = nil end
+        for _, l in ipairs(type(lines) == "table" and lines or {}) do
+          if type(l) == "table" and (l[2] == "expire" or l[2] == "cancel") and type(l[3]) == "number" and type(l[1]) == "number" then
+            local lost = At(l[3]).lost
+            lost[#lost + 1] = { l[1], tonumber(l[4]) or 0 }
+          end
+        end
+      end
+    end
+  end
+  -- (lo ya sumado por día, gold-history-forever: con patrones, sin partir cada fila)
+  for k, c in pairs(gRoot and gRoot.chars or {}) do
+    for d, text in pairs(SameServer(k, mine) and type(c) == "table" and type(c.old) == "table" and c.old or {}) do
+      if d >= fromDay and type(text) == "string" then
+        for id, dep, units in text:gmatch("ah,post,(%d+),,,%-,(%d+),(%d+)") do
+          if tonumber(units) > 0 then
+            local x = At(tonumber(id))
+            x.dep, x.units = x.dep + tonumber(dep), x.units + tonumber(units)
+          end
+        end
+      end
+    end
+  end
+  for k, c in pairs(sRoot and sRoot.chars or {}) do
+    for d, text in pairs(type(c) == "table" and type(c.old) == "table" and S.SameServer(k, c) and c.old or {}) do
+      local n = d >= fromDay and type(text) == "string" and GB.DayNumber(d)
+      for _, kind in ipairs(n and { "expire", "cancel" } or {}) do
+        for id, units in text:gmatch(kind .. ",(%d+),(%d+)") do
+          local lost = At(tonumber(id)).lost
+          lost[#lost + 1] = { n * 86400 + 43200, tonumber(units) } -- (el mediodía de ese día)
+        end
+      end
+    end
+  end
+  depIndex, depKey = idx, key
+  return idx
+end
+function Invest.LostDeposits(itemID, since, till)
+  local x = DepositIndex()[itemID]
+  if not x or x.units <= 0 then return 0 end
+  local units = 0
+  for _, l in ipairs(x.lost) do if l[1] >= (since or 0) and (not till or l[1] <= till) then units = units + l[2] end end
+  return math.floor(units * x.dep / x.units + 0.5)
+end
+
 function Invest:Item(itemID)
   local entry = Invest.Book()[itemID]
   local moves = entry and type(entry.moves) == "table" and entry.moves or {}
   local history = ES.PriceHistory:Get(itemID)
   local r = Invest.Compute(moves, history and history.now.price)
+  -- Lo ganado de verdad: el realizado, menos los depósitos que perdiste desde tu primer movimiento
+  -- (cerrada: hasta 2 días después del último, lo que tarda en caducar y cobrarse lo que anunciaste;
+  -- lo que anuncies de ese objeto meses después ya no es de esta inversión)
+  local first, last = moves[1] and moves[1].t, nil
+  for _, m in ipairs(moves) do if type(m.t) == "number" and (not last or m.t > last) then last = m.t end end
+  r.deposits = first and Invest.LostDeposits(itemID, first, r.closed and last and last + 2 * 86400 or nil) or 0
+  if r.deposits > 0 and not r.broken then r.realized = r.realized - r.deposits end
   r.itemID, r.moves, r.history = itemID, moves, history
   r.stale = history and history.now.stale or false
   return r

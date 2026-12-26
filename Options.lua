@@ -273,6 +273,10 @@ local OPTIONS = {
   { key = "minimap", cat = "general", label = "Botón del minimapa", desc = "El botón de Crafter's Journal junto al minimapa. También con /cj minimap.",
     get = function() return not (ES.db.minimap and ES.db.minimap.hide) end,
     set = function(on) ES:SetMinimapShown(on) end },
+  -- (stretch-main-window) Las dos ventanas, a su tamaño; la esquina hace lo mismo con clic derecho
+  { key = "resetSize", cat = "general", kind = "button", label = "Tamaño de la ventana", button = "Restablecer tamaño",
+    desc = "La ventana principal y la de opciones vuelven a su tamaño normal. También con clic derecho en la esquina de cada una.",
+    click = function() ES:ResetMainSize() ES:OptionsWindow().resetSize() end },
   { key = "noWhatsNew", cat = "general", label = "Mostrar las novedades al actualizar",
     desc = "Tras actualizar el addon, una ventana con lo nuevo de esa versión (una vez por versión). También se quita con su casilla \"No volver a mostrar\"." },
   -- Botón Exportar a la web de la cabecera (Export.lua). Se guarda en ES.db.noExportButton
@@ -372,6 +376,10 @@ local OPTIONS = {
   -- para apuntarlas (InvestMail.lua). Se guarda en ES.db.noInvestMailSales (desmarcada = true)
   { key = "noInvestMailSales", cat = "invest", label = "Preguntar al cobrar ventas del correo",
     desc = "Al cobrar en el buzón una venta de la AH de un objeto en el que tienes inversión, sale una ventana para apuntarla en Inversiones con la cantidad, el total y la comisión de la factura. Lo que no está en tu cartera no se pregunta." },
+  -- Compras de la AH recogidas en el correo de objetos con inversión abierta: se apuntan solas
+  -- (Invest.AutoBuy). Se guarda en ES.db.noInvestAutoBuy (desmarcada = true)
+  { key = "noInvestAutoBuy", cat = "invest", label = "Apuntar solas las compras de la AH",
+    desc = "Al recoger del buzón algo que compraste en la AH y en lo que ya tienes inversión, se apunta solo en Inversiones con su cantidad y precio. Lo que no está en tu cartera no se toca." },
   -- Columnas de la vista de lista que no se ven (InvestUI.lua, ES.InvestListColumns)
   { key = "investHiddenColumns", cat = "invest", kind = "hide", label = "Columnas de la lista",
     desc = "Clic en una columna para ocultarla de la vista de lista (o volver a mostrarla). El nombre del objeto gana el sitio.",
@@ -506,6 +514,35 @@ local function CreateSegmented(page, o)
     row.select:SetValue(SegmentedValue(o))
     local descH = tonumber(row.desc:GetStringHeight()) or 0
     return 5 + 14 + 5 + descH + 8 + 24 + 4
+  end
+  return row
+end
+
+-- Un botón (o.kind == "button"): nombre, qué hace y, debajo, el botón. o = { button, click }
+local function CreateButtonRow(page, o)
+  local row = CreateFrame("Frame", nil, page)
+  row:SetSize(CONTENT_W, 60)
+  row.option, row.isRow = o, true
+  row.label = row:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+  row.label:SetPoint("TOPLEFT", 32, -5)
+  row.label:SetWidth(DESC_W)
+  row.label:SetJustifyH("LEFT")
+  row.desc = row:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+  row.desc:SetPoint("TOPLEFT", row.label, "BOTTOMLEFT", 0, -5)
+  row.desc:SetWidth(DESC_W)
+  row.desc:SetJustifyH("LEFT")
+  row.desc:SetTextColor(0.78, 0.74, 0.66)
+  row.button = CreateFrame("Button", nil, row, "UIPanelButtonTemplate")
+  row.button:SetSize(180, 22)
+  row.button:SetPoint("TOPLEFT", row.desc, "BOTTOMLEFT", 0, -8)
+  row.button:SetScript("OnClick", function() o.click() end)
+  function row.Refresh()
+    row.label:SetText(L[o.label])
+    row.desc:SetText(L[o.desc])
+    row.button:SetText(L[o.button])
+    ES.UI.FitButton(row.button, 180, DESC_W)
+    local descH = tonumber(row.desc:GetStringHeight()) or 0
+    return 5 + 14 + 5 + descH + 8 + 22 + 6
   end
   return row
 end
@@ -748,7 +785,7 @@ local function CreateWindow()
   f.closeButton = CreateFrame("Button", nil, f, "UIPanelCloseButton")
   f.closeButton:SetPoint("TOPRIGHT", -3, -3)
   -- Esquina para ampliar o reducir, como la ventana principal (escala en ES.db.optionsScale)
-  ES.AddScaleGrip(f, "optionsScale")
+  ES.AddScaleGrip(f, "optionsScale", WIN_W, WIN_H)
 
   -- Izquierda: las categorías
   f.side = Box(f, 0.13, 0.095, 0.06, 0.95)
@@ -862,6 +899,7 @@ local function CreateWindow()
       local page = f.pages[o.cat] or f.pages.general
       local cb = o.kind == "segmented" and CreateSegmented(page, o)
         or o.kind == "radio" and CreateRadio(page, o)
+        or o.kind == "button" and CreateButtonRow(page, o)
         or o.kind == "hide" and CreateHideList(page, o) or CreateCheck(page, o)
       page.checks[#page.checks + 1] = cb
       f.checks[#f.checks + 1] = cb

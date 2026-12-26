@@ -7,6 +7,7 @@ local _, ES = ...
 --
 --   /cj whatsnew            todas las novedades (como mucho 3), sin contar como vistas
 --   /cj whatsnew 0.55.0     solo las de esa versión
+--   /cj esquina             el globo que enseña a agrandar la ventana, otra vez
 --   /cj mem                 en qué se va la memoria del addon (estimado, por partes) y
 --                           cuánto había en cada momento de la entrada
 --   /cj mem clear           cuánto libera vaciar cada caché
@@ -568,6 +569,12 @@ function ES.DevCommand(msg)
   end
   if msg:match("^bienvenida%s*$") then
     ES:ShowWhatsNew({ { version = ES.AddonVersion(), items = { ES.APP_HINT } } }, true, true)
+    return true
+  end
+  if msg:match("^esquina%s*$") then
+    ES.db.stretchTipSeen = nil
+    local f = ES:GetMainFrame()
+    if f:IsShown() then ES:RefreshStretchTip() else f:Show() end
     return true
   end
   if msg:match("^mem%s*$") then MemoryReport() return true end

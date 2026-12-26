@@ -12,7 +12,9 @@ local SENSE = {
   MIN_LINE = 1000,           -- 10s: con los ajustes por defecto, ninguna línea del lote deja menos (Bruno 21-12: «si y si», 10s por defecto como hasta la 0.79.1; antes 50s)
   MAX_CRAFTS_AH = 10,        -- fabricaciones por línea de la AH (las que ya llevas cuentan)
   MAX_CRAFTS_COOLDOWN = 1,   -- con enfriamiento: una
-  MIN_RETURN = 0.04,         -- cada línea deja al menos un 4% de lo que inviertes en ella
+  MIN_RETURN = 0.15,         -- cada línea deja al menos un 15% de lo que inviertes en ella (Bruno 25-12: «invertir 109g y un retorno de 15g, nadie va a hacer esto»; antes 4%)
+  MIN_CRAFT = 1000,          -- y 10s por fabricación (Bruno 25-12; con topes de menos de 10g, 1s)
+  MIN_CRAFT_SMALL = 100,
   MAX_SECONDS_AH = 15 * 60,  -- de fabricar, por línea de la AH
   MAX_SECONDS_VENDOR = 20 * 60, -- por línea de venta al vendedor
   MIN_GPH_VENDOR = 120000,   -- 12g por hora de fabricar al vendedor (nivel 60)
@@ -58,6 +60,8 @@ local function CheckBatch(res, cap)
     else
       expect(units <= SENSE.MAX_CRAFTS_AH, "%s: %d fabricaciones en una línea (más de %d)", name, units, SENSE.MAX_CRAFTS_AH)
     end
+    local perCraft = cap and cap < 100000 and SENSE.MIN_CRAFT_SMALL or SENSE.MIN_CRAFT
+    expect(value >= perCraft * units - 1, "%s: %s por fabricación, menos de %s", name, G(value / math.max(1, units)), G(perCraft))
     if (i.crafts or 0) > 0 then
       expect(i.invest > 0, "%s: fabrica %d sin invertir nada", name, i.crafts)
       expect(i.sale and i.sale > 0, "%s: sin precio de venta", name)

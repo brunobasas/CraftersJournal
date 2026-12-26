@@ -379,6 +379,23 @@ function Planner.ShoppingSource(plan, itemID)
   return found
 end
 
+-- Dónde comprarlo AHORA en una ruta empezada: lo de ShoppingSource, salvo que la ruta lo
+-- compre en la AH y un vendedor que has abierto te cobre menos (Ledger.NoteVendorPrices). La
+-- ruta cuenta el precio base del vendedor, sin tu descuento. Solo cambia el sitio y el precio
+-- que se enseñan: las recetas y los totales de la ruta (y lo que se exporta) son los mismos.
+-- Con un escaneo más nuevo que la ruta, cuenta el precio de la AH de ese (Shopping.CurrentUnit)
+function Planner.BuySource(plan, itemID)
+  local found = Planner.ShoppingSource(plan, itemID)
+  if not (found and found.source == "ah" and plan.lockStarted) then return found end
+  local seen = type(ES.charData) == "table" and ES.charData.vendorPrices
+  local price = type(seen) == "table" and seen[itemID]
+  if type(price) ~= "number" or price <= 0 then return found end
+  local ah = found.unit
+  if ES.Shopping then ah = ES.Shopping.CurrentUnit(itemID, found.quantity, ah, plan.lockPrices) end
+  if price >= ah then return found end
+  return { itemID = itemID, quantity = found.quantity, source = "vendor", unit = price, total = price * found.quantity }
+end
+
 -- Lo que pide la ruta desde tu nivel hasta el final: { [itemID] = unidades }, en
 -- fabricaciones enteras (ver Need)
 function Planner.NeedFrom(plan, level)
@@ -752,7 +769,7 @@ function Planner.PhaseNeed(plan, level, z, upTo)
   if stepTo and stepTo > upper and ES.Waypoints and ES.Waypoints.SoldNearMyAH then
     local far = {}
     for itemID in pairs(out) do
-      local src = Planner.ShoppingSource(plan, itemID)
+      local src = Planner.BuySource(plan, itemID)
       if src and src.source == "vendor" and not ES.Waypoints.SoldNearMyAH(itemID) then far[#far + 1] = itemID end
     end
     if far[1] then
@@ -1336,9 +1353,15 @@ end
 -- grupo, así que de cada grupo solo se puede hacer una (Ganar dinero proponía Arcanite
 -- Bar y Legionite Bar a la vez en el lote de hoy). Grupo: una clave cualquiera;
 -- r.cdGroup, si los datos lo traen, manda. nil: no comparte con ninguna
+-- Las de elementos también (25-12, SavedVariables de Bruno: tras transmutar Arcanite el juego dio
+-- la misma hora, al segundo, a las diez; Iron to Gold y Mithril to Truesilver van por su cuenta)
 local COOLDOWN_GROUP = {
   [17187] = "arcanite",   -- Transmute: Arcanite
   [1317279] = "arcanite", -- Transmute: Legionite
+  [17559] = "arcanite", [17560] = "arcanite", -- Air to Fire, Fire to Earth
+  [17561] = "arcanite", [17562] = "arcanite", -- Earth to Water, Water to Air
+  [17563] = "arcanite", [17564] = "arcanite", -- Undeath to Water, Water to Undeath
+  [17565] = "arcanite", [17566] = "arcanite", -- Life to Earth, Earth to Life
 }
 function Planner.CooldownGroup(r, id)
   if r and r.cdGroup ~= nil then return r.cdGroup or nil end

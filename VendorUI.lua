@@ -515,7 +515,19 @@ local function Label(itemID)
 end
 Vendor.Label = Label -- (también la ventana junto a la AH, AuctionSellUI)
 
+-- Precio nuevo en el vendedor abierto: el sitio de compra de la ruta puede cambiar
+-- (Planner.BuySource) y se repinta donde se ve
+local function NotePrices()
+  if not Ledger().NoteVendorPrices() then return end
+  if ES.Assistant then ES.Assistant.Refresh() end
+  if ES.RenderShopping then ES:RenderShopping() end
+  for _, page in ipairs(ES.professionPages or {}) do
+    if page:IsVisible() and page.plan and ES:RouteLock(page.profKey) then ES:RenderPlan(page) end
+  end
+end
+
 function Vendor:Refresh()
+  NotePrices()
   -- (desactivada en las opciones: Options.lua)
   if not (MerchantFrame and MerchantFrame:IsShown()) or not ES:VendorWindowOn() then
     if panel then panel:Hide() end

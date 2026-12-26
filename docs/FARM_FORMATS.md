@@ -120,8 +120,18 @@ CraftersJournalCommunity = {
       runSeconds = 780,          -- opcional, mazmorras: duración media de un run, con el tiempo fuera
     },
   },
+  earn = {                       -- opcional (Services add-sales-ledger-web D5): notas de Ganar dinero con tus ventas
+    day = "2026-12-23",          -- día (UTC) en que se calcularon; más de 3 días: el addon no las usa
+    when = { d = 3, h = 13 },    -- opcional (D17): cuándo se te vende más en 4 semanas; d: 0 = lunes … 6;
+                                 -- h: hora (0-23, de los reinos) en que empiezan las 3 horas con más ventas
+    items = {                    -- como mucho 400 objetos
+      [2589] = { w = 1.3, p = 950, s = "sells", n = 0 },  -- w: peso del orden (0,3 a 1,5); p: tu precio neto real
+    },                                                    -- (cobre, 0 si no hay); s: sells|slow|stuck|loss|ok; n: anunciadas
+  },
 }
 ```
+
+`earn` no cambia `v`: es un campo opcional. Sale solo si el servidor tiene ventas de la cuenta (ahora, solo para miembros). El addon es igual para todos: si está, Ganar dinero multiplica la puntuación por `w` y enseña `p`, `n` y la marca de `s`; si no, todo sigue igual.
 
 Cómo lo lee el addon (`FarmData.Read`):
 

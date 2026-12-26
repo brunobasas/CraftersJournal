@@ -31,6 +31,57 @@ InvestMail.HINT_MAX = 200
 local pending, order = {}, {}
 InvestMail.pending, InvestMail.order = pending, order -- (pruebas)
 
+-- Se guardan en ES.db.investMail[clave de la AH] = { línea, ... } (link-batch-invest): recargando antes de
+-- contestar se perdían, y la cartera se quedaba con lo que ya habías vendido
+local loaded, leaving -- (la clave ya leída; saliendo del juego: lo guardado no se toca)
+local function HouseKey()
+  local key = ES.db and ES.RealmKey and ES:RealmKey()
+  if type(key) == "string" and not (ES.Keys and ES.Keys.IsPending and ES.Keys.IsPending(key)) then return key end
+end
+local function Persist()
+  local key = HouseKey()
+  if not key or loaded ~= key or leaving then return end
+  local list = {}
+  for _, id in ipairs(order) do list[#list + 1] = pending[id] end
+  if type(ES.db.investMail) ~= "table" then
+    if not list[1] then return end
+    ES.db.investMail = {}
+  end
+  ES.db.investMail[key] = list[1] and list or nil
+  if not next(ES.db.investMail) then ES.db.investMail = nil end
+end
+
+local function Amount(x) return type(x) == "number" and x >= 0 and x < 1e12 end
+-- Lee lo guardado (una vez por sesión) y lo suma a lo que haya. true si trajo algo
+function InvestMail.Restore()
+  local key = HouseKey()
+  if not key or loaded == key then return false end
+  loaded = key
+  local saved = type(ES.db.investMail) == "table" and ES.db.investMail[key]
+  local any = false
+  for _, s in ipairs(type(saved) == "table" and saved or {}) do
+    if type(s) == "table" and type(s.itemID) == "number" and Amount(s.n) and Amount(s.bid) and Amount(s.cut) and Amount(s.sales) then
+      local line = pending[s.itemID]
+      if line then
+        line.n, line.bid, line.cut, line.sales = line.n + s.n, line.bid + s.bid, line.cut + s.cut, line.sales + s.sales
+        line.unknown, line.noInvoice = line.unknown or s.unknown, line.noInvoice or s.noInvoice
+      else
+        pending[s.itemID] = s
+        order[#order + 1] = s.itemID
+      end
+      any = true
+    end
+  end
+  Persist()
+  return any
+end
+-- Olvida lo de la sesión sin tocar lo guardado, como al recargar (pruebas)
+function InvestMail.Forget()
+  for k in pairs(pending) do pending[k] = nil end
+  for i = #order, 1, -1 do order[i] = nil end
+  loaded, leaving = nil, nil
+end
+
 -- Correos ya leídos: misma clave con el mismo número de correos en el buzón = el mismo
 -- correo (un addon puede cobrar dos veces el mismo antes de que el servidor lo borre).
 -- Dos correos iguales seguidos no se confunden: al borrar el primero, el buzón tiene uno
@@ -156,6 +207,7 @@ end
 
 -- Suma una venta a la línea de su objeto
 function InvestMail.Queue(itemID, sale)
+  InvestMail.Restore()
   local line = pending[itemID]
   if not line then
     line = { itemID = itemID, name = sale.name, n = 0, bid = 0, cut = 0, sales = 0 }
@@ -169,6 +221,7 @@ function InvestMail.Queue(itemID, sale)
   if sale.noInvoice then line.noInvoice = true end
   -- (lo escrito en la ventana se rehace con los números nuevos)
   line.qtyText, line.totalText = nil, nil
+  Persist()
   Schedule()
   return line
 end
@@ -205,14 +258,15 @@ end
 
 -- Las líneas que siguen teniendo inversión abierta, en orden
 function InvestMail.Lines()
-  local out = {}
+  local out, gone = {}, false
   for i = #order, 1, -1 do
     local id = order[i]
     if not pending[id] or not InvestMail.OpenUnits(id) then
-      pending[id] = nil
+      pending[id], gone = nil, true
       table.remove(order, i)
     end
   end
+  if gone then Persist() end
   for _, id in ipairs(order) do out[#out + 1] = pending[id] end
   return out
 end
@@ -223,11 +277,13 @@ function InvestMail.Resolve(itemID)
   for i = #order, 1, -1 do
     if order[i] == itemID then table.remove(order, i) end
   end
+  Persist()
 end
 
 function InvestMail.Clear()
   for k in pairs(pending) do pending[k] = nil end
   for i = #order, 1, -1 do order[i] = nil end
+  Persist()
 end
 
 -- Apunta una línea con lo escrito: n y total en cobre. La comisión, la de la factura en
@@ -276,3 +332,18 @@ function InvestMail.Install()
   end
 end
 InvestMail.Install()
+
+-- Al entrar, la ventana con las que se quedaron sin contestar (con un poco de margen tras la carga)
+InvestMail.LOGIN_WAIT = 5
+function InvestMail.OnLogin()
+  if not InvestMail.Enabled() or not InvestMail.Restore() then return end
+  if C_Timer and C_Timer.After then C_Timer.After(InvestMail.LOGIN_WAIT, InvestMail.Flush) else InvestMail.Flush() end
+end
+do
+  local f = CreateFrame("Frame")
+  f:RegisterEvent("PLAYER_ENTERING_WORLD")
+  f:RegisterEvent("PLAYER_LOGOUT")
+  f:SetScript("OnEvent", function(_, event)
+    if event == "PLAYER_LOGOUT" then leaving = true else InvestMail.OnLogin() end
+  end)
+end

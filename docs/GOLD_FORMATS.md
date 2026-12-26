@@ -27,14 +27,18 @@ CraftersJournalDB = {
             out = { repair = 2200, taxi = 300 },   -- cobre gastado por categoría (positivo)
           },
         },
-        -- (add-gold-statement) cada cambio de dinero, para el extracto; 35 días y 2.000 como mucho
+        -- (add-gold-statement) cada cambio de dinero, para el extracto; 90 días y 5.000 por personaje (20.000 en la cuenta); después, a `old`
         moves = {
           { t = 1766570000, d = 95000, c = "ah", g = 1329567,     -- hora Unix, cobre (+/-), categoría, oro después
-            k = "sale", i = 2589, n = 20, nm = "Linen Cloth" },   -- si se supo: tipo (sale, post, vsale, vbuy), objeto
+            k = "sale", i = 2589, n = 20, nm = "Linen Cloth" },   -- si se supo: tipo (sale, buy, post, vsale, vbuy), objeto
           { t = 1766570100, d = 185, c = "loot", g = 1329752,
             z = "Tanaris", x = 5 },                               -- botín y misiones: zona y veces (sumados)
           { t = 1766570200, d = -2000, c = "mail", g = 1327752,
             p = "Ana" },                                          -- correo y comercio: con quién
+        },
+        -- (gold-history-forever, 0.80.10) los movimientos viejos, sumados por día; no se borra
+        old = {
+          ["2026-12-13"] = "vendor,vsale,2589,,,+,5300,20,2;loot,,,Tanaris,,+,925,0,25",
         },
       },
     },
@@ -44,10 +48,13 @@ CraftersJournalDB = {
 
 - `inc` y `out` pueden faltar (día sin movimientos) y sus categorías solo salen si hubo algo.
 - `gold` puede faltar en un día raro (lo guardado roto se limpia, pero la app no debe fallar). Sin `gold`, la app no sube ese día.
-- Solo los **últimos 120 días**: lo más viejo se borra al entrar y al cambiar de día.
+- Los días **no se borran** (hasta la 0.80.9, solo 120), tampoco los de un personaje que no entra. La app sube los que cambian; el servidor guarda 730.
+- `old` (gold-history-forever): un texto por día; filas separadas por `;` y campos por `,`: categoría, tipo, objeto, zona, persona, signo (`+`/`-`), cobre, unidades, veces. Un campo vacío es «no se sabe»; dentro de un campo, `% , ; " \` y los de control van como `%XX`. Un movimiento está en `moves` o sumado en `old`, nunca en los dos: el detalle de un día es la suma de ambos. Una app vieja lo ignora.
+- Por qué un texto: el juego no carga un archivo con más de 262.143 valores distintos. Entonces el addon arranca vacío y al salir pisa el archivo.
 - La clave de `chars` (`ES:CharKey()`) no debe cambiar: el servidor identifica al personaje por ella (nombre y `realmKey` van como datos).
 - `moves` (add-gold-statement) es para el extracto de Mi oro y de la app: la app lo lee en el PC y **no lo sube**. La versión sigue en 1: una app vieja lo ignora. Σ `d` de un día = ganado − gastado de ese día.
 - (24-12) `z`, `x` y `p` son opcionales: el botín y las misiones seguidos de la misma zona y día van en un solo movimiento con `x` veces (un contador, no una fila por bicho); el correo y el comercio guardan con quién (`p`). Los movimientos viejos no los tienen.
+- (25-12, gold-log-truth) `k = "buy"`: compra de la subasta, con su objeto al recogerla del correo. Vender varios objetos a la vez deja un movimiento por objeto. `goldBook.logFix = 1`: ya se corrigió, una vez, lo que la 0.80.9 guardó con otra categoría u otro objeto; puede cambiar las categorías de días pasados, nunca su neto.
 - Los totales del día son **absolutos**: la app puede subir el mismo día varias veces (el servidor lo sustituye).
 
 ## Categorías
@@ -67,4 +74,15 @@ CraftersJournalDB = {
 
 Cómo se decide: primero la acción reciente (cobrar un correo, mandar uno, reparar todo: vale 5 s y solo para el primer cambio de dinero), después la ventana abierta o cerrada hace menos de 2 s, en este orden: comercio, AH, vuelos, instructor, buzón, vendedor, misión, botín. Del chat no se escucha nada (ni `LOOT_CLOSED`): fuera de una sesión de farmeo el addon no oye el botín ni el chat.
 
+Abrir otra ventana, despojar a una criatura o una pantalla de carga dan por cerradas las que siguieran abiertas (el juego no siempre avisa; el comercio con otro jugador aguanta). Una venta al vendedor de importe exacto que cayó en otra categoría pasa a `vendor`.
+
 Al entrar al juego solo se apunta `gold`: la diferencia con la sesión anterior no se sabe de qué es y no se cuenta.
+
+## Lo que te ha dado Ganar dinero (add-earn-tally)
+
+`CraftersJournalDB.earnTally = { v = 1, pool = { [itemID] = { { t, n, coste por unidad } } }, items = { [itemID] = { u, g, c, nc, last, nm } }, months = { ["AAAA-MM"] = { u, g, c, it = { [itemID] = unidades } } } }`
+
+- `c`: lo que costaron los materiales de lo vendido, en cobre (sin él, 0); `nc`: unidades vendidas sin el coste apuntado. Lo que se enseña es `g - c` (link-batch-invest).
+- `pool`: unidades fabricadas con un lote de Ganar dinero aún sin vender; caduca a los 30 días.
+- Cada venta (sale, vsale) saca del bote hasta lo que haya; `g` es la parte de lo cobrado (después de la comisión) de esas unidades.
+- La app lo lee en el PC para «Tu oro, al detalle» y sube los 3 últimos meses (`u`, `g` y los objetos de `it`) con el oro, para el marcador del mes de la web (Services unify-earn-marker).

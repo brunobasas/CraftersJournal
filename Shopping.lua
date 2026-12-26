@@ -12,6 +12,7 @@ local _, ES = ...
 --
 -- Por personaje: ES.charData.shopping[i] =
 --   { t, kind ("route" | "money" | "calc"), key, title, items = { { itemID, need, unit, source } } }
+-- y una sola de kind "items": los objetos sueltos que añades tú (Shopping.AddItem)
 
 local Shopping = {}
 ES.Shopping = Shopping
@@ -65,8 +66,189 @@ function Shopping.Add(kind, title, items, opts)
     end
   end
   lists[#lists + 1] = list
-  while #lists > MAX_LISTS do table.remove(lists, 1) end
+  while #lists > MAX_LISTS do
+    -- (la de los objetos sueltos no: suele ser la más antigua y no la hizo ningún botón)
+    table.remove(lists, lists[1].kind == "items" and 2 or 1)
+  end
   return list
+end
+
+---------------------------------------------------------------------------
+-- Objetos sueltos (openspec shopping-any-item; Discord, LadyXan: Bronze Tube para una
+-- misión, Big Iron Fishing Pole): cualquier objeto con su cantidad, sin receta. Van
+-- todos en una lista más, que se compra como las otras (AH, vendedor). Lo de la AH no
+-- guarda precio (unit nil, t = 0): cuenta siempre el del último escaneo
+---------------------------------------------------------------------------
+local MAX_NEED = 9999
+
+local function ItemsList()
+  for _, list in ipairs(Shopping.Lists()) do
+    if list.kind == "items" then return list end
+  end
+end
+
+-- Añade `qty` (1 por defecto) de un objeto; si ya estaba, se suman. Devuelve su línea
+function Shopping.AddItem(itemID, qty)
+  if type(itemID) ~= "number" or not ES.charData then return nil end
+  qty = math.max(1, math.floor(tonumber(qty) or 1))
+  local list = ItemsList()
+  if not list then
+    list = { t = 0, kind = "items", key = "items", title = L["Objetos sueltos"], items = {} }
+    local lists = Shopping.Lists()
+    lists[#lists + 1] = list
+  end
+  local item
+  for _, it in ipairs(list.items) do if it.itemID == itemID then item = it end end
+  if not item then
+    item = { itemID = itemID, need = 0 }
+    list.items[#list.items + 1] = item
+  end
+  item.need = math.min(MAX_NEED, item.need + qty)
+  -- De dónde, como la Calculadora: lo más barato entre el vendedor y la AH
+  local _, source = ES.Calc.AutoCost(itemID, item.need, ES:CurrentScan())
+  item.source = source or "ah"
+  item.unit = item.source == "vendor" and ES.Data.VendorPrices[itemID] or nil
+  return item
+end
+
+-- Los − y + de su fila (para quitarlo del todo, la ✕)
+function Shopping.StepItem(item, delta)
+  item.need = math.max(1, math.min(MAX_NEED, item.need + delta))
+end
+
+---------------------------------------------------------------------------
+-- Buscar un objeto por su nombre: los de los datos del addon (en su idioma y en inglés)
+-- y todo lo del último escaneo. El juego no busca por nombre, y de lo escaneado que no
+-- está en los datos (Big Iron Fishing Pole) solo sabe el nombre si lo tiene cargado: el
+-- resto se carga por tandas mientras escribes (LoadNames), nunca todo de golpe
+---------------------------------------------------------------------------
+local LOAD_BATCH, LOAD_GAP, LOAD_TRIES = 50, 0.1, 30
+local MIN_QUERY, MAX_FOUND = 2, 8
+local index -- { ids, lows, lang, missing, at, waiting, tries }
+
+local function Cached(id)
+  local f = C_Item and C_Item.IsItemDataCachedByID
+  if not f then return false end
+  local ok, yes = pcall(f, id)
+  return ok and yes == true
+end
+
+local function AddName(idx, id)
+  local name, en = ES:DataItemName(id), ES.Data.ItemNames[id]
+  if not name and Cached(id) then name = (ES:GetItemData(id)) end
+  if not name then return false end
+  local low = name:lower()
+  if en and en ~= name then low = low .. "\n" .. en:lower() end
+  idx.ids[#idx.ids + 1], idx.lows[#idx.lows + 1] = id, low
+  return true
+end
+
+local function NameIndex()
+  if index and index.lang == ES.lang then return index end
+  index = { ids = {}, lows = {}, lang = ES.lang, missing = {}, at = 0, waiting = {}, tries = {} }
+  for id in pairs(ES.Data.ItemNames) do AddName(index, id) end
+  local scan = ES:CurrentScan()
+  for id in pairs(scan and scan.items or {}) do
+    if type(id) == "number" and not ES.Data.ItemNames[id] and not AddName(index, id) then
+      index.missing[#index.missing + 1] = id
+    end
+  end
+  return index
+end
+
+-- ¿Quedan nombres por cargar?
+local function Loading(idx)
+  return C_Item ~= nil and C_Item.RequestLoadItemDataByID ~= nil and C_Item.IsItemDataCachedByID ~= nil
+    and (idx.at < #idx.missing or #idx.waiting > 0)
+end
+
+-- Carga los nombres que faltan, por tandas, mientras `active()` (el buscador tiene el
+-- foco). `onChange()` cuando llegan nombres o se acaba
+function Shopping.LoadNames(active, onChange)
+  local idx = NameIndex()
+  if idx.running or not Loading(idx) then return end
+  idx.running = true
+  local function Tick()
+    if idx ~= index or not active() then idx.running = nil return end
+    local added, waiting = false, {}
+    for _, id in ipairs(idx.waiting) do
+      if Cached(id) then
+        added = AddName(idx, id) or added
+      else
+        idx.tries[id] = (idx.tries[id] or 0) + 1
+        if idx.tries[id] < LOAD_TRIES then waiting[#waiting + 1] = id end
+      end
+    end
+    for _ = 1, LOAD_BATCH do
+      local id = idx.missing[idx.at + 1]
+      if not id then break end
+      idx.at = idx.at + 1
+      waiting[#waiting + 1] = id
+      pcall(C_Item.RequestLoadItemDataByID, id)
+    end
+    idx.waiting = waiting
+    local more = Loading(idx)
+    idx.running = more or nil
+    if added or not more then onChange() end
+    if more then C_Timer.After(LOAD_GAP, Tick) end
+  end
+  Tick()
+end
+
+-- (al cerrar la página: unos miles de nombres)
+function Shopping.DropNameIndex() index = nil end
+
+-- ¿Seguro que no se puede comprar? (ligado al recogerlo o de misión, y ni en la AH ni de un
+-- vendedor conocido). Solo se sabe de lo que el juego ya tiene cargado
+local function NotForSale(id, scan)
+  if ES.Data.VendorPrices[id] or (scan and scan.items and scan.items[id]) then return false end
+  local GetInfo = (C_Item and C_Item.GetItemInfo) or GetItemInfo
+  local bind = GetInfo and select(14, GetInfo(id))
+  return bind == 1 or bind == 4
+end
+
+local function Find(idx, query)
+  local found = {}
+  for i, low in ipairs(idx.lows) do
+    local at = low:find(query, 1, true)
+    if at then
+      found[#found + 1] = { id = idx.ids[i], low = low, starts = at == 1 or low:sub(at - 1, at - 1) == "\n" }
+    end
+  end
+  table.sort(found, function(a, b)
+    if a.starts ~= b.starts then return a.starts end
+    if a.low ~= b.low then return a.low < b.low end
+    return a.id < b.id
+  end)
+  local out, scan = {}, ES:CurrentScan()
+  for _, e in ipairs(found) do
+    if #out >= MAX_FOUND then break end
+    if not NotForSale(e.id, scan) then out[#out + 1] = e.id end
+  end
+  return out
+end
+
+-- Lo escrito en el buscador: "bronze tube", "5 bronze tube" o "5x bronze tube". Devuelve
+-- los objetos (como mucho MAX_FOUND; nil si aún es corto), la cantidad y si quedan nombres
+-- por cargar
+function Shopping.Search(text)
+  local query = strtrim(text or ""):lower()
+  if #query < MIN_QUERY then return nil, 1, false end
+  local idx = NameIndex()
+  -- (primero tal cual: hay nombres que empiezan por un número, 10 Pound Mud Snapper)
+  local out, qty = Find(idx, query), 1
+  local n, rest = query:match("^(%d+)%s*x?%s+(.+)$")
+  if #out == 0 and n then
+    if #rest < MIN_QUERY then return nil, 1, false end
+    qty, query = math.max(1, math.min(MAX_NEED, tonumber(n))), rest
+    out = Find(idx, query)
+  end
+  if #out == 0 then
+    -- (entero y ya cargado por el juego, aunque no esté en la AH ni en los datos)
+    local id = ES.Ledger.ItemIDByName(query)
+    if id then out[1] = id end
+  end
+  return out, qty, Loading(idx)
 end
 
 function Shopping.Remove(list)
@@ -152,9 +334,9 @@ function Shopping.ByPhase(profKey)
 end
 
 -- Fuente y precio de un material según la ruta (en los dos sitios, donde va la mayor
--- parte: Planner.ShoppingSource)
+-- parte; el vendedor, si te cobra menos: Planner.BuySource)
 local function SourceOf(plan, itemID)
-  local found = ES.Planner.ShoppingSource(plan, itemID)
+  local found = ES.Planner.BuySource(plan, itemID)
   if found then return found.source, found.unit end
   return (ES.Data.VendorPrices and ES.Data.VendorPrices[itemID]) and "vendor" or "ah", 0
 end
@@ -450,8 +632,16 @@ function Shopping.Status()
   for i = #lists, 1, -1 do
     if lists[i].kind == "route" and Shopping.RouteDone(lists[i].key) then table.remove(lists, i) end
   end
+  local loose -- (los objetos sueltos: Shopping.AddItem)
   for _, list in ipairs(lists) do
-    if not (list.kind == "route" and phased[list.key]) then AddList(list) end
+    if list.kind == "items" then loose = list
+    elseif not (list.kind == "route" and phased[list.key]) then AddList(list) end
+  end
+  -- Los objetos sueltos, arriba (debajo de una ruta larga no se veía lo que acabas de
+  -- añadir); lo que llevas, antes para las rutas y las demás listas
+  if loose then
+    AddList(loose)
+    table.insert(res.lists, 1, table.remove(res.lists))
   end
   return res
 end

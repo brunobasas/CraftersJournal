@@ -54,10 +54,15 @@ test("Ganar dinero: el % guardado se borra una vez y vuelve el mínimo en oro de
   expect(db.earnMinPct == nil and db.earnMinMode == nil and db.earnMinProfit == nil, "el % de antes sigue guardado")
   expect(db.earnMinGold and db.earnMinInOptions == nil, "sin la marca de la vez")
   expect_eq(ES.Earn.MinLineProfit(), ES.Earn.DEFAULT_MIN_LINE, "el mínimo por defecto")
-  expect_eq(ES.Earn.DEFAULT_MIN_LINE, 1000, "por defecto, 10s por receta (Bruno 21-12, como hasta la 0.79.1)")
+  expect_eq(ES.Earn.DEFAULT_MIN_LINE, 1000, "por defecto, 10s por fabricación")
+  -- (earn-worth-crafting) El de la 0.80.5-0.80.10 era por receta: 50s no pasan a ser 50s por fabricación
+  Boot({ scans = {}, earnMinGold = true, earnMinProfit = 5000 })
+  expect_eq(ES.Earn.MinLineProfit(), 1000, "los 50s por receta de antes cuentan como 50s por fabricación")
+  expect_eq(ES.Earn.MinReturn(), 15, "retorno mínimo por defecto")
   -- (lo que elija después se queda)
-  Boot({ scans = {}, earnMinGold = true, earnMinProfit = 50000 })
+  Boot({ scans = {}, earnMinGold = true, earnMinPerCraft = true, earnMinProfit = 50000, earnMinPct = 30 })
   expect_eq(ES.Earn.MinLineProfit(), 50000, "el mínimo elegido no sobrevive a /reload")
+  expect_eq(ES.Earn.MinReturn(), 30, "el retorno elegido no sobrevive a /reload")
 end, { boot = false })
 
 test("formatos antiguos: se migran al cargar", function()

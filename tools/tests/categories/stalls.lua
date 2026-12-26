@@ -154,3 +154,52 @@ for _, mode in ipairs({ "list", "grid" }) do
     Check("con 3 spots")
   end, { state = "full" })
 end
+
+-- openspec shopping-any-item: el buscador de la Lista de compra carga por tandas los nombres
+-- que el juego no tiene (una AH entera, miles de objetos): nunca todos de golpe, y para al
+-- dejar la casilla
+Stalls.NAMES_BATCH, Stalls.NAMES_MINSTR = 50, 3
+test("Lista de compra: buscar un objeto con una AH entera sin nombres no se para", function()
+  local asked = 0
+  C_Item = {
+    IsItemDataCachedByID = function(id) return not UNCACHED[id] end,
+    RequestLoadItemDataByID = function(id) asked = asked + 1 C_Timer.After(0.05, function() UNCACHED[id] = nil end) end,
+  }
+  local items = ES:CurrentScan().items
+  for id = 500001, 508000 do
+    items[id] = { minUnit = 100, quantity = 1, listings = 1, median = 100 }
+    UNCACHED[id] = true
+  end
+  OpenPage("shopping")
+  local page = ES.shoppingPage
+  expect_eq(asked, 0, "objetos pedidos solo por abrir la pestaña")
+  page.add:SetFocus()
+  local open = MInstr(function() page.add:GetScript("OnEditFocusGained")(page.add) end)
+  expect(asked <= Stalls.NAMES_BATCH, "al pulsar en la casilla pide %d objetos de golpe", asked)
+  page.add:SetText("item 5079")
+  local key = MInstr(page.addRefresh)
+  -- Medio segundo: unas tandas
+  local before = asked
+  RunTimers(0.5)
+  expect(asked > before and asked - before <= 6 * Stalls.NAMES_BATCH, "en 0,5 s pide %d", asked - before)
+  local worst, last = 0, nil
+  while asked ~= last do
+    last = asked
+    worst = math.max(worst, MInstr(function() RunTimers(0.1) end))
+  end
+  RunTimers(5)
+  expect_eq(asked, 8000, "nombres pedidos")
+  expect_eq(page.addResults.rows[1].itemID, 507900, "lo encuentra al llegar")
+  note("pulsar: %.2f M, una letra: %.2f M, la peor tanda: %.2f M instrucciones", open, key, worst)
+  expect(math.max(open, key, worst) <= Stalls.NAMES_MINSTR, "un paso cuesta %.2f M instrucciones", math.max(open, key, worst))
+  -- Al dejar la casilla se para
+  page.add:ClearFocus()
+  ES.Shopping.DropNameIndex()
+  for id = 500001, 508000 do UNCACHED[id] = true end
+  page.add:SetFocus()
+  page.add:GetScript("OnEditFocusGained")(page.add)
+  page.add:ClearFocus()
+  before = asked
+  RunTimers(5)
+  expect_eq(asked, before, "sigue pidiendo nombres sin la casilla")
+end, { state = "scan" })

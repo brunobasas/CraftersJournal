@@ -40,6 +40,7 @@ REQUIRED = {
     "invest": "Inversiones",
     "assistant": "Asistente",
     "auction": "Casa de Subastas",
+    "posting": "Publicar en la AH (los cuatro sitios)",
     "vendors": "Vendedores e instructores",
     "options": "Opciones",
     "whatsnew": "Novedades",

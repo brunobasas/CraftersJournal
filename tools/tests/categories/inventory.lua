@@ -92,6 +92,32 @@ test("precio de respaldo de Auctionator: solo en el modo de escaneo Auctionator"
   expect_eq(ES.Market:AddonPrice(4306), nil, "con la opción desactivada, se usa el precio de Auctionator")
 end)
 
+-- (app-prices-everywhere) No hay ninguno a la venta en el último escaneo: el último día de la app
+test("precio de respaldo de la app: el último día de su historial, salvo que Auctionator lo viera después", function()
+  local key, today = ES:RealmKey(), ES.Invest.Day()
+  ES.db.scans[key].items[4306] = nil
+  local function App(ago, price)
+    CraftersJournalPrices = { v = 1, region = "eu", generated = NOW, houses = { [key] = { time = NOW - 60, total = 1,
+      items = ";2589:15:200:9:15:15;", history = ";4306=" .. (today - ago) .. ":" .. price .. ";" } } }
+    ES.CommunityPrices.Clear()
+  end
+  App(1, 9000)
+  local p = expect(ES.Market:AddonPrice(4306), "sin precio de respaldo con el historial de la app")
+  expect(p.price == 9000 and p.source == "community" and p.age == 1, "precio %s, %s, %s", tostring(p.price), tostring(p.source), tostring(p.age))
+  BAGS[4306] = 7
+  local e = expect(Entry(ES.Inventory:List(), 4306), "no sale en la lista")
+  expect(not e.noAH and e.priceSource == "community", "el Inventario no usa el precio de la app")
+  InstallAuctionator()
+  AUCTIONATOR_LATEST = { [4306] = { price = 500, age = 2 } }
+  expect_eq(ES.Market:AddonPrice(4306).source, "community", "Auctionator, de hace 2 días")
+  AUCTIONATOR_LATEST[4306].age = 0
+  expect_eq(ES.Market:AddonPrice(4306).source, "Auctionator", "Auctionator, de hoy")
+  AUCTIONATOR_LATEST = nil
+  App(5, 9000)
+  expect_eq(ES.Market:AddonPrice(4306), nil, "de hace 5 días")
+  CraftersJournalPrices = nil
+end)
+
 test("lo que pide tu ruta empezada se guarda", function()
   local page, plan = StartRoute("Tailoring", 1, 75)
   local need = ES.Planner.RouteNeed("Tailoring", plan, 1, { keep = true })
@@ -101,6 +127,29 @@ test("lo que pide tu ruta empezada se guarda", function()
   local e = expect(Entry(ES.Inventory:List(), itemID), "el material no sale en la lista")
   expect(e.keep >= math.ceil(n.need - 0.001), "guarda %d y la ruta pide %s", e.keep, tostring(n.need))
 end)
+
+-- (link-batch-invest, 25-12) Recién comprado para el lote, la ventana de vender lo proponía a la AH
+test("lo que le queda por gastar al lote de Ganar dinero se guarda", function()
+  local saved = ES.charData.batch
+  local line = { recipeID = 2963, itemID = 2996, qty = 1, crafts = 10, done = 0, made = {},
+    buy = { { itemID = 2589, per = 2, source = "ah", unit = 10 } } }
+  ES.charData.batch = { started = NOW, scanTime = NOW, lines = { line } }
+  BAGS[2589] = 25
+  local function Check(keep, where)
+    local e = expect(Entry(ES.Inventory:List(), 2589), where .. ": no sale en la lista")
+    if not e then return end
+    expect_eq(e.keep, keep, where .. ": guarda")
+    expect(e.vendorN + e.ahN + (e.ahLater or 0) <= 25 - keep, "%s: propone vender lo del lote", where)
+    return e
+  end
+  local e = Check(20, "sin empezar a fabricar")
+  expect(e and e.keepBatch, "no dice que es del lote")
+  line.done = 4 -- (4 hechas: quedan 6, 12 unidades)
+  Check(12, "con 4 hechas")
+  ES.charData.batch = nil
+  Check(0, "sin lote")
+  ES.charData.batch = saved
+end, { state = "scan" })
 
 test("el pergamino de un paso futuro de tu ruta se guarda", function()
   -- (spec route-shopping-mode: Sastrería 100-175 compra en la AH el pergamino de la Capa
@@ -219,7 +268,7 @@ end)
 -- Discord (13-12): «journal is so wildly inaccurate». La ventana de vender en la AH proponía
 -- el Elixir of Holy Power a 5g 79s (el precio de su escaneo) con la más barata a 1g 69s.
 -- Ahora el precio se comprueba en la AH al anunciar: el primer clic busca, el segundo
--- anuncia con el de ahora, y la fila ya lo cuenta así
+-- anuncia con el de ahora
 test("vender de las bolsas en la AH: el precio se comprueba en la AH antes de anunciar", function()
   BAGS[2589] = 40
   local list = ES.Inventory:List()
@@ -235,16 +284,20 @@ test("vender de las bolsas en la AH: el precio se comprueba en la AH antes de an
   ES.Ledger.PostOnAH = function(_, itemID, n, unit) posted = { itemID = itemID, n = n, unit = unit } end
   ES.Confirm = function(_, o) if o.onYes then o.onYes() end end
   local ok, err = pcall(function()
+    ES.ahOpen = true
     ES.Earn.ClearLive()
-    expect_eq(ES.AuctionSell.Post(2589, 5, planned, 24), "search", "primer clic")
+    ES.AuctionSell.ResetAutoCheck()
+    expect_eq(ES.AuctionSell.Post(2589, 5, planned, 24), "ask", "primer clic")
     expect_eq(searched, 2589, "no busca el precio en la AH")
     expect(not posted, "el primer clic anuncia al precio del escaneo")
+    NOW = NOW + 1
+    ES.AuctionSell.Post(2589, 5, planned, 24)
     local again = Entry(ES.Inventory:List(), 2589)
     expect_eq(again and again.listPrice, live, "la fila, tras comprobarlo, con el precio de ahora (igualando)")
-    ES.AuctionSell.Post(2589, 5, planned, 24)
     posted = expect(posted, "el segundo clic no anuncia")
     if posted then expect_eq(posted.unit, ES.Ledger.PostPrice(live), "anuncia igual que la más barata de ahora, sin rebajar 1 cobre") end
   end)
+  ES.ahOpen = nil
   ES.CanLiveSearch, ES.LiveMinPrice, ES.Ledger.PostOnAH, ES.Confirm = unpack(saved)
   ES.Earn.ClearLive()
   if not ok then error(err, 0) end
@@ -253,25 +306,26 @@ end, { state = "scan" })
 -- Bruno (14-12): con «Ocultar el cobre cuando hay oro» (por defecto), la más barata a
 -- 31g 0s 93c salía en el chat como «31g 1s» y parecía que se iba a anunciar por encima de
 -- toda la AH. Los precios de anunciar y los de la AH en vivo van siempre con sus cobres
-test("anunciar: el chat da la más barata y el precio con sus cobres aunque se oculte el cobre", function()
+test("anunciar: el aviso da el precio con sus cobres aunque se oculte el cobre", function()
   ES.db.hideCopper = nil -- (activada: por defecto)
   local LIVE = 310093
   expect(ES.Money(LIVE) == ES.Money(310100), "con el cobre oculto, 31g 0s 93c ya no se redondea: la prueba no prueba nada")
-  local saved = { ES.CanLiveSearch, ES.LiveMinPrice, ES.Print, ES.Ledger.PostOnAH }
-  local said = {}
+  local saved = { ES.CanLiveSearch, ES.LiveMinPrice }
+  BAGS[2589], ES.ahOpen = 5, true
   ES.CanLiveSearch = function() return true end
   ES.LiveMinPrice = function(_, itemID, cb) cb(LIVE) end
-  ES.Print = function(_, msg) said[#said + 1] = msg end
-  ES.Ledger.PostOnAH = function() end
   local ok, err = pcall(function()
     ES.Earn.ClearLive()
-    ES.AuctionSell.Post(2589, 1, 310500, 24)
-    local text = table.concat(said, "\n")
-    expect(text:find(ES.MoneyExact(LIVE), 1, true), "el chat no da la más barata con sus cobres: %s", text)
-    expect(text:find(ES.MoneyExact(LIVE), 1, true), "el chat no da el precio de anunciar con sus cobres: %s", text)
+    ES.AuctionSell.ResetAutoCheck()
+    ES.AuctionSell.Post(2589, 1, 310500, 24, nil, nil, "panel")
+    local kind, text = ES.AuctionSell.Notice("panel", 2589)
+    expect_eq(kind, "offer", "el aviso")
+    expect(tostring(text):find(ES.MoneyExact(LIVE), 1, true), "el aviso no da el precio con sus cobres: %s", tostring(text))
   end)
-  ES.CanLiveSearch, ES.LiveMinPrice, ES.Print, ES.Ledger.PostOnAH = unpack(saved)
+  ES.CanLiveSearch, ES.LiveMinPrice = unpack(saved)
+  ES.ahOpen = nil
   ES.Earn.ClearLive()
+  ES.AuctionSell.ResetAutoCheck()
   if not ok then error(err, 0) end
 end, { state = "scan" })
 
@@ -333,9 +387,10 @@ test("ventana de vender: un clic, un anuncio", function()
     ES.Earn.ClearLive()
     ES.AuctionSell.ResetAutoCheck()
     -- Comprobado (la ventana lo hizo sola): el clic anuncia las 5, sin preguntar
+    ES.ahOpen = true
     ES.Earn.SetLive(2589, 900)
     ES.LiveMinPrice = function(_, _, cb) searches = searches + 1 cb(900) end
-    ES.AuctionSell.Post(2589, 5, 1000, 24)
+    ES.AuctionSell.Post(2589, 5, 900, 24)
     expect_eq(searches, 0, "busca otra vez con el precio ya comprobado")
     expect_eq(asked, 0, "pregunta antes de anunciar con el precio comprobado")
     expect_eq(#posted, 1, "el clic no anuncia")
@@ -344,12 +399,14 @@ test("ventana de vender: un clic, un anuncio", function()
     ES.Earn.ClearLive()
     posted = {}
     ES.LiveMinPrice = function(_, _, cb) searches = searches + 1 cb(nil) end
-    ES.AuctionSell.Post(2589, 5, 1000, 24)
-    ES.AuctionSell.Post(2589, 5, 1000, 24)
+    ES.AuctionSell.Post(2589, 5, 900, 24)
+    NOW = NOW + 1
+    ES.AuctionSell.Post(2589, 5, 900, 24)
     expect_eq(searches, 1, "vuelve a buscar en cada clic")
     expect_eq(#posted, 1, "sin respuesta de la AH no llega a anunciar")
     expect_eq(asked, 0, "pregunta antes de anunciar")
   end)
+  ES.ahOpen = nil
   ES.CanLiveSearch, ES.LiveMinPrice, ES.Ledger.PostOnAH, ES.Confirm, ES.Ledger.PostPriceState = unpack(saved)
   ES.Earn.ClearLive()
   ES.AuctionSell.ResetAutoCheck()
@@ -368,36 +425,39 @@ test("ventana de vender: precio de hace segundos, e igualar o 1 cobre menos", fu
   ES.Ledger.PostPriceState = function() return "fresh" end
   ES.LiveMinPrice = function(_, _, cb) searches = searches + 1 cb(900) end
   local ok, err = pcall(function()
+    ES.ahOpen = true
     ES.Earn.ClearLive()
     ES.AuctionSell.ResetAutoCheck()
     -- Igualar (por defecto)
     ES.Earn.SetLive(2589, 900)
-    ES.AuctionSell.Post(2589, 5, 1000, 24)
+    ES.AuctionSell.Post(2589, 5, 900, 24)
     expect_eq(posted[1] and posted[1].unit, 900, "igualando, anuncia a la más barata")
     -- 1 cobre menos
     ES.AuctionSell.SetPriceMode("undercut")
     expect_eq(ES.AuctionSell.PriceMode(), "undercut", "el selector no guarda 1 cobre menos")
-    ES.AuctionSell.Post(2589, 5, 1000, 24)
+    ES.AuctionSell.Post(2589, 5, 899, 24)
     expect_eq(posted[2] and posted[2].unit, 899, "con 1 cobre menos, anuncia 1 cobre por debajo")
     ES.AuctionSell.SetPriceMode("match")
     expect_eq(ES.db.postPrice, nil, "igualar no es la de por defecto")
     -- Pasados 40 s, ese precio ya no vale: el clic vuelve a mirar la AH en lugar de anunciar
     posted, searches = {}, 0
     NOW = saved[6] + 40
-    ES.AuctionSell.Post(2589, 5, 1000, 24)
+    ES.AuctionSell.Post(2589, 5, 900, 24)
     expect_eq(#posted, 0, "anuncia con un precio de hace 40 s")
     expect_eq(searches, 1, "no vuelve a mirar la AH")
+    ES.AuctionSell.ResetAutoCheck() -- (se deja el aviso sin aceptar)
     -- El ratón sobre la fila: se vuelve a mirar ya, y el clic de después anuncia
     NOW = saved[6] + 80
     ES.AuctionSell.CheckNow(2589)
     expect_eq(searches, 2, "pasar el ratón no vuelve a mirar la AH")
-    ES.AuctionSell.Post(2589, 5, 1000, 24)
+    ES.AuctionSell.Post(2589, 5, 900, 24)
     expect_eq(#posted, 1, "tras pasar el ratón, el clic no anuncia")
     -- (recién mirado, pasar el ratón otra vez no busca)
     ES.AuctionSell.CheckNow(2589)
     expect_eq(searches, 2, "busca otra vez con el precio de hace un momento")
   end)
   ES.CanLiveSearch, ES.LiveMinPrice, ES.Ledger.PostOnAH, ES.Confirm, ES.Ledger.PostPriceState, NOW, ES.db.postPrice = unpack(saved)
+  ES.ahOpen = nil
   ES.Earn.ClearLive()
   ES.AuctionSell.ResetAutoCheck()
   if not ok then error(err, 0) end
@@ -442,7 +502,11 @@ test("ventana de vender: el selector de duración cambia todas las subastas", fu
     expect(cheaper > 0, "ningún objeto con depósito para comparar")
     -- El clic en una fila anuncia con la duración elegida
     local e = Sell:List()[1]
-    Sell.Post(e.itemID, 1, e.listPrice, e.hours, nil, nil, true)
+    ES.ahOpen = true
+    ES.Earn.SetLive(e.itemID, e.listPrice)
+    Sell.Post(e.itemID, 1, e.listPrice, e.hours, nil, nil, "panel")
+    ES.ahOpen = nil
+    ES.Earn.ClearLive()
     expect_eq(posted[1] and posted[1].hours, 2, "la fila no anuncia a 2 h")
     -- Auto: vuelve a la elección según las alertas (y no se guarda nada)
     Sell.SetHoursMode("auto")
@@ -694,9 +758,9 @@ end, { state = "scan" })
 -- «The Auction House is busy». Pasar el ratón buscaba aunque el precio aún valía (la
 -- búsqueda ocupaba la AH justo en el clic), en la pestaña de vender no se comprobaba nada
 -- y el repaso de fondo seguía con el ratón encima. Ahora: en vender sí; con el ratón
--- encima, ninguna búsqueda salvo la fila bajo él si su precio caducó; la fila dice si el
--- clic anuncia ya y, con la AH ocupada, el clic no hace nada (ni chat ni búsqueda)
-test("ventana de vender: el ratón encima deja la AH libre y la fila dice si el clic anuncia", function()
+-- encima, ninguna búsqueda salvo la fila bajo él si su precio caducó; con la AH ocupada, el clic
+-- espera (ni chat ni búsqueda)
+test("ventana de vender: el ratón encima deja la AH libre", function()
   BAGS[2589], BAGS[2318] = 40, 12
   local saved = { ES.CanLiveSearch, ES.LiveMinPrice, C_AuctionHouse, AuctionHouseFrame, AuctionHouseFrameDisplayMode, NOW,
     ES.Ledger.PostOnAH, ES.Print, ES.Ledger.pendingPost }
@@ -718,7 +782,7 @@ test("ventana de vender: el ratón encima deja la AH libre y la fila dice si el 
     -- En la pestaña de vender (commodities) se comprueba
     Sell:AutoCheck(list, noop)
     expect_eq(#searches, 1, "en la pestaña de vender no comprueba")
-    expect_eq(Sell.RowState(2589), "ready", "la fila comprobada no está lista")
+    expect(ES.Earn.LiveFresh(2589) ~= nil, "la fila comprobada no está lista")
     -- Ratón sobre la fila comprobada: no busca, ni al pasar ni en el repaso de fondo
     NOW = NOW + Sell.AUTO_GAP
     Sell.CheckNow(2589, noop)
@@ -732,21 +796,22 @@ test("ventana de vender: el ratón encima deja la AH libre y la fila dice si el 
     NOW = NOW + ES.Earn.LIVE_FRESH + 1
     Sell.CheckNow(2318, noop)
     expect_eq(searches[3], 2318, "con el precio caducado, pasar el ratón no lo mira")
-    -- La AH ocupada: la fila lo dice y el clic no hace nada
+    -- La AH ocupada, o el anuncio anterior sin confirmar: el clic espera sin buscar ni publicar
+    ES.ahOpen = true
+    local before = #searches
     ready = false
-    expect_eq(Sell.RowState(2318), "busy", "con la AH ocupada, la fila no dice que espera")
-    expect_eq(Sell.Post(2589, 5, 1000, 24), "busy", "con la AH ocupada busca un precio que se tiraría")
+    expect_eq(Sell.Post(2589, 5, 900, 24, nil, nil, "panel"), "search", "con la AH ocupada")
+    expect_eq((Sell.Notice("panel", 2589)), "checking", "con la AH ocupada, la fila")
     ready = true
-    -- El anuncio anterior sin confirmar también es esperar
     ES.Ledger.pendingPost = { itemID = 1 }
-    expect_eq(Sell.RowState(2318), "busy", "con un anuncio por confirmar, la fila no dice que espera")
+    expect_eq(Sell.Post(2318, 3, 900, 24, nil, nil, "panel"), "search", "con un anuncio por confirmar")
+    expect_eq(#searches, before, "busca un precio que se tiraría")
+    expect_eq(posted, 0, "publica con la AH ocupada")
     ES.Ledger.pendingPost = nil
-    expect_eq(Sell.RowState(2318), "ready", "con la AH libre, la fila no vuelve a estar lista")
-    ES.Ledger.PostOnAH = saved[7]
-    posted = 0
-    ES.Ledger.PostOnAH = function() posted = posted + 1 end
-    Sell.Post(2318, 3, 1000, 24)
+    Sell.ResetAutoCheck()
+    Sell.Post(2318, 3, 900, 24, nil, nil, "panel")
     expect_eq(posted, 1, "lista, el clic no anuncia")
+    ES.ahOpen = nil
   end)
   ES.CanLiveSearch, ES.LiveMinPrice, C_AuctionHouse, AuctionHouseFrame, AuctionHouseFrameDisplayMode, NOW = unpack(saved, 1, 6)
   ES.Ledger.PostOnAH, ES.Print, ES.Ledger.pendingPost = saved[7], saved[8], saved[9]
@@ -800,9 +865,283 @@ test("en vivo: los de otro nivel de objeto no cuentan como la más barata", func
     expect_eq(ES:LiveOtherLevel(ID), 57, "no apunta que en la AH son de otro nivel")
     results[3] = { buyoutAmount = 17000, quantity = 1, itemKey = { itemID = ID, itemLevel = 50 } }
     expect_eq(ES.LiveMinFromResults(ID), 17000, "con uno de tu nivel, la más barata es esa")
+    -- GitHub #27 (Blueprint: Tanning Rack): 8 subastas iguales a 13g 11s salen en una línea con
+    -- quantity = 8 y el precio de CADA UNA; se dividía y salía a 1g 63s 87c
+    results = {
+      { buyoutAmount = 131100, quantity = 8, itemKey = { itemID = ID, itemLevel = 50 } },
+      { buyoutAmount = 140000, quantity = 1, itemKey = { itemID = ID, itemLevel = 50 } },
+    }
+    expect_eq(ES.LiveMinFromResults(ID), 131100, "8 subastas iguales agrupadas")
+    results[2].buyoutAmount = 110000
+    expect_eq(ES.LiveMinFromResults(ID), 110000, "una suelta más barata que el grupo")
   end)
   for _, k in ipairs({ "MakeItemKey", "GetNumItemSearchResults", "GetItemSearchResultInfo", "GetNumCommoditySearchResults" }) do A[k] = savedA[k] end
   C_AuctionHouse = hadA
   CC.GetContainerItemLink, GetDetailedItemLevelInfo = savedLink, savedInfo
   if not ok then error(err, 0) end
 end)
+
+-- La ventana de vender con la AH simulada (one-post-flow; el flujo de publicar, en posting.lua).
+-- `list`: las filas; fn(w): w.row(id), w.click(id), w.answer(precio) (llega la búsqueda en marcha),
+-- w.posted, w.searches, w.said
+local function SellWindow(list, fn)
+  local Sell, Earn, L = ES.AuctionSell, ES.Earn, ES.Ledger
+  local saved = { ES.CanLiveSearch, ES.LiveMinPrice, ES.LiveSearching, L.PostOnAH, ES.Print, ES.IsAuctionHouseOpen,
+    Sell.List, NOW, ES.Market.ReferencePrice, ES.Market.UsualPrice, ES.Market.AuctionatorPrice, ES.Inventory.Tooltip, ES.CurrentScan }
+  local w = { posted = {}, searches = {}, said = 0, usual = {} }
+  local waiting
+  ES.CanLiveSearch = function() return true end
+  ES.LiveMinPrice = function(_, id, cb) w.searches[#w.searches + 1] = id waiting = { id = id, cb = cb } end
+  ES.LiveSearching = function(_, id) return waiting ~= nil and waiting.id == id end
+  L.PostOnAH = function(_, id, n, unit)
+    w.posted[#w.posted + 1] = { id = id, n = n, unit = unit }
+    L.pendingPost = { itemID = id }
+  end
+  ES.Print = function() w.said = w.said + 1 end
+  ES.IsAuctionHouseOpen = function() return true end
+  local scan = { time = time(), items = {} }
+  ES.CurrentScan = function() return scan end
+  ES.Market.ReferencePrice = function(_, id) return w.usual[id] end
+  ES.Market.UsualPrice, ES.Market.AuctionatorPrice = function() end, function() end
+  ES.Inventory.Tooltip = function() return function() end end
+  Sell.List = function()
+    local out = {}
+    for i, e in ipairs(list) do
+      -- (como Inventory:List: con lo último comprobado que se puede enseñar)
+      e.base = e.base or e.listPrice
+      local live = Earn.LiveLast(e.itemID)
+      e.listPrice = live and Sell.LivePrice(e.base, live) or e.base
+      e.ahUnit = e.listPrice
+      out[i] = e
+    end
+    table.sort(out, function(a, b) return a.ahN * a.listPrice > b.ahN * b.listPrice end)
+    return out
+  end
+  function w.panel() return CraftersJournalAuctionSellPanel end
+  function w.row(id)
+    for _, r in ipairs(w.panel().rows) do if r._shown ~= false and r.entry and r.entry.itemID == id then return r end end
+  end
+  function w.click(id) local r = w.row(id) r:GetScript("OnClick")(r, "LeftButton") end
+  function w.enter(id) local r = w.row(id) r:GetScript("OnEnter")(r) return r end
+  function w.answer(price)
+    local q = waiting
+    waiting = nil
+    q.cb(price)
+  end
+  function w.confirm() local p = L.pendingPost L.pendingPost = nil Sell:Refresh() return p end
+  local ok, err = pcall(function()
+    Earn.ClearLive()
+    Sell.ResetAutoCheck()
+    Sell.closed = nil
+    L.pendingPost = nil
+    AuctionFrame:Show()
+    -- (la ventana, creada y sin el ratón encima: el marco simulado diría que sí)
+    Sell:Refresh()
+    w.panel().IsMouseOver = function() return false end
+    waiting, w.searches, w.said = nil, {}, 0
+    Sell.ResetAutoCheck()
+    NOW = NOW + 10
+    fn(w, Sell)
+  end)
+  local d = ES.ConfirmFrame()
+  if d then d.pending = nil d:Hide() end
+  if w.panel() then for _, r in ipairs(w.panel().rows) do r:GetScript("OnLeave")(r) end end
+  L.pendingPost = nil
+  ES.CanLiveSearch, ES.LiveMinPrice, ES.LiveSearching, L.PostOnAH, ES.Print, ES.IsAuctionHouseOpen = unpack(saved, 1, 6)
+  Sell.List, NOW, ES.Market.ReferencePrice, ES.Market.UsualPrice, ES.Market.AuctionatorPrice, ES.Inventory.Tooltip, ES.CurrentScan = unpack(saved, 7, 13)
+  Earn.ClearLive()
+  Sell.ResetAutoCheck()
+  if not ok then error(err, 0) end
+end
+local function SellRow(id, n, price) return { itemID = id, count = n, keep = 0, sellN = n, ahN = n, vendorN = 0, ahUnit = price, listPrice = price, hours = 24, verdict = "good", value = n * price } end
+
+local function Covered(row) return row.notice ~= nil and row.notice.cover._shown == true end
+
+test("ventana de vender: el aviso ocupa la fila pulsada, solo esa, y se va solo", function()
+  SellWindow({ SellRow(2589, 5, 100), SellRow(2318, 5, 50) }, function(w, Sell)
+    BAGS[2589], BAGS[2318] = 5, 5
+    Sell:Refresh() -- (las comprueba solas, sin que se vea)
+    local row, other = w.row(2589), w.row(2318)
+    expect(#w.searches == 1 and not Covered(row), "comprobándola sola, se ve en la fila")
+    w.click(2589)
+    expect(Covered(row) and row.notice.spin._shown and row.notice.text:GetText():find(ES.L["comprobando…"], 1, true), "al pulsar, el aviso no ocupa la fila")
+    expect(not Covered(other), "se tapa también la otra fila")
+    expect((row.name:GetText() or "") ~= "", "no se reconoce el objeto")
+    w.answer(90)
+    w.confirm()
+    expect_eq(row.kind, "offer", "con el precio")
+    expect(not row.notice.spin._shown, "con el precio, el spinner sigue")
+    expect_eq(w.said, 0, "líneas de chat (la fila ya lo dice)")
+    RunTimers(Sell.OFFER_KEEP + 1)
+    expect(not Covered(row), "el aviso se queda sobre la fila")
+    expect(row.qty:GetText():find(ES.MoneyExact(90), 1, true), "la fila no pasa a enseñar el precio comprobado: %s", row.qty:GetText())
+    expect_eq(#w.posted, 0, "anuncios")
+  end)
+end, { state = "scan" })
+
+test("ventana de vender: con el ratón encima las filas no se mueven y un doble clic no publica la siguiente", function()
+  local list = { SellRow(2589, 5, 300), SellRow(2318, 5, 200), SellRow(2592, 5, 100) }
+  SellWindow(list, function(w, Sell)
+    BAGS[2589], BAGS[2318], BAGS[2592] = 5, 5, 5
+    Sell:Refresh()
+    w.answer(300)
+    local first = w.enter(2589)
+    NOW = NOW + Sell.AUTO_GAP
+    -- El precio de ahora la deja la última por valor: con el ratón encima, no salta
+    ES.Earn.SetLive(2589, 10)
+    Sell:Refresh()
+    expect_eq(first.entry.itemID, 2589, "la fila bajo el ratón cambió de objeto")
+    NOW = NOW + Sell.PRICE_GUARD
+    w.click(2589)
+    expect_eq(w.posted[1] and w.posted[1].id, 2589, "objeto publicado")
+    -- Confirmado: sale de la lista y la siguiente sube bajo el ratón
+    table.remove(list, 1)
+    local before = #w.searches
+    w.confirm()
+    expect_eq(first.entry.itemID, 2318, "la siguiente no sube")
+    expect_eq(#w.searches, before + 1, "la fila que sube bajo el ratón no se comprueba al momento")
+    expect_eq(w.searches[#w.searches], 2318, "lo que se comprueba")
+    w.answer(200)
+    first:GetScript("OnClick")(first, "LeftButton") -- (el segundo clic de un doble clic)
+    expect_eq(#w.posted, 1, "un doble clic publica también la siguiente")
+    NOW = NOW + Sell.SHIFT_GUARD
+    first:GetScript("OnClick")(first, "LeftButton")
+    expect_eq(w.posted[2] and w.posted[2].id, 2318, "la siguiente, con un clic")
+  end)
+end, { state = "scan" })
+
+test("ventana de vender: el ratón quieto en una fila la mantiene comprobada, sin buscar sin fin", function()
+  SellWindow({ SellRow(2589, 5, 100) }, function(w, Sell)
+    BAGS[2589] = 5
+    Sell:Refresh()
+    w.answer(100)
+    local search = ES.LiveMinPrice
+    ES.LiveMinPrice = function(_, id, cb) w.searches[#w.searches + 1] = id cb(100) end
+    w.enter(2589)
+    RunTimers(ES.Earn.LIVE_FRESH + 3)
+    expect_eq(#w.searches, 2, "caducado el precio con el ratón encima, búsquedas")
+    expect(ES.Earn.LiveFresh(2589) ~= nil, "la fila bajo el ratón no está lista")
+    RunTimers(1800)
+    expect(#w.searches <= 1 + Sell.HOVER_RENEW, "%d búsquedas en media hora con el ratón quieto", #w.searches)
+    ES.LiveMinPrice = search
+  end)
+end, { state = "scan" })
+
+test("ventana de vender: la cantidad y el precio se leen enteros en todos los idiomas", function()
+  -- (6 px por letra; un icono de moneda, 2 letras)
+  local function Measure(fs)
+    local t = (fs:GetText() or ""):gsub("|T.-|t", "##"):gsub("|A.-|a", "##"):gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", "")
+    return select(2, t:gsub("[^\128-\191]", "")) * 6
+  end
+  local ok, err = pcall(function()
+    for _, lang in ipairs({ "es", "en", "de", "fr", "ru" }) do
+      ES:SetLanguage(lang)
+      local e = SellRow(2589, 140, 12345678)
+      e.sellN, e.verdict = 200, "watch"
+      SellWindow({ e }, function(w, Sell)
+        Sell:Refresh()
+        local row = w.row(2589)
+        row.qty.GetUnboundedStringWidth, row.fitted = Measure, nil
+        Sell:Refresh()
+        expect(Measure(row.qty) <= Sell.TEXT_W, "%s: no cabe: %s", lang, row.qty:GetText())
+        expect(row.qty:GetText():find("140", 1, true) and row.qty:GetText():find("1234", 1, true), "%s: faltan la cantidad o el precio", lang)
+        row.qty.GetUnboundedStringWidth = nil
+      end)
+    end
+  end)
+  ES:SetLanguage("es")
+  if not ok then error(err, 0) end
+end, { state = "scan" })
+
+-- Bruno 26-12: «lo que no queremos es que todo el rato esté parpadeando la UI, que se ve que desde
+-- detrás se están haciendo cambios»
+test("ventana de vender: al abrir la AH los precios cambian una sola vez, todos juntos, y luego quieta", function()
+  local list = { SellRow(2589, 5, 300), SellRow(2318, 5, 200), SellRow(2592, 5, 100) }
+  SellWindow(list, function(w, Sell)
+    local busy = false
+    local hadReady, search = Sell.AHReady, ES.LiveMinPrice
+    Sell.AHReady = function() return not busy and hadReady() end
+    -- La AH de verdad: cada mensaje la ocupa y la libera, con sus dos eventos
+    ES.LiveMinPrice = function(self, id, cb)
+      busy = true
+      search(self, id, cb)
+      FireEvent("AUCTION_HOUSE_THROTTLED_MESSAGE_SENT")
+      C_Timer.After(0.5, function()
+        busy = false
+        FireEvent("AUCTION_HOUSE_THROTTLED_SYSTEM_READY")
+        w.answer(id == 2589 and 10 or 150) -- (la primera pasa a valer menos que las otras)
+      end)
+    end
+    local ok, err = pcall(function()
+      Sell:Refresh()
+      local rows = w.panel().rows
+      local function Look()
+        local t = {}
+        for i, r in ipairs(rows) do
+          if r._shown ~= false and r.entry then
+            t[#t + 1] = table.concat({ r.entry.itemID, r.name:GetText(), r.qty:GetText(), r.cost:GetText(), tostring(Covered(r)) }, "/")
+          end
+        end
+        return table.concat(t, "\n")
+      end
+      local looks, last = 0, Look()
+      local order = {}
+      for i, r in ipairs(rows) do order[i] = r.entry and r.entry.itemID end
+      for _ = 1, 60 do
+        RunTimers(0.25)
+        NOW = NOW + 0.25
+        local now = Look()
+        if now ~= last then
+          looks, last = looks + 1, now
+          expect_eq(#w.searches, 3, "cambian antes de acabar: búsquedas hechas")
+        end
+      end
+      expect_eq(#w.searches, 3, "búsquedas al abrir, una por fila")
+      expect_eq(looks, 1, "veces que cambia lo que se ve")
+      for i, r in ipairs(rows) do if order[i] then expect_eq(r.entry.itemID, order[i], "la fila " .. i .. " cambió de sitio") end end
+      -- Cinco minutos sin tocar nada, con mensajes ajenos a la AH (Auctionator, la vista del juego)
+      local paints, lists, List = 0, 0, Sell.List
+      for _, r in ipairs(rows) do paints = paints - (r.repaints or 0) end
+      Sell.List = function(...) lists = lists + 1 return List(...) end
+      for _ = 1, 100 do
+        busy = true
+        FireEvent("AUCTION_HOUSE_THROTTLED_MESSAGE_SENT")
+        RunTimers(1)
+        NOW = NOW + 1
+        busy = false
+        FireEvent("AUCTION_HOUSE_THROTTLED_SYSTEM_READY")
+        RunTimers(2)
+        NOW = NOW + 2
+      end
+      Sell.List = List
+      for _, r in ipairs(rows) do paints = paints + (r.repaints or 0) end
+      expect_eq(#w.searches, 3, "búsquedas tras cinco minutos quieta")
+      expect_eq(paints, 0, "filas redibujadas en reposo")
+      expect_eq(lists, 0, "veces que se rehace la lista en reposo")
+      -- Caducado, al pasar el ratón se mira otra vez: solo esa fila, y sin que se vea
+      w.enter(2318)
+      expect_eq(#w.searches, 4, "al pasar el ratón por una caducada no se mira")
+      expect_eq(Look(), last, "se ve al pasar el ratón")
+    end)
+    Sell.AHReady, ES.LiveMinPrice = hadReady, search
+    if not ok then error(err, 0) end
+  end)
+end, { state = "scan" })
+
+test("ventana de vender: con un aviso abierto o el ratón encima, los precios esperan", function()
+  local list = { SellRow(2589, 5, 300), SellRow(2318, 5, 200) }
+  SellWindow(list, function(w, Sell)
+    BAGS[2589], BAGS[2318] = 5, 5
+    Sell:Refresh()
+    w.answer(290)
+    RunTimers(3)
+    w.answer(190)
+    local over = true
+    w.panel().IsMouseOver = function() return over end
+    RunTimers(5)
+    expect(w.row(2318).qty:GetText():find(ES.MoneyExact(200), 1, true), "cambia con el ratón encima: %s", w.row(2318).qty:GetText())
+    over = false
+    RunTimers(5)
+    expect(w.row(2318).qty:GetText():find(ES.MoneyExact(190), 1, true), "al irse el ratón no cambia: %s", w.row(2318).qty:GetText())
+  end)
+end, { state = "scan" })

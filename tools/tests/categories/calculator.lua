@@ -129,7 +129,7 @@ test("un precio escrito a mano manda hasta el siguiente escaneo", function()
 end, { state = "full" })
 
 test("Calculadora y Ganar dinero: mismo coste de materiales y misma venta", function()
-  ES.db.earnMinProfit = 1
+  ES.db.earnMinProfit, ES.db.earnMinPct = 1, 0
   ES.Earn:Clear()
   local res = ES.Earn:Ideas()
   local checked, diffs = 0, {}

@@ -77,7 +77,7 @@ test("añadir con la misma clave sustituye la anterior", function()
 end, { state = "full" })
 
 test("Ganar dinero añade a la lista lo que compra el lote", function()
-  ES.db.earnMinProfit = 1
+  ES.db.earnMinProfit, ES.db.earnMinPct = 1, 0
   ES.Earn:Clear()
   local res = ES.Earn:Ideas()
   expect(#res.batch > 0, "sin lote")
@@ -1021,7 +1021,7 @@ test("las listas guardadas no llevan los pergaminos de la ruta", function()
   -- (una lista guardada es fija: al aprender la receta y gastarse el pergamino lo
   -- volvería a pedir. Los pergaminos van solo en la lista viva de la ruta)
   ScrollRoute(100, false)
-  ES.db.earnMinProfit = 1
+  ES.db.earnMinProfit, ES.db.earnMinPct = 1, 0
   ES.Earn:Clear()
   local res = ES.Earn:Ideas()
   local items = res.shopping and #res.shopping > 0 and res.shopping
@@ -1690,3 +1690,156 @@ test("filas sin valor: el texto llega hasta el borde, sin la columna vacía del 
   for i, l in ipairs(page.lines) do if l.value and l.value ~= "" and page.rows[i] then total = i end end
   expect(total and seen[total] and seen[total] <= -170, "una fila con valor ya no deja su columna: %s", tostring(total and seen[total]))
 end)
+---------------------------------------------------------------------------
+-- Objetos sueltos (openspec shopping-any-item; Discord, LadyXan: Bronze Tube para una
+-- misión y Big Iron Fishing Pole no se podían poner en la lista)
+---------------------------------------------------------------------------
+local BRONZE_TUBE, FISHING_POLE = 4371, 6367
+
+-- Un cliente que carga los objetos al pedirlos: lo de UNCACHED no está hasta RequestLoad
+local function AsyncItems()
+  local asked = {}
+  C_Item = {
+    IsItemDataCachedByID = function(id) return not UNCACHED[id] end,
+    RequestLoadItemDataByID = function(id)
+      asked[#asked + 1] = id
+      C_Timer.After(0.05, function() UNCACHED[id] = nil end)
+    end,
+  }
+  return asked
+end
+
+local function ItemRow(itemID)
+  for _, l in ipairs(ES.shoppingPage.lines or {}) do if l.item == itemID then return l end end
+end
+
+local function Type(text)
+  local page = ES.shoppingPage
+  page.add:SetFocus()
+  page.add:GetScript("OnEditFocusGained")(page.add)
+  page.add:SetText(text)
+  page.addRefresh()
+end
+
+test("objeto suelto: escribir «5 bronze tube» lo añade con su cantidad y su precio", function()
+  OpenPage("shopping")
+  local page = ES.shoppingPage
+  Type("5 bronze tube")
+  expect(page.addResults:IsShown(), "no salen resultados")
+  expect_eq(page.addResults.rows[1].itemID, BRONZE_TUBE, "primer resultado")
+  expect(page.addResults.rows[1].text:GetText():find("5× ", 1, true), "el resultado no dice la cantidad")
+  page.add:GetScript("OnEnterPressed")(page.add)
+  expect_eq(page.add:GetText(), "", "la casilla no se vacía")
+  local it = expect(ItemsOf(ES.Shopping.Status(), "items")[BRONZE_TUBE], "no está en la lista")
+  expect_eq(it.left, 5, "cuántos faltan")
+  expect(it.unit > 0, "sin precio")
+  expect(ES.Shopping.Wants(BRONZE_TUBE), "la compra en la AH no lo reconoce como de la lista")
+  local row = expect(ItemRow(BRONZE_TUBE), "la pestaña no tiene su fila")
+  -- − y + en la fila; por debajo de 1 no baja; la ✕ lo quita y con él la lista
+  row.onStep(5)
+  expect_eq(ItemsOf(ES.Shopping.Status(), "items")[BRONZE_TUBE].left, 10, "tras +5")
+  row.onStep(-50)
+  expect_eq(ItemsOf(ES.Shopping.Status(), "items")[BRONZE_TUBE].left, 1, "no baja de 1")
+  ES.Shopping.AddItem(BRONZE_TUBE, 2)
+  expect_eq(ItemsOf(ES.Shopping.Status(), "items")[BRONZE_TUBE].left, 3, "añadirlo otra vez suma")
+  ItemRow(BRONZE_TUBE).onSkip()
+  expect_eq(#ES.Shopping.Lists(), 0, "listas tras quitarlo")
+end, { state = "scan" })
+
+test("objeto suelto que no sale en ninguna receta: su nombre se carga y se compra en la AH", function()
+  ITEM_INFO[FISHING_POLE] = { name = "Big Iron Fishing Pole", sell = 100 }
+  UNCACHED[FISHING_POLE] = true
+  expect(not ES.Data.ItemNames[FISHING_POLE], "está en los datos: la prueba no prueba nada")
+  ES:CurrentScan().items[FISHING_POLE] = { minUnit = 25000, quantity = 1, listings = 1, median = 25000, ladder = { 25000, 1 } }
+  AsyncItems()
+  OpenPage("shopping")
+  local page = ES.shoppingPage
+  Type("big iron f") -- (sin la f, Big Iron Bomb, que sí está en los datos)
+  expect_eq(page.addResults.rows[1].itemID, nil, "aún sin nombre y ya sale")
+  expect_eq(Plain(page.addResults.rows[1].text:GetText()), ES.L["Buscando nombres…"], "mientras se cargan")
+  RunTimers()
+  expect_eq(page.addResults.rows[1].itemID, FISHING_POLE, "al llegar su nombre")
+  -- Con «big iron» salen las dos
+  Type("big iron")
+  expect_eq(page.addResults.found, 2, "resultados de «big iron»")
+  Type("big iron f")
+  page.addResults.rows[1]:GetScript("OnClick")(page.addResults.rows[1])
+  local e = expect(ItemsOf(ES.Shopping.Status(), "items")[FISHING_POLE], "no está en la lista")
+  expect_eq(e.it.source, "ah", "de dónde sale")
+  expect_eq(e.unit, 25000, "precio del escaneo")
+  -- Comprar siguiente lo abre
+  local id, n = ES.Shopping.NextToBuy(ES.Shopping.Status())
+  expect_eq(id, FISHING_POLE, "lo siguiente que comprar")
+  expect_eq(n, 1, "cuántos")
+  -- El precio es siempre el del último escaneo, y el tooltip no compara con «0c»
+  ES:CurrentScan().items[FISHING_POLE] = { minUnit = 50000, quantity = 1, listings = 1, median = 50000, ladder = { 50000, 1 } }
+  ES:RenderShopping()
+  local row = ItemRow(FISHING_POLE)
+  expect_eq(row.unit, 50000, "precio tras otro escaneo")
+  expect(not row.stale, "avisa de precio viejo")
+  local tip = table.concat(TooltipLines(row.tooltip, {}), "\n")
+  expect(not tip:find("Cuando se hizo la lista", 1, true), "el tooltip compara con un precio que no hay: %s", tip)
+end, { state = "scan" })
+
+test("objeto suelto: arrastrarlo a la casilla o Mayús+clic en su enlace", function()
+  local cursor
+  GetCursorInfo = function() if cursor then return "item", cursor, "item:" .. cursor end end
+  ClearCursor = function() cursor = nil end
+  local hook
+  HandleModifiedItemClick = function() end
+  local old = hooksecurefunc
+  hooksecurefunc = function(a, b, c) if a == "HandleModifiedItemClick" then hook = b elseif old then old(a, b, c) end end
+  OpenPage("shopping")
+  local page = ES.shoppingPage
+  cursor = FISHING_POLE
+  page.add:GetScript("OnReceiveDrag")(page.add)
+  expect_eq(cursor, nil, "el cursor sigue con el objeto")
+  expect_eq(ItemsOf(ES.Shopping.Status(), "items")[FISHING_POLE].left, 1, "arrastrado")
+  -- Sin nada en el cursor, un clic en la casilla no añade nada
+  page.add:GetScript("OnMouseDown")(page.add)
+  local shift = IsShiftKeyDown
+  IsShiftKeyDown = function() return true end
+  local link = "|cffffffff|Hitem:" .. BRONZE_TUBE .. "::::|h[Bronze Tube]|h|r"
+  expect(hook, "sin gancho de los enlaces")
+  hook(link)
+  expect(not ItemsOf(ES.Shopping.Status(), "items")[BRONZE_TUBE], "sin la casilla activa, Mayús+clic también añade")
+  page.add:SetFocus()
+  page.add:SetText("20 ")
+  hook(link)
+  IsShiftKeyDown = shift
+  expect_eq(ItemsOf(ES.Shopping.Status(), "items")[BRONZE_TUBE].left, 20, "con la cantidad escrita")
+end, { state = "scan" })
+
+test("objetos sueltos: se buscan en cada idioma y un nombre que empieza por número no es cantidad", function()
+  for _, l in ipairs(ES.LANGS) do
+    ES:SetLanguage(l.key)
+    local found = ES.Shopping.Search("3 " .. ES:DataItemName(BRONZE_TUBE))
+    local ok = false
+    for _, id in ipairs(found) do ok = ok or id == BRONZE_TUBE end
+    expect(ok, "%s: «%s» no lo encuentra", l.key, ES:DataItemName(BRONZE_TUBE))
+  end
+  ES:SetLanguage("en")
+  ES.Shopping.DropNameIndex()
+  ES.Data.ItemNames[6292] = "10 Pound Mud Snapper"
+  local found, qty = ES.Shopping.Search("10 pound mud")
+  expect_eq(found[1], 6292, "10 Pound Mud Snapper")
+  expect_eq(qty, 1, "su cantidad")
+  found, qty = ES.Shopping.Search("4x 10 pound mud")
+  expect_eq(found[1], 6292, "con la cantidad delante")
+  expect_eq(qty, 4, "la cantidad de delante")
+end, { state = "scan" })
+
+test("objetos sueltos: arriba de la lista, pero las bolsas cuentan antes para las demás", function()
+  ES.Shopping.AddItem(BRONZE_TUBE, 5)
+  ES.Shopping.Add("calc", "x", { { itemID = BRONZE_TUBE, quantity = 4, unit = 800, source = "vendor" } })
+  -- (añadida después de la de objetos sueltos: aun así, esta va primera)
+  BAGS[BRONZE_TUBE] = 6
+  local st = ES.Shopping.Status()
+  expect_eq(st.lists[1].list.kind, "items", "la primera")
+  expect_eq(ItemsOf(st, "items")[BRONZE_TUBE].left + ItemsOf(st, "calc")[BRONZE_TUBE].left, 3, "falta entre las dos")
+  expect_eq(ItemsOf(st, "calc")[BRONZE_TUBE].left, 0, "la de la Calculadora, llena")
+  -- Y no se va aunque se añadan muchas listas
+  for i = 1, 25 do ES.Shopping.Add("calc", "l" .. i, { { itemID = 2592, quantity = 1, unit = 1, source = "ah" } }) end
+  expect(ItemsOf(ES.Shopping.Status(), "items")[BRONZE_TUBE], "25 listas nuevas echan los objetos sueltos")
+  expect(#ES.Shopping.Lists() <= 20, "%d listas", #ES.Shopping.Lists())
+end, { state = "scan" })
