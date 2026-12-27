@@ -267,12 +267,17 @@ def main():
     # Pergaminos que en Classic vendía un PNJ y en Forever solo suelta una criatura
     # (tools/forever/scroll_drops.csv; Discord: Pattern: Herbalist's Gloves ya no la vende
     # Harlown Darkweave): sin vendedor y con ese botín
+    scroll_drop_items = set()
     with open(HERE / "forever" / "scroll_drops.csv", encoding="utf-8") as f:
         for r in csv.DictReader(l for l in f if not l.startswith("#")):
             item_id, mob = int(r["item"]), int(r["npc"])
             if item_id in scrolls:
                 items[item_id] = ([], items.get(item_id, ([], []))[1])
-                drops[item_id] = ([mob], 1, 0, None)
+                # (varias filas del mismo pergamino: lo sueltan todas esas criaturas, como el
+                # Handbook of Deadly Poison V, de los seis jefes de Ruins of Ahn'Qiraj)
+                mobs = drops[item_id][0] if item_id in scroll_drop_items else []
+                drops[item_id] = (mobs + [mob], len(mobs) + 1, 0, None)
+                scroll_drop_items.add(item_id)
                 npcs_needed.add(mob)
                 droppers.add(mob)
 

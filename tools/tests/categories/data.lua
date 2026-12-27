@@ -508,21 +508,33 @@ end, { boot = false })
 -- de vendedor y con su criatura
 test("recetas que en Forever ya no vende nadie: su botín, sin vendedor (scroll_drops.csv)", function()
   local f = assert(io.open(ADDON_DIR .. "/tools/forever/scroll_drops.csv", "rb"))
+  -- (un pergamino puede salir de varias criaturas: una fila por cada una, como el Handbook
+  -- of Deadly Poison V de los seis jefes de Ruins of Ahn'Qiraj)
   local mobs, n = {}, 0
   for line in f:lines() do
     local item, mob = line:match("^(%d+),%a+,.-,(%d+),")
-    if item then mobs[tonumber(item)], n = tonumber(mob), n + 1 end
+    if item then
+      item = tonumber(item)
+      mobs[item] = mobs[item] or {}
+      table.insert(mobs[item], tonumber(mob))
+      n = n + 1
+    end
   end
   f:close()
   expect(n >= 24, "scroll_drops.csv: %d filas", n)
-  expect_eq(mobs[7361], 3783, "Herbalist's Gloves: Shadethicket Raincaller")
+  expect_eq(mobs[7361] and #mobs[7361] == 1 and mobs[7361][1], 3783, "Herbalist's Gloves: Shadethicket Raincaller")
   local bad, seen = {}, {}
-  for item, mob in pairs(mobs) do
+  for item, list in pairs(mobs) do
     local s = ES.Data.ItemSources[item] or {}
-    local npc = ES.Data.NPCs[mob]
     if s.v or s.lim then bad[#bad + 1] = string.format("%d: sigue con vendedor", item) end
-    if not (s.d and #s.d == 1 and s.d[1] == mob) then bad[#bad + 1] = string.format("%d: no lleva a la criatura %d", item, mob) end
-    if not (npc and npc[3] and ES.Data.NPCLevels[mob]) then bad[#bad + 1] = string.format("%d: la criatura %d, sin sitio o sin nivel", item, mob) end
+    local listed = {}
+    for _, m in ipairs(s.d or {}) do listed[m] = true end
+    if #(s.d or {}) ~= #list then bad[#bad + 1] = string.format("%d: %d criaturas en los datos y %d en el CSV", item, #(s.d or {}), #list) end
+    for _, mob in ipairs(list) do
+      local npc = ES.Data.NPCs[mob]
+      if not listed[mob] then bad[#bad + 1] = string.format("%d: no lleva a la criatura %d", item, mob) end
+      if not (npc and npc[3] and ES.Data.NPCLevels[mob]) then bad[#bad + 1] = string.format("%d: la criatura %d, sin sitio o sin nivel", item, mob) end
+    end
   end
   Each(function(prof, id, r)
     if r.scroll and mobs[r.scroll] then
@@ -841,6 +853,16 @@ test("Venenos: tope por nivel, solo de pícaro, y cada receta de instructor con 
   for _, id in ipairs({ 439500, 439503, 439505, 458822, 1214168 }) do
     expect(data.recipes[id] and data.recipes[id].gone, "%d (%s) no está marcada como que no la enseña nadie", id,
       tostring(data.recipes[id] and data.recipes[id].name))
+  end
+  -- Deadly Poison V: su libro lo sueltan los seis jefes de Ruins of Ahn'Qiraj (Wowhead Forever,
+  -- «Unchanged»; tools/forever/scroll_drops.csv), no «Fuente desconocida»
+  expect_eq(data.recipes[25347] and data.recipes[25347].scroll, 21302, "Deadly Poison V: su libro")
+  local src = ES.Data.ItemSources and ES.Data.ItemSources[21302]
+  local mobs = {}
+  for _, id in ipairs(src and src.d or {}) do mobs[id] = true end
+  for _, boss in ipairs({ 15339, 15340, 15341, 15348, 15369, 15370 }) do
+    expect(mobs[boss], "Handbook of Deadly Poison V: falta el jefe %d de AQ20 entre los que lo sueltan", boss)
+    expect(ES.Data.NPCs[boss], "el jefe %d de AQ20 no está en ES.Data.NPCs", boss)
   end
 end, { boot = false })
 
