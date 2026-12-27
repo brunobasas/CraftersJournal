@@ -30,7 +30,7 @@ ES.Data.Poisons = {
   recipes = {
     [2835] = { name = "Deadly Poison", t = { 1, 175, 200, 225 }, fee = 9000, train = 130, lvl = 30, class = "ROGUE", r = { { 5173, 1 }, { 3372, 1 } }, out = { 2892, 1 }, oq = 1 },
     [2837] = { name = "Deadly Poison II", t = { 1, 215, 240, 265 }, fee = 16000, train = 170, lvl = 38, class = "ROGUE", r = { { 5173, 2 }, { 3372, 1 } }, out = { 2893, 1 }, oq = 1 },
-    [3420] = { name = "Crippling Poison", t = { 1, 125, 150, 175 }, fee = 3000, train = 1, lvl = 20, class = "ROGUE", r = { { 2930, 1 }, { 3371, 1 } }, out = { 3775, 1 }, oq = 1 },
+    [3420] = { name = "Crippling Poison", t = { 1, 125, 150, 175 }, fee = 4300, train = 1, lvl = 20, class = "ROGUE", r = { { 2930, 1 }, { 3371, 1 } }, out = { 3775, 1 }, oq = 1 },
     [3421] = { name = "Crippling Poison II", t = { 1, 275, 300, 325 }, fee = 44000, train = 230, lvl = 50, class = "ROGUE", r = { { 8923, 3 }, { 8925, 1 } }, out = { 3776, 1 }, oq = 1 },
     [5763] = { name = "Mind-numbing Poison", t = { 1, 150, 175, 200 }, fee = 6000, train = 100, lvl = 24, class = "ROGUE", r = { { 2928, 1 }, { 2930, 1 }, { 3371, 1 } }, out = { 5237, 1 }, oq = 1 },
     [6510] = { name = "Blinding Powder", t = { 1, 170, 195, 220 }, fee = 14000, train = 150, lvl = 34, class = "ROGUE", r = { { 3818, 1 } }, out = { 5530, 3 }, oq = 1 },

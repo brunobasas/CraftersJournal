@@ -46,3 +46,4 @@ spell,name,cost,reqskill,source
 11358,Deadly Poison IV,46000,250,In-game Rogue trainer 2026-12-20 (4g 14s at Honored = 4g 60s base; Requires Poisons (250); level 54)
 13230,Wound Poison IV,48000,260,In-game Rogue trainer 2026-12-20 (4g 32s at Honored = 4g 80s base; Requires Poisons (260); level 56)
 11343,Instant Poison VI,51000,280,In-game Rogue trainer 2026-12-20 (4g 59s at Honored = 5g 10s base; Requires Poisons (280); level 60)
+3420,Crippling Poison,4300,1,In-game Rogue trainer Hogral Bakkan 2026-12-27 (43s at Friendly: no discount there, the other 18 cost exactly their base price at the same trainer); Requires Poisons (1); level 20
