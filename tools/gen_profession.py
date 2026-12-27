@@ -177,6 +177,18 @@ TOOL_HOTFIXES = {
 CLASS_ONLY = {
     9513: "ROGUE",  # Thistle Tea: misión de pícaro (Recipe: Thistle Tea), 5 dic
 }
+# Venenos de Season of Discovery que trae el cliente de Forever y que no enseña ningún instructor de
+# pícaro: ni Osborne the Night Man (918, Stormwind) ni Fenthwick (5167, Ironforge) ni Eltheen
+# Nightbreeze (252379, de Forever, Zephras Isle), con la lista entera a la vista (hasta nivel 60),
+# 2026-12-20 y 2026-12-27. No tienen pergamino, y lo que los enseña en SoD (226394-226397, 234124)
+# no está en el ItemSparse de Forever ni en QuestieDB. Sin instructor en Forever: gone
+NOT_TAUGHT = {
+    439500,   # Sebacious Poison
+    439503,   # Atrophic Poison
+    439505,   # Numbing Poison
+    458822,   # Occult Poison I
+    1214168,  # Occult Poison II
+}
 # Ya no se ligan al recogerlo (10 nov): Swiftfeather Arrow, Swiftstrike Shot
 NOT_BOP_HOTFIXES = {274387, 274388}
 FOREVER_FEES = HERE / "forever" / "trainer_fees.csv"
@@ -983,9 +995,9 @@ def main():
             if spec:
                 parts.append(f'spec = "{spec}"')
             parts.append(f"sq = {c['item_quality'].get(scroll, 1)}")
-        elif sid in c["untaught"]:
+        elif sid in c["untaught"] or sid in NOT_TAUGHT:
             # De instructor en Classic, pero en Forever no la enseña ninguno ni tiene
-            # pergamino: la ruta no puede usarla
+            # pergamino: la ruta no puede usarla (y los venenos de SoD de NOT_TAUGHT)
             parts.append("gone = true")
         elif acquire == "3":
             # Valor propio de Forever: sin instructor ni pergamino (Basic Campfire), básica

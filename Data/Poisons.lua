@@ -49,11 +49,11 @@ ES.Data.Poisons = {
     [13229] = { name = "Wound Poison III", t = { 1, 265, 290, 315 }, fee = 43000, train = 220, lvl = 48, class = "ROGUE", r = { { 8923, 1 }, { 5173, 2 }, { 8925, 1 } }, out = { 10921, 1 }, oq = 1 },
     [13230] = { name = "Wound Poison IV", t = { 1, 305, 330, 355 }, fee = 48000, train = 260, lvl = 56, class = "ROGUE", r = { { 8923, 2 }, { 5173, 2 }, { 8925, 1 } }, out = { 10922, 1 }, oq = 1 },
     [25347] = { name = "Deadly Poison V", t = { 1, 300, 325, 350 }, scroll = 21302, train = 290, sq = 3, class = "ROGUE", r = { { 5173, 7 }, { 8925, 1 } }, out = { 20844, 1 }, oq = 1 },
-    [439500] = { name = "Sebacious Poison", t = { 1, 300, 325, 350 }, class = "ROGUE", r = { { 8923, 4 }, { 8925, 1 } }, out = { 217345, 1 }, oq = 1 },
-    [439503] = { name = "Atrophic Poison", t = { 1, 300, 325, 350 }, class = "ROGUE", r = { { 8924, 7 }, { 8925, 1 } }, out = { 217347, 1 }, oq = 1 },
-    [439505] = { name = "Numbing Poison", t = { 1, 300, 325, 350 }, class = "ROGUE", r = { { 8924, 3 }, { 8925, 1 }, { 8923, 1 } }, out = { 217346, 1 }, oq = 1 },
-    [458822] = { name = "Occult Poison I", t = { 1, 295, 320, 345 }, class = "ROGUE", r = { { 5173, 5 }, { 8925, 1 }, { 8923, 5 } }, out = { 226374, 1 }, oq = 1 },
-    [1214168] = { name = "Occult Poison II", t = { 1, 300, 325, 350 }, class = "ROGUE", r = { { 5173, 7 }, { 8925, 1 } }, out = { 234444, 1 }, oq = 1 },
+    [439500] = { name = "Sebacious Poison", t = { 1, 300, 325, 350 }, gone = true, class = "ROGUE", r = { { 8923, 4 }, { 8925, 1 } }, out = { 217345, 1 }, oq = 1 },
+    [439503] = { name = "Atrophic Poison", t = { 1, 300, 325, 350 }, gone = true, class = "ROGUE", r = { { 8924, 7 }, { 8925, 1 } }, out = { 217347, 1 }, oq = 1 },
+    [439505] = { name = "Numbing Poison", t = { 1, 300, 325, 350 }, gone = true, class = "ROGUE", r = { { 8924, 3 }, { 8925, 1 }, { 8923, 1 } }, out = { 217346, 1 }, oq = 1 },
+    [458822] = { name = "Occult Poison I", t = { 1, 295, 320, 345 }, gone = true, class = "ROGUE", r = { { 5173, 5 }, { 8925, 1 }, { 8923, 5 } }, out = { 226374, 1 }, oq = 1 },
+    [1214168] = { name = "Occult Poison II", t = { 1, 300, 325, 350 }, gone = true, class = "ROGUE", r = { { 5173, 7 }, { 8925, 1 } }, out = { 234444, 1 }, oq = 1 },
   },
 }
 

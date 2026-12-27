@@ -836,5 +836,11 @@ test("Venenos: tope por nivel, solo de pícaro, y cada receta de instructor con 
   expect_eq(deadly.lvl, 30, "Deadly Poison: nivel de personaje")
   expect_eq(deadly.train, 130, "Deadly Poison: habilidad")
   expect(#(data.trainers or {}) > 0, "Venenos sin instructores (de pícaro)")
+  -- Los de Season of Discovery no los enseña ningún instructor de Forever (vistos tres, uno de
+  -- Forever): «En Forever no la enseña ningún instructor», no «Fuente desconocida»
+  for _, id in ipairs({ 439500, 439503, 439505, 458822, 1214168 }) do
+    expect(data.recipes[id] and data.recipes[id].gone, "%d (%s) no está marcada como que no la enseña nadie", id,
+      tostring(data.recipes[id] and data.recipes[id].name))
+  end
 end, { boot = false })
 
