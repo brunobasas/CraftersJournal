@@ -72,7 +72,7 @@ local function Sources(r, e)
   if fee or r.trainer then Add({ kind = "trainer", cost = fee }) end
   if r.basic then
     Add({ kind = "basic" }) -- se aprende sola al coger la profesión (dato del cliente)
-  elseif r.gone then
+  elseif ES.Planner.Gone(r) then
     -- De instructor en Classic, pero en Forever no la enseña ninguno (ver gen_profession.py)
     Add({ kind = "unknown", gone = true })
   elseif not fee and not r.trainer and not r.scroll and not r.favor and r.basic == nil then
@@ -130,7 +130,7 @@ function Collection:Build(profKey)
     e.specOK = not r.spec or ES:HasSpecialization(r.spec) -- (Tribal, Goblin...: solo con ella)
     -- ¿Puedes aprenderla ya? nivel suficiente y una fuente a mano (no botín)
     -- (las que Forever no enseña no tienen nivel de instructor: el de ponerse amarilla)
-    local level = r.train or (r.gone and r.t and r.t[2]) or (r.t and r.t[1]) or 1
+    local level = r.train or (ES.Planner.Gone(r) and r.t and r.t[2]) or (r.t and r.t[1]) or 1
     e.level = level
     -- Su instructor solo la enseña tras una misión que no has hecho (Discolored): aún
     -- no se puede aprender, y la ficha dice qué misión es (spec recipe-requirements)

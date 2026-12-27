@@ -1423,6 +1423,16 @@ function Planner.Fee(recipe)
 end
 local Fee = Planner.Fee
 
+-- ¿Forever no la enseña? (recipe.gone, de tools/gen_profession.py). Si un instructor la ha
+-- listado (Ledger:ReadTrainer, CraftersJournalDB.trainerFees), sí la enseña: lo visto en el
+-- juego manda sobre los datos, como en Fee. Así una receta que Forever añada a un instructor
+-- (los venenos de Season of Discovery, por ejemplo) se puede usar sin esperar a otros datos
+function Planner.Gone(recipe)
+  if not (recipe and recipe.gone) then return false end
+  local seen = recipe.id and ES.db and ES.db.trainerFees and ES.db.trainerFees[recipe.id]
+  return not (type(seen) == "table" and seen.cost)
+end
+
 -- Recetas de pergamino buscadas por sus fuentes reales (misión, vendedor, AH;
 -- ver Waypoints.RecipeSource): solo si la profesión está en la prueba piloto
 local function Sourced(recipe, opts)
@@ -1865,7 +1875,7 @@ end
 BaseLearnSkill = function(recipe, opts)
   local fee, train = Fee(recipe)
   if Known(recipe) then return train or 1 end -- ya la sabes: siempre disponible
-  if recipe.gone then return nil end -- Forever no la enseña (ver tools/gen_profession.py)
+  if Planner.Gone(recipe) then return nil end -- Forever no la enseña (ver tools/gen_profession.py y Gone)
   -- Pide más nivel de personaje del que tienes (Venenos): ni la ruta ni Ganar dinero la usan
   if Planner.LevelGate(recipe, opts.charLevel) then return nil end
   -- De especialización (Goblin, Armorsmith...): solo si la tienes

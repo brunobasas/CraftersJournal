@@ -3531,3 +3531,21 @@ test("Venenos: al subir de nivel con la ruta empezada y acabada en el tope, sigu
   page = ProfessionPage("Poisons")
   expect(page.plan and page.plan.reached == 155, "con la ruta empezada, a nivel 31 llega a %s", tostring(page.plan and page.plan.reached))
 end, { boot = false })
+
+-- Los venenos de Season of Discovery van como «no la enseña ningún instructor» (gone): si un
+-- instructor la lista en el juego (Ledger:ReadTrainer, trainerFees), manda lo visto y se puede
+-- aprender, sin esperar a otros datos (Planner.Gone)
+test("Venenos: una receta sin instructor (gone) se puede aprender si un instructor la lista en el juego", function()
+  RogueAt(60)
+  local data = ES.Data.Poisons
+  ES.Planner.Annotate(data)
+  local sebacious = data.recipes[439500]
+  expect(sebacious and sebacious.gone, "Sebacious Poison no está marcada como que no la enseña nadie")
+  local opts = ES:PlanOptions("Poisons", 1, 300)
+  expect(ES.Planner.Gone(sebacious), "sin verla en un instructor, Planner.Gone debería decir que sí")
+  expect(ES.Planner.LearnSkill(sebacious, opts) == nil, "sin verla en un instructor se puede aprender")
+  ES.db.trainerFees = ES.db.trainerFees or {}
+  ES.db.trainerFees[439500] = { cost = 50000, skill = 300, prof = "Poisons", npc = 918, time = time() }
+  expect(not ES.Planner.Gone(sebacious), "vista en un instructor, sigue como que no la enseña nadie")
+  expect_eq(ES.Planner.LearnSkill(sebacious, opts), 300, "vista en un instructor (habilidad 300), se aprende a")
+end, { boot = false })

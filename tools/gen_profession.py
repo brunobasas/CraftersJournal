@@ -182,13 +182,35 @@ CLASS_ONLY = {
 # Nightbreeze (252379, de Forever, Zephras Isle), con la lista entera a la vista (hasta nivel 60),
 # 2026-12-20 y 2026-12-27. No tienen pergamino, y lo que los enseña en SoD (226394-226397, 234124)
 # no está en el ItemSparse de Forever ni en QuestieDB. Sin instructor en Forever: gone
+# [receta] = objeto que la enseña en SoD. Si Forever le da una fuente (instructor, pergamino, ese
+# objeto en el cliente o en QuestieDB), el generador avisa (not_taught_warnings): hay que quitarla
 NOT_TAUGHT = {
-    439500,   # Sebacious Poison
-    439503,   # Atrophic Poison
-    439505,   # Numbing Poison
-    458822,   # Occult Poison I
-    1214168,  # Occult Poison II
+    439500: 226397,   # Sebacious Poison
+    439503: 226394,   # Atrophic Poison
+    439505: 226395,   # Numbing Poison
+    458822: 226396,   # Occult Poison I
+    1214168: 234124,  # Occult Poison II
 }
+
+
+def not_taught_warnings(c, recipes):
+    """Avisos de NOT_TAUGHT que ya no valen: la receta tiene instructor o pergamino en los datos,
+    o lo que la enseña en SoD ya está en el cliente de Forever o en QuestieDB"""
+    out = []
+    questie.load_store()
+    for sid, item in sorted(NOT_TAUGHT.items()):
+        if sid not in recipes:
+            continue
+        name = c["names"].get(sid, str(sid))
+        if sid in c["fees"]:
+            out.append(f"{name} ({sid}): ya la enseña un instructor (sale con su precio): quítala de NOT_TAUGHT")
+        if sid in c["scrolls"]:
+            out.append(f"{name} ({sid}): ya tiene pergamino ({c['scrolls'][sid]}): quítala de NOT_TAUGHT")
+        if item in c["item_info"]:
+            out.append(f"{name} ({sid}): su objeto de SoD ({item}) ya está en el cliente de Forever: revisa NOT_TAUGHT")
+        if questie.row("Item", item):
+            out.append(f"{name} ({sid}): su objeto de SoD ({item}) ya está en QuestieDB: revisa NOT_TAUGHT")
+    return out
 # Ya no se ligan al recogerlo (10 nov): Swiftfeather Arrow, Swiftstrike Shot
 NOT_BOP_HOTFIXES = {274387, 274388}
 FOREVER_FEES = HERE / "forever" / "trainer_fees.csv"
@@ -1118,6 +1140,8 @@ def main():
         missing = sorted(set(favor) - favor_found)
         print(f"  Merchant's Favor: {len(favor_found)} de {len(favor)} recetas"
               + (f" (sin encontrar: {', '.join(missing)})" if missing else ""))
+    for w in not_taught_warnings(c, recipes):
+        print("  aviso: " + w)
     if impossible:
         print(f"  fuera {len(impossible)} con materiales que no existen en Forever: "
               + ", ".join(c["names"].get(s, str(s)) for s in sorted(impossible)))

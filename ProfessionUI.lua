@@ -1170,11 +1170,11 @@ local function StopReason(plan, settings)
     end
     for id, r in pairs(data.recipes) do
       local level = r.train or (r.t and r.t[1]) or 1
-      if r.t and r.t[4] > s and level <= s and not r.gone and settings and settings.excluded and settings.excluded[id] then
+      if r.t and r.t[4] > s and level <= s and not ES.Planner.Gone(r) and settings and settings.excluded and settings.excluded[id] then
         -- Quitada por ti con la ✕ (aunque la sepas): es lo primero que se dice, con la
         -- fila para recuperarla (reporte de Discord, 0.80.0: decía «especialización»)
         table.insert(why.excluded, r.name)
-      elseif r.t and r.t[4] > s and level <= s and not r.gone and not ES:IsRecipeKnown(id) then
+      elseif r.t and r.t[4] > s and level <= s and not ES.Planner.Gone(r) and not ES:IsRecipeKnown(id) then
         local kind = (r.rep and not ES:RepMet(r.rep) and "rep")
           or (r.spec and not ES:HasSpecialization(r.spec) and "spec")
           or (r.favor and not opts.useFavor and "favor")
