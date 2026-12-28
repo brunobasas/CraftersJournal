@@ -18,7 +18,7 @@ ES.AuctionSell = Sell
 -- MAX_ROWS: las que se ven a la vez; con más, la lista se desplaza (rueda o tirador).
 -- Antes el resto no se veía ("N más en la pestaña Inventario") y lo que volvías a
 -- proponer desde "No se venden" podía caer ahí y parecía que no volvía
-local ROW_H, MAX_ROWS = 34, 12
+local ROW_H, MAX_ROWS, MIN_ROWS = 34, 12, 3
 local SCROLL_W = 6 -- (la guía del desplazamiento, a la derecha de las filas)
 local WIDTH = 330
 local COST_W = 74 -- columna del valor a la derecha (como mínimo: con uno más ancho, el nombre acaba antes)
@@ -979,7 +979,16 @@ end
 -- (ES:PlaceShoppingMini, ShoppingUI.lua)
 local function Place(ah)
   panel:ClearAllPoints()
-  panel:SetPoint("TOPLEFT", ah, "TOPRIGHT", 2, -12)
+  panel:SetPoint("TOPLEFT", ah, "TOPRIGHT", 2, -12) -- (-TOP_GAP)
+end
+
+-- Hasta dónde pueden bajar esta ventana (con su aviso de debajo) y la lista de compra pequeña: el borde de
+-- abajo de la AH. Más abajo está la fila de sus pestañas, donde otros addons ponen las suyas (CurseForge,
+-- 27-12). Las dos son hijas de la AH, a su misma escala
+local TOP_GAP = 12
+function Sell.MaxHeight(ah)
+  local h = ah and ah.GetHeight and tonumber(ah:GetHeight()) or 0
+  return h > 0 and h - TOP_GAP or math.huge
 end
 
 -- La lista de compra se coloca según si esta ventana se ve
@@ -1056,8 +1065,27 @@ function Sell:Refresh()
   panel.hoursMode:SetPoint("TOPLEFT", 10, y)
   panel.hoursMode:SetValue(Sell.HoursMode())
   y = y - 28
-  local visible = math.min(#list, MAX_ROWS)
-  -- La lista: se ven MAX_ROWS y el resto se desplaza (sin perder dónde estabas al repintar)
+  local anyCapped = false
+  for _, e in ipairs(list) do anyCapped = anyCapped or Capped(e) end
+  panel.hint:ClearAllPoints()
+  panel.hint:SetPoint("TOPLEFT", 12, y - 4)
+  panel.hint:SetPoint("RIGHT", panel, "RIGHT", -12, 0)
+  -- Una línea por acción, la tecla en el azul de las acciones del addon (antes era una
+  -- sola línea gris que se partía y no se leía)
+  local KEY = "|cff80ccff"
+  local hint = KEY .. L["Clic"] .. "|r  " .. L["anunciar todas"] .. "\n"
+    .. KEY .. L["Mayús+clic"] .. "|r  " .. L["anunciar solo 1"] .. "\n"
+    .. (anyCapped and (KEY .. L["Ctrl+clic"] .. "|r  " .. L["todas, sin las alertas"] .. "\n") or "")
+    .. KEY .. L["Clic derecho"] .. "|r  " .. L["no venderlo nunca"]
+  panel.hint:SetText(hint)
+  local hintH = math.max(14, math.min(tonumber(panel.hint:GetStringHeight()) or 0, 90)) -- (hasta 4 líneas: con Ctrl+clic)
+  self:UpdateNeverTip()
+  -- Las filas que caben sin bajar de la AH (Sell.MaxHeight), contando el texto y el aviso de debajo
+  local tip = panel.neverTip:IsShown() and (tonumber(panel.neverTip:GetHeight()) or 0) or 0
+  local room = Sell.MaxHeight(ah) + y - 4 - hintH - 10 - tip
+  local fit = math.max(MIN_ROWS, math.min(MAX_ROWS, room / ROW_H))
+  local visible = math.min(#list, math.floor(fit))
+  -- La lista: se ven MAX_ROWS como mucho y el resto se desplaza (sin perder dónde estabas al repintar)
   panel.scroll:ClearAllPoints()
   panel.scroll:SetPoint("TOPLEFT", 8, y)
   panel.scroll:SetSize(WIDTH - 16, visible * ROW_H)
@@ -1066,7 +1094,6 @@ function Sell:Refresh()
   local range = math.max(0, (#list - visible) * ROW_H)
   panel.scroll:SetVerticalScroll(math.min(range, tonumber(panel.scroll:GetVerticalScroll()) or 0))
   y = y - visible * ROW_H
-  local anyCapped = false
   for i = 1, #list do
     local row, e = GetRow(panel, i), list[i]
     -- (otro objeto en la fila bajo el ratón: ver RowClick)
@@ -1082,7 +1109,6 @@ function Sell:Refresh()
     -- (si las alertas dejan solo unas pocas, de cuántas: "5 de 77")
     local verdict = ES.Market.LABELS and ES.Market.LABELS[e.verdict]
     local capped = Capped(e)
-    anyCapped = anyCapped or capped
     local price = e.listPrice
     local qty = capped and string.format(L["%d de %d × %s · %d h"], e.ahN, e.sellN, ES.MoneyExact(price), e.hours or 24)
       or string.format(L["%d × %s · %d h"], e.ahN, ES.MoneyExact(price), e.hours or 24)
@@ -1110,18 +1136,8 @@ function Sell:Refresh()
   panel.hint:ClearAllPoints()
   panel.hint:SetPoint("TOPLEFT", 12, y - 4)
   panel.hint:SetPoint("RIGHT", panel, "RIGHT", -12, 0)
-  -- Una línea por acción, la tecla en el azul de las acciones del addon (antes era una
-  -- sola línea gris que se partía y no se leía)
-  local KEY = "|cff80ccff"
-  local hint = KEY .. L["Clic"] .. "|r  " .. L["anunciar todas"] .. "\n"
-    .. KEY .. L["Mayús+clic"] .. "|r  " .. L["anunciar solo 1"] .. "\n"
-    .. (anyCapped and (KEY .. L["Ctrl+clic"] .. "|r  " .. L["todas, sin las alertas"] .. "\n") or "")
-    .. KEY .. L["Clic derecho"] .. "|r  " .. L["no venderlo nunca"]
-  panel.hint:SetText(hint)
-  -- (hasta 4 líneas: con Ctrl+clic)
-  y = y - 4 - math.max(14, math.min(tonumber(panel.hint:GetStringHeight()) or 0, 90))
+  y = y - 4 - hintH
   panel:SetHeight(-y + 10)
-  self:UpdateNeverTip()
   self:UpdateWait()
   panel:Show()
   -- La fila bajo el ratón es ahora otro objeto (se anunció el de antes): su tooltip y su

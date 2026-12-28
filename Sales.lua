@@ -422,8 +422,6 @@ end
 ---------------------------------------------------------------------------
 -- Correo de la subasta
 ---------------------------------------------------------------------------
-local taken = {} -- (como InvestMail: el mismo correo cobrado dos veces antes de que el servidor lo borre)
-
 local function Escape(s) return (s:gsub("[%^%$%(%)%%%.%[%]%*%+%-%?]", "%%%0")) end
 -- ¿El asunto es el de la plantilla `fmt` («Subasta caducada: %s»)? El objeto, o nil
 local function Subject(fmt, subject)
@@ -441,17 +439,48 @@ local function MailTime(daysLeft)
   if not left or left <= 0 or left > Sales.MAIL_DAYS then return now end
   return math.floor(now - (Sales.MAIL_DAYS - left) * 86400)
 end
+Sales.MailTime = MailTime
 
--- El objeto adjunto i del correo (id y unidades), o nil
+-- El objeto adjunto del correo (id y unidades, sumando sus montones), o nil
 local function Attachment(index)
   if not GetInboxItem then return nil end
-  local _, itemID, _, count = GetInboxItem(index, 1)
-  if type(itemID) ~= "number" and GetInboxItemLink then
-    local link = GetInboxItemLink(index, 1)
-    itemID = link and tonumber(link:match("item:(%d+)"))
+  local id, units = nil, 0
+  for a = 1, ATTACHMENTS_MAX_RECEIVE or 16 do
+    local name, itemID, _, count = GetInboxItem(index, a)
+    if type(itemID) ~= "number" and name and GetInboxItemLink then
+      local link = GetInboxItemLink(index, a)
+      itemID = link and tonumber(link:match("item:(%d+)"))
+    end
+    if type(itemID) == "number" and (not id or id == itemID) then id, units = itemID, units + (tonumber(count) or 1) end
   end
-  if type(itemID) == "number" then return itemID, tonumber(count) or 1 end
+  if id then return id, units end
 end
+
+-- Un correo de la subasta, para contarlo una vez (InvestMail.Once): su clave, sus unidades, los días que le
+-- quedan y cuándo llegó. nil si no es de los que se apuntan
+local function MailKey(index)
+  local _, _, _, subject, money, _, daysLeft = GetInboxHeaderInfo(index)
+  local invoiceType, itemName, bid, count
+  if GetInboxInvoiceInfo then
+    local _, b, n
+    invoiceType, itemName, _, b, _, _, _, _, _, _, n = GetInboxInvoiceInfo(index)
+    bid, count = tonumber(b) or 0, tonumber(n)
+  end
+  count = count and count > 0 and count or nil
+  local units
+  if invoiceType == "seller" then
+    if (tonumber(money) or 0) <= 0 then return nil end
+    units = count or 1
+  else
+    local _, n = Attachment(index)
+    if not n then return nil end
+    units = n
+    if invoiceType == "buyer" and not count then count = n end
+  end
+  return table.concat({ tostring(subject), tostring(money), tostring(itemName), tostring(bid), tostring(count), tostring(invoiceType) }, "|"),
+    units, daysLeft, MailTime(daysLeft)
+end
+local once
 
 -- Se cobró (dinero u objeto) el correo `index`: lo que dice, al libro
 function Sales.OnTake(index)
@@ -464,18 +493,17 @@ function Sales.OnTake(index)
     invoiceType, itemName, _, b, _, _, consignment, _, _, _, n = GetInboxInvoiceInfo(index)
     bid, cut, count = tonumber(b) or 0, math.max(0, tonumber(consignment) or 0), tonumber(n)
   end
-  local key = table.concat({ tostring(subject), money, tostring(bid), tostring(daysLeft), tostring(invoiceType) }, "|")
-  local inbox = GetInboxNumItems and GetInboxNumItems() or 0
-  if taken[key] == inbox then return end
+  once = once or (ES.InvestMail and ES.InvestMail.Once or function() return function(_, n) return n end end)(MailKey)
   local t = MailTime(daysLeft)
   local line
   if invoiceType == "seller" and money > 0 and type(itemName) == "string" and bid > 0 then
     local itemID = ES.Ledger.ItemIDByName(itemName)
     local n = count and count > 0 and count or (itemID and ES.InvestMail and ES.InvestMail.FromHints(itemID, bid))
-    if itemID and n then line = Sales.Add(t, "sale", itemID, n, bid / n, cut) end
+    if itemID and n and once(index, count and count > 0 and count or 1) > 0 then line = Sales.Add(t, "sale", itemID, n, bid / n, cut) end
   elseif invoiceType == "buyer" then
     local itemID, n = Attachment(index)
-    if itemID and bid > 0 then line = Sales.Add(t, "buy", itemID, count and count > 0 and count or n, bid / (count and count > 0 and count or n)) end
+    n = count and count > 0 and count or n
+    if itemID and bid > 0 and once(index, n) > 0 then line = Sales.Add(t, "buy", itemID, n, bid / n) end
     if line and ES.GoldBook and ES.GoldBook.NoteBuy then ES.GoldBook.NoteBuy(itemID, line[4], bid, t) end
     -- Si ya inviertes en ese objeto, a Inversiones sin escribir nada (Invest.AutoBuy)
     if line and ES.Invest and ES.Invest.AutoBuy then ES.Invest.AutoBuy(itemID, line[4], line[5], t) end
@@ -484,10 +512,10 @@ function Sales.OnTake(index)
     local removed = not expired and Subject(AUCTION_REMOVED_MAIL_SUBJECT, subject)
     if expired or removed then
       local itemID, n = Attachment(index)
-      if itemID then line = Sales.Add(t, expired and "expire" or "cancel", itemID, n, 0) end
+      n = itemID and once(index, n) or 0
+      if n > 0 then Sales.Add(t, expired and "expire" or "cancel", itemID, n, 0) end
     end
   end
-  if line then taken[key] = inbox end
 end
 
 ---------------------------------------------------------------------------

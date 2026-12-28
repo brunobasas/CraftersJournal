@@ -35,9 +35,9 @@ local function Mailbox(list)
     if not v then return nil end
     return v[1], v[2], nil, v[3], v[3], 0, v[4], 0, 0, 0, v[5], false
   end
-  GetInboxItem = function(i)
+  GetInboxItem = function(i, a)
     local it = MAILS[i] and MAILS[i].item
-    if not it then return nil end
+    if not it or (a or 1) > 1 then return nil end
     return "item", it[1], 134400, it[2], 1, true
   end
 end
@@ -645,4 +645,40 @@ test("anunciar varios objetos iguales: se apunta el precio de cada uno, sin divi
     expect_eq(got[i] and got[i][3], want[1], "anuncio " .. i .. ": unidades")
     expect_eq(got[i] and got[i][4], want[2], "anuncio " .. i .. ": precio de cada una")
   end
+end)
+
+-- (gold-details, 27-12: a Bruno le salieron dobles una venta de 28g y una compra de 45 telas)
+test("correo: cada uno una vez aunque se cobre dos veces, y una compra en varios correos es una sola", function()
+  Fresh()
+  local id = ES.Ledger.ItemIDByName("Linen Cloth")
+  local function Sale() return { subject = "Sold", money = 950, days = 29, invoice = { "seller", "Linen Cloth", 1000, 50, 20 } } end
+  -- Cobrada dos veces, y entre medias el servidor borra otro correo
+  Mailbox({ Sale(), { subject = "Hola" }, { subject = "Hola" } })
+  S.OnTake(1)
+  table.remove(MAILS)
+  S.OnTake(1)
+  expect_eq(#Lines(), 1, "una venta")
+  -- Dos ventas iguales de verdad: las dos
+  Fresh()
+  Mailbox({ Sale(), Sale(), { subject = "Hola" }, { subject = "x" } })
+  S.OnTake(1)
+  table.remove(MAILS, 1)
+  S.OnTake(1)
+  S.OnTake(1)
+  expect_eq(#Lines(), 2, "dos ventas iguales")
+  -- 45 telas de una compra en tres correos con la factura entera, el primero un segundo antes
+  Fresh()
+  local function Buy(n, days) return { subject = "Won", days = days, invoice = { "buyer", "Linen Cloth", 18855, 0, 45 }, item = { 2589, n } } end
+  Mailbox({ Buy(20, 29.9), Buy(20, 29.9), Buy(5, 29.9 - 1 / 86400) })
+  for i = 3, 1, -1 do S.OnTake(i) table.remove(MAILS, i) end
+  local l = Lines()
+  expect(#l == 1 and l[1][4] == 45 and l[1][5] == 419, "una compra de 45: %d líneas", #l)
+  -- Dos compras iguales de una unidad: las dos
+  Fresh()
+  local function One() return { subject = "Won", days = 29.9, invoice = { "buyer", "Linen Cloth", 500, 0, 1 }, item = { 2589, 1 } } end
+  Mailbox({ One(), One() })
+  S.OnTake(2) table.remove(MAILS, 2)
+  S.OnTake(1)
+  expect_eq(#Lines(), 2, "dos compras iguales")
+  expect(id, "la tela")
 end)

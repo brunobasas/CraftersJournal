@@ -1,5 +1,14 @@
 # Crafter's Journal
 
+## 0.80.11
+
+- **Investments: fixed the empty tab.** Since 0.80.10, the tab could come up blank if you play more than one character. Your investments were still saved and show again. (Discord)
+- **Make money: having auctions up no longer blocks a recipe.** 0.80.10 took what you had listed off the batch, so a recipe you sell a lot of could drop to 0 crafts ("You already have 0×") with no way to start it. The batch suggests the full amount again, and the row just tells you how many you have listed. (Discord)
+- **Make money: the window next to your profession no longer disappears.** Since 0.80.10 it stayed hidden when no recipe reached your minimums. It now says so, and shows what else makes a profit.
+- **Selling: the window next to the Auction House is no longer too tall.** It now stops at the bottom edge of the Auction House, so it doesn't cover the tabs other addons add there. If there's more to see, scroll. The shopping list window does the same. (CurseForge)
+- **Gold history: sales are no longer saved twice.** Collecting the same mail twice could record its sale two times, and several items listed at once could be missed as deposits. This applies from now on: sales already saved twice stay as they are.
+- **Investments: the tab's description is now in your language.** It always showed in Spanish.
+
 ## 0.80.10
 
 - **Make money: fewer crafts that pay more.** The batch could ask for over 100 crafts to make 15g from 109g. The minimum profit is now per craft (10s by default) instead of per recipe, and the minimum return slider is back next to it (15% by default). Everyone starts on these defaults once; change them at the top of Make money.

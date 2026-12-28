@@ -438,3 +438,18 @@ for _, page in ipairs({ "home", "shopping", "money", "inventory", "invest", "fav
     end
   end, { state = "full" })
 end
+
+-- (0.80.11) La explicación de Inversiones salía en español en todos los idiomas: ES.Localize no avisa de lo que falta
+test("la explicación de cada pestaña está traducida en todos los idiomas", function()
+  local src = assert(io.open(ADDON_DIR .. "/UI.lua", "rb"))
+  local text = src:read("*a")
+  src:close()
+  local n = 0
+  for desc in text:gmatch('\n%s+desc = "([^"\n]+)"') do
+    n = n + 1
+    for lang, strings in pairs(ES.Locales) do
+      if lang ~= "es" then expect(strings[desc], "%s: sin traducir: %s", lang, desc) end
+    end
+  end
+  expect(n >= 9, "solo se han leído %d explicaciones", n)
+end)

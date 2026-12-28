@@ -194,7 +194,7 @@ local function IdeaTooltip(idea)
           GameTooltip:AddLine(string.format(L["Cuenta con tu precio: en la subasta hoy sale a %s, pero tú lo vendes más barato."],
             ES.Money(idea.price or e.ahPrice or e.ahMin or 0)), 0.6, 1, 0.6, true)
         end
-        if hint.n > 0 then GameTooltip:AddLine(string.format(L["Ya tienes unas %d anunciadas."], hint.n), 1, 0.6, 0.2, true) end
+        if hint.n > 0 and not idea.listed then GameTooltip:AddLine(string.format(L["Ya tienes unas %d anunciadas."], hint.n), 1, 0.6, 0.2, true) end
         if hint.s == "loss" then
           GameTooltip:AddLine(L["Con lo que pagaste por sus materiales, venderla te ha dejado menos de lo que costaba."], 1, 0.6, 0.2, true)
         end
@@ -350,6 +350,7 @@ local function IdeaLineBase(idea, dim)
       local risky = idea.shaky and not idea.inBatch
       w = w .. (risky and (ORANGE .. L[" · arriesgada"] .. "|r") or idea.thin and (ORANGE .. L[" · margen fino"] .. "|r") or "")
         .. ES.UI.EarnHintTag(idea.salesHint)
+        .. (idea.listed and (GREY .. string.format(L[" · %d anunciadas"], idea.listed) .. "|r") or "")
     end
     return w
   end
@@ -373,11 +374,6 @@ local function IdeaLineBase(idea, dim)
     end
     return { icon = texture or 134400, title = GREY .. (name or e.recipe.name) .. "|r" .. IdeaAlert(idea), sub = sub, subAlt = Alts(""),
       value = GREY .. "+" .. ES.Money(PerUnit(e, idea.smallProfit or e.profit)) .. "/u|r", item = e.itemID, tooltip = IdeaTooltip(idea), onStep = onStep }
-  end
-  if idea.crafts == 0 then
-    -- Ya tienes las que tocan: no hay que fabricar, solo anunciarlas
-    return { icon = texture or 134400, title = string.format(L["Ya tienes %d× %s"], idea.have, name or e.recipe.name) .. IdeaAlert(idea),
-      sub = sub, subAlt = Alts(""), value = GREEN .. L["anúncialas"] .. "|r", item = e.itemID, tooltip = IdeaTooltip(idea) }
   end
   -- Clic: abre la receta en la ventana de la profesión y fabrica las que tocan, como
   -- los pasos de la ruta (ES:CraftRecipe: con la ventana cerrada, el primer clic la

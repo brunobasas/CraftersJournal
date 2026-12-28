@@ -2689,7 +2689,7 @@ test("las notas de tus ventas: suben lo que se te vende, bajan lo atascado; viej
   expect_near(Score(a.e.itemID).score, sa, 0.01, "sin la app: como siempre")
 end, { state = "full" })
 
-test("lo que ya tienes anunciado (nota de la app) no se vuelve a fabricar", function()
+test("lo que ya tienes anunciado (nota de la app) se dice, sin quitar fabricaciones", function()
   local saved = CraftersJournalCommunity
   CraftersJournalCommunity = nil
   local res = Ideas()
@@ -2706,13 +2706,42 @@ test("lo que ya tienes anunciado (nota de la app) no se vuelve a fabricar", func
   ES.db.noSalesLedger = nil
   CraftersJournalCommunity = saved
   expect(again, "la idea desaparece")
-  expect(again.crafts <= crafts - 2, "fabrica %d, antes %d, con 2 anunciadas", again.crafts, crafts)
+  expect_eq(again.crafts, crafts, "fabrica las mismas")
   expect_eq(again.listed, 2 * qty, "lo anunciado")
-  expect(again.why2 and again.why2:find(string.format(ES.L["Ya tienes unas %d anunciadas: se fabrican menos."], 2 * qty), 1, true), "lo dice")
+  expect(again.why2 and again.why2:find(string.format(ES.L["Ya tienes unas %d anunciadas."], 2 * qty), 1, true), "lo dice")
 end, { state = "full" })
--- (earn-real-sell-price, mejora 3, Bruno 24-12: «sin comprar de más»): lo que anunciaste hoy y aún no se ha
--- vendido sale del libro de ventas al momento, sin esperar a la app; lo vendido o caducado vuelve a contar
-test("lo que tienes anunciado, del libro de ventas: se fabrica menos sin esperar a la app", function()
+-- (batch-ignores-listed; Discord, Eri 27-12: «i cannot craft anymore bags»): en la 0.80.10, con muchas anunciadas
+-- la receta se quedaba en 0 fabricaciones («Ya tienes 0×» o fuera del lote). El lote no cambia por lo anunciado
+test("con muchas anunciadas, la receta sigue en el lote con sus fabricaciones y su beneficio", function()
+  local savedSales, savedMin, savedPct = ES.db.sales, ES.db.earnMinProfit, ES.db.earnMinPct
+  for _, min in ipairs({ 0, 100 }) do -- (sin mínimos, como Eri, y con ellos)
+    ES.db.sales, ES.db.earnMinProfit, ES.db.earnMinPct = nil, min, 0
+    local before, pick = Ideas(), nil
+    for _, i in ipairs(before.batch) do if i.sellWhere == "ah" and (i.crafts or 0) >= 1 and not i.cooldown then pick = i break end end
+    expect(pick, "hace falta una idea de la AH en el lote")
+    if pick then
+      local id, crafts, units = pick.e.itemID, pick.crafts, (pick.crafts + 10) * math.max(1, pick.e.qty or 1)
+      local invest, profit = before.invest, before.profit
+      ES.Sales.Add(time() - 3600, "post", id, units, 100)
+      local res, again = Ideas(), nil
+      for _, i in ipairs(res.batch) do if i.e.itemID == id then again = i end end
+      expect(again, "mínimo %d: la receta sale del lote", min)
+      expect_near(res.invest, invest, 0.01, "lo que inviertes")
+      expect_near(res.profit, profit, 0.01, "el beneficio")
+      if again then
+        expect_eq(again.crafts, crafts, "fabricaciones")
+        local row = ES.UI.EarnIdeaLine(again)
+        expect(row.onClick and row.onStep, "se puede fabricar y cambiar la cantidad")
+        expect(row.title:find(crafts .. "× ", 1, true), "la fila dice cuántas: %s", row.title)
+        expect(row.sub:find(string.format(ES.L[" · %d anunciadas"], units), 1, true), "la fila dice lo anunciado: %s", row.sub)
+      end
+    end
+  end
+  ES.db.sales, ES.db.earnMinProfit, ES.db.earnMinPct = savedSales, savedMin, savedPct
+end, { state = "full" })
+-- (earn-real-sell-price, mejora 3): lo que anunciaste hoy y aún no se ha vendido sale del libro de ventas al
+-- momento, sin esperar a la app; lo vendido o caducado deja de contar
+test("lo que tienes anunciado, del libro de ventas, sin esperar a la app", function()
   local saved, savedSales = CraftersJournalCommunity, ES.db.sales
   CraftersJournalCommunity = nil
   ES.db.sales = nil
@@ -2730,7 +2759,7 @@ test("lo que tienes anunciado, del libro de ventas: se fabrica menos sin esperar
   for _, i in ipairs(Ideas().ideas) do if i.e.itemID == id then again = i end end
   expect(again, "la idea sigue")
   if again then
-    expect(again.crafts <= crafts - 2, "fabrica %d, antes %d, con 2 anunciadas", again.crafts, crafts)
+    expect_eq(again.crafts, crafts, "fabrica las mismas")
     expect_eq(again.listed, 2 * qty, "lo anunciado")
   end
   ES.Sales.Add(now - 60, "sale", id, 2 * qty, 100)
@@ -2964,4 +2993,79 @@ test("notas de ventas de la app: apagadas, no cambian nada aunque estén", funct
   -- (encendidas sí lo cambian: la prueba mide algo)
   ES.Earn.SALES_NOTES = true
   expect(Shown() ~= before, "encendidas no hacen nada")
+end, { state = "full" })
+
+-- Un aviso (27-12): Ganar dinero «isn't popping up anymore». La 0.80.10 subió los mínimos y, sin ninguna
+-- receta que llegara, la ventana junto a la profesión dejó de salir sin decir nada (craft-window-never-vanishes)
+test("sin nada en el lote, la ventana junto a la profesión sale, dice tus mínimos y lo que también da beneficio", function()
+  local kit = KitBatch()
+  local L, Craft = ES.L, ES.CraftWindow
+  local savedOpen, savedPF, savedShow = Craft.OpenProfession, ProfessionsFrame, ES.ShowMainFrame
+  Craft.OpenProfession = function() return "Leatherworking" end
+  ProfessionsFrame = CreateFrame("Frame")
+  ProfessionsFrame:Show()
+  local function Panel()
+    ES.Earn:Clear()
+    Craft.closed = nil
+    Craft:Refresh()
+    local p = _G.CraftersJournalCraftPanel
+    return p and p:IsShown() and p or nil
+  end
+  local ok, err = pcall(function()
+    ES.db.earnMinProfit, ES.db.earnMinPct = 1, 0
+    local p = expect(Panel(), "con el kit en el lote no sale la ventana")
+    expect(p.rows[1].idea, "con el kit en el lote, la fila no es de fabricar: la prueba no prueba nada")
+    -- Con un mínimo al que no llega nada
+    ES.db.earnMinProfit = 100000000
+    p = expect(Panel(), "sin nada en el lote, la ventana desaparece sin explicación")
+    local sub = p.sub:GetText()
+    expect(sub:find(ES.Earn.MinText(), 1, true), "no dice tus mínimos: %s", sub)
+    expect(sub:find(L["También dan beneficio:"], 1, true), "no presenta lo que también da beneficio: %s", sub)
+    local row
+    for _, r in ipairs(p.rows) do if r:IsShown() and r.small and r.small.itemID == kit then row = r end end
+    row = expect(row, "el kit, que da beneficio, no sale")
+    expect(row.cost:GetText():find("+", 1, true), "la fila no dice el beneficio")
+    expect(not row.name:GetText():gsub("^|cff999999", ""):find("|c", 1, true), "la fila no se ve gris: %s", row.name:GetText())
+    ResetTooltip()
+    row:GetScript("OnEnter")(row)
+    expect(#TOOLTIP > 0, "la fila no explica el motivo")
+    local opened
+    ES.ShowMainFrame = function(_, page) opened = page end
+    row:GetScript("OnClick")(row, "LeftButton")
+    expect_eq(opened, "money", "el clic en una gris")
+    -- Al bajar el mínimo, la ventana de siempre
+    ES.db.earnMinProfit = 1
+    p = expect(Panel(), "al bajar el mínimo no sale")
+    expect(p.rows[1].idea and not p.rows[1].small, "la fila se queda como la gris de antes")
+    -- Una que llega a tus mínimos pero se quedó fuera por arriesgada: se puede fabricar, y lo dice
+    ES.Earn:Clear()
+    local idea
+    for _, i in ipairs(ES.Earn:Ideas().batch) do if i.itemID == kit then idea = i end end
+    idea = expect(idea, "el kit no está en el lote")
+    idea.inBatch, idea.shaky = nil, true
+    local savedCraftList = Craft.List
+    Craft.List = function() return {} end
+    Craft:Refresh()
+    Craft.List = savedCraftList
+    local first = _G.CraftersJournalCraftPanel.rows[1]
+    expect_eq(first.idea and first.idea.itemID, kit, "la primera fila")
+    expect(first.qty:GetText():find(L[" · arriesgada"], 1, true), "no dice que es arriesgada: %s", first.qty:GetText())
+    -- Quitada en las opciones, no sale
+    ES.db.earnMinProfit = 100000000
+    ES.db.noCraftWindow = true
+    expect(not Panel(), "quitada en las opciones y sale")
+    ES.db.noCraftWindow = nil
+    -- Con un lote empezado del que no queda nada aquí, tampoco (como siempre)
+    local savedActive, savedList = ES.Earn.ActiveBatch, Craft.BatchList
+    ES.Earn.ActiveBatch = function() return { lines = {} } end
+    Craft.BatchList = function() return {} end
+    local shown = Panel()
+    ES.Earn.ActiveBatch, Craft.BatchList = savedActive, savedList
+    expect(not shown, "con lo del lote de esta profesión acabado, sale")
+  end)
+  Craft.OpenProfession, ProfessionsFrame, ES.ShowMainFrame = savedOpen, savedPF, savedShow
+  ES.db.earnMinProfit, ES.db.earnMinPct, ES.db.noCraftWindow = nil, nil, nil
+  ES.Earn:Clear()
+  Craft:Refresh()
+  if not ok then error(err, 0) end
 end, { state = "full" })

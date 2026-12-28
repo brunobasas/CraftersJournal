@@ -86,7 +86,7 @@ end
 function Earn.IsSmart(idea)
   local h = type(idea) == "table" and idea.salesHint
   if not h then return false end
-  return h.s ~= "ok" or h.w ~= 1 or (idea.listed or 0) > 0 or idea.realPrice ~= nil
+  return h.s ~= "ok" or h.w ~= 1 or idea.realPrice ~= nil
 end
 
 -- Cuándo se te vende más (nota de la app, add-sales-ledger-web D17): día (0 = lunes … 6) y
@@ -464,24 +464,18 @@ function Earn.CostIdea(idea)
     return
   end
   local haveCrafts = math.floor(idea.have / math.max(1, e.qty))
-  -- Lo que ya tienes anunciado en la AH (nota de la app con tus ventas, Earn.SalesHint): no se
-  -- vuelve a fabricar (la cantidad elegida por ti, sí)
-  -- (earn-real-sell-price, mejora 3): con el libro de ventas, lo anunciado sale de él al momento (Sales.Listed),
-  -- sin esperar a la nota de la app; sin libro, la nota
-  local listedUnits = 0
-  if not idea.custom and not idea.cooldown then
-    local mine = ES.Sales and ES.Sales.Listed and ES.Sales.Listed(e.itemID)
-    if mine then listedUnits = mine
-    else
-      local hint = Earn.SalesHint(e.itemID)
-      listedUnits = hint and hint.n or 0
-    end
+  -- Lo que ya tienes anunciado en la AH (del libro de ventas; sin él, de la nota de la app): solo se dice,
+  -- no quita fabricaciones. En la 0.80.10 las quitaba y quien vive de una receta se quedaba sin lote
+  -- (Discord, Eri 27-12: «i cannot craft anymore bags»; openspec batch-ignores-listed)
+  local listed = ES.Sales and ES.Sales.Listed and ES.Sales.Listed(e.itemID)
+  if not listed then
+    local hint = Earn.SalesHint(e.itemID)
+    listed = hint and hint.n or 0
   end
-  local listedCrafts = math.floor(listedUnits / math.max(1, e.qty))
-  local n = math.max(0, idea.wanted - haveCrafts - listedCrafts)
-  idea.listed = listedCrafts > 0 and listedUnits or nil
+  local n = math.max(0, idea.wanted - haveCrafts)
+  idea.listed = listed > 0 and listed or nil
   idea.why2 = haveCrafts > 0 and not idea.cooldown and string.format(L["Ya tienes %d: se fabrican solo las que faltan."], idea.have)
-    or (listedCrafts > 0 and string.format(L["Ya tienes unas %d anunciadas: se fabrican menos."], listedUnits))
+    or (idea.listed and string.format(L["Ya tienes unas %d anunciadas."], idea.listed))
     or nil
   -- Las del lote que ya tienes (las de enfriamiento son de una en una: no hay lote)
   idea.made = idea.cooldown and 0 or haveCrafts

@@ -645,7 +645,8 @@ local function DepositIndex()
     if type(m) == "table" and type(m.t) == "number" and (not oldest or m.t < oldest) then oldest = m.t end
   end
   local fromDay = oldest and S and S.Day and S.Day(oldest - 86400) or ""
-  local key = string.format("%s|%s|%d|%d|%d|%d|%d|%s|%d", tostring(mine), tostring(ES.RealmKey and ES:RealmKey()), moves, lastT, chars, days, lines, fromDay, ES.Archive.rev)
+  -- (%.0f: la suma de dos fechas ya no cabe en %d y el juego da error; Inversiones salía en blanco)
+  local key = string.format("%s|%s|%d|%.0f|%d|%d|%d|%s|%d", tostring(mine), tostring(ES.RealmKey and ES:RealmKey()), moves, lastT, chars, days, lines, fromDay, ES.Archive.rev)
   if depKey == key then return depIndex end
   local idx = {}
   local function At(id) idx[id] = idx[id] or { dep = 0, units = 0, lost = {} } return idx[id] end

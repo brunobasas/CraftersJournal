@@ -1145,3 +1145,30 @@ test("ventana de vender: con un aviso abierto o el ratón encima, los precios es
     expect(w.row(2318).qty:GetText():find(ES.MoneyExact(190), 1, true), "al irse el ratón no cambia: %s", w.row(2318).qty:GetText())
   end)
 end, { state = "scan" })
+
+-- (CurseForge, 27-12) «The window that pops up next to the standard AH window is too tall»: bajaba hasta la
+-- fila de las pestañas de la AH, donde otros addons ponen las suyas
+test("junto a la AH: ni la ventana de vender ni la lista de compra bajan de su borde", function()
+  local list = {}
+  for i = 1, 20 do list[i] = SellRow(2588 + i, 5, 100 * i) end
+  local saved, tip = AuctionFrame.GetHeight, ES.db.noNeverSellTip
+  local ok, err = pcall(SellWindow, list, function(w, Sell)
+    for _, h in ipairs({ 538, 447 }) do
+      AuctionFrame.GetHeight = function() return h end
+      for _, closed in ipairs({ false, true }) do
+        ES.db.noNeverSellTip = closed or nil
+        Sell:Refresh()
+        local p = w.panel()
+        p.neverTip.GetHeight = function(self) return self._height end
+        Sell:Refresh()
+        local bottom = 12 + p._height + (closed and 0 or p.neverTip._height)
+        expect(bottom <= h, "AH de %d%s: baja hasta %d", h, closed and "" or " con el aviso", bottom)
+        expect(p.scroll._height == nil or p.scroll._height >= 3 * 34, "se ven menos de 3 filas")
+        expect(w.row(2589) and w.row(2608), "falta alguna fila en la lista")
+      end
+    end
+    expect_eq(Sell.MaxHeight(AuctionFrame), 447 - 12, "tope de la lista de compra")
+  end)
+  AuctionFrame.GetHeight, ES.db.noNeverSellTip = saved, tip
+  if not ok then error(err, 0) end
+end, { state = "scan" })

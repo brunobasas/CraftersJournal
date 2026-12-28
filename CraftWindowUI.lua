@@ -6,7 +6,8 @@ local L = ES.L
 -- líneas del lote de hoy y las de venta segura al vendedor, con las mismas cantidades
 -- y beneficios (Earn:Ideas, una sola fuente). Clic en una fila: fabrica las que tocan
 -- (ES:CraftRecipe, como en la pestaña y en los pasos de la ruta). Sin nada que
--- fabricar, no sale. Se quita en las opciones (ES.db.noCraftWindow, Options.lua) o
+-- fabricar, dice que nada entra en el lote, tus mínimos y lo que también da beneficio
+-- (craft-window-never-vanishes). Se quita en las opciones (ES.db.noCraftWindow, Options.lua) o
 -- con su ✕ hasta la próxima vez que abras la profesión.
 
 local Craft = {}
@@ -96,7 +97,31 @@ function Craft:List(profKey)
   return list
 end
 
+-- Sin nada que fabricar de esa profesión (la 0.80.10 subió los mínimos y la ventana dejó de salir sin decir
+-- por qué): lo que también da beneficio, { idea } o { small = idea }. Primero lo que llega a tus mínimos y no
+-- entró en el lote; luego lo de «También dan beneficio». nil si no hay nada que decir: con un lote empezado
+-- (ya no queda nada de él aquí), sin precios, sin recetas sabidas o con la profesión apagada
+function Craft:Others(profKey)
+  if not (profKey and ES.Earn) or ES.Earn.ActiveBatch() or not ES:CurrentScan() then return nil end
+  local ok, res = pcall(ES.Earn.Ideas, ES.Earn)
+  if not ok or not res or (res.knownBy and res.knownBy[profKey] or 0) == 0 then return nil end
+  local list = {}
+  for _, idea in ipairs(res.ideas or {}) do
+    if idea.profKey == profKey and not idea.inBatch and not idea.sharedWith and (idea.crafts or 0) > 0 and ES.Earn.MeetsMin(idea) then
+      list[#list + 1] = idea
+    end
+  end
+  for _, idea in ipairs(res.small or {}) do
+    if idea.profKey == profKey then list[#list + 1] = { small = idea } end
+  end
+  return list, res.minText
+end
+
 local function RowClick(self, button)
+  if self.small then
+    if button ~= "RightButton" then ES:ShowMainFrame("money") end -- (ahí están los mínimos y su +)
+    return
+  end
   if self.step then
     if button ~= "RightButton" then self.step.onClick(self) end
     return
@@ -121,8 +146,9 @@ local function RowEnter(self)
     if self.step.tooltip then self.step.tooltip(self) end
     return
   end
-  if not self.idea then return end
-  if ES.UI.EarnTooltip then ES.UI.EarnTooltip(self.idea)(self) end
+  local idea = self.idea or self.small
+  if not idea then return end
+  if ES.UI.EarnTooltip then ES.UI.EarnTooltip(idea)(self) end
 end
 
 local function CreatePanel(parent)
@@ -211,27 +237,56 @@ function Craft:Refresh()
     return
   end
   local list = self:List(profKey)
+  local others, minText
   if #list == 0 then
-    if panel then panel:Hide() end
-    return
+    others, minText = self:Others(profKey)
+    if not others then
+      if panel then panel:Hide() end
+      return
+    end
+    list = others
   end
   panel = panel or CreatePanel(frame)
   panel:ClearAllPoints()
   panel:SetPoint("TOPLEFT", frame, "TOPRIGHT", Craft.SideTabsGap(frame), -12)
   if panel.SetFrameStrata and frame.GetFrameStrata then panel:SetFrameStrata(frame:GetFrameStrata()) end
-  local inBatch = list[1].step ~= nil
-  panel.sub:SetText(string.format(inBatch and L["Ganar dinero · %s: lo que te queda del lote"]
-    or L["Ganar dinero · %s: lo que da beneficio fabricar"], ES:ProfLabel(profKey)))
-  local function H(fs) return math.min(tonumber(fs:GetStringHeight()) or 12, 40) end
+  if others then
+    local text = string.format(L["Ganar dinero · %s: hoy nada entra en el lote."], ES:ProfLabel(profKey))
+    if (minText or "") ~= "" then text = text .. " " .. string.format(L["Tus mínimos: %s."], minText) end
+    panel.sub:SetText(text .. " " .. (#list > 0 and L["También dan beneficio:"] or L["Ninguna receta da beneficio con los precios de ahora."]))
+  else
+    local inBatch = list[1].step ~= nil
+    panel.sub:SetText(string.format(inBatch and L["Ganar dinero · %s: lo que te queda del lote"]
+      or L["Ganar dinero · %s: lo que da beneficio fabricar"], ES:ProfLabel(profKey)))
+  end
+  local function H(fs) return math.min(tonumber(fs:GetStringHeight()) or 12, 70) end
   local y = -(10 + H(panel.title) + 3 + H(panel.sub) + 8)
   local shown = math.min(#list, MAX_ROWS)
+  local crafts, small = false, false -- (qué hace el clic en las filas que se ven)
   for i = 1, shown do
     local row, idea = panel.rows[i], list[i]
-    row.idea, row.step = not idea.step and idea or nil, idea.step
+    row.small = not idea.e and idea.small or nil -- (las ideas también llevan `small`: su motivo)
+    row.idea, row.step = not idea.step and not row.small and idea or nil, idea.step
+    if row.small then small = true else crafts = true end
     row:ClearAllPoints()
     row:SetPoint("TOPLEFT", 8, y)
     y = y - ROW_H
-    if idea.step then
+    if row.small then
+      -- (no entra en el lote: en gris y por unidad, como en la pestaña; el motivo, en el tooltip)
+      local s = row.small
+      local e, q = s.e, math.max(1, s.e.qty or 1)
+      local name, texture = ES.UI.ItemLabel(e.itemID, e.recipe.name)
+      row.icon:SetTexture(texture or 134400)
+      -- (sin el color de su calidad: si no, el gris no se ve)
+      name = (name or e.recipe.name):gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", "")
+      row.name:SetText(GREY .. name .. "|r")
+      local where = s.sellWhere == "ah" and string.format(L["AH %s/u"], ES.Money(s.price or e.ahPrice or e.ahMin or 0))
+        or string.format(L["vendedor %s/u"], ES.Money(e.vendor or 0))
+      row.qty:SetText(string.format(L["coste %s/u · %s"], ES.Money(math.floor((e.cost or 0) / q)), where))
+      row.cost:SetText(GREY .. "+" .. ES.Money(math.floor((s.smallProfit or e.profit or 0) / q)) .. "|r")
+      ES.UI.NameBeforeValue(row.name, row, row.cost, 4, COST_W)
+      row:Show()
+    elseif idea.step then
       -- (el lote: la fila del asistente; el beneficio, el de su línea, solo en la final)
       local step = idea.step
       local item = step.item and ES.UI.ItemLabel(step.item, ES:DataItemName(step.item))
@@ -257,6 +312,8 @@ function Craft:Refresh()
       row.qty:SetText(idea.sellWhere == "ah" and string.format(L["vender en la AH · invierte %s"], ES.Money(idea.invest or 0))
         or string.format(L["vender al vendedor · invierte %s"], ES.Money(idea.invest or 0)))
     end
+    -- (fuera del lote porque solo da beneficio con los precios de hoy: lo dice, como la pestaña)
+    if idea.shaky and not idea.inBatch then row.qty:SetText(row.qty:GetText() .. "|cffff9933" .. L[" · arriesgada"] .. "|r") end
     row.cost:SetText(GREEN .. "+" .. ES.Money(idea.lotProfit or idea.profit or 0) .. "|r")
     -- El beneficio, entero a la derecha; el nombre acaba antes de él y, si no cabe, se
     -- corta con «…» (entero en el tooltip). Con 74 px fijos, «+11g 71s 40c» se montaba
@@ -266,15 +323,19 @@ function Craft:Refresh()
     end
   end
   for k = shown + 1, MAX_ROWS do
-    panel.rows[k].idea, panel.rows[k].step = nil, nil
+    panel.rows[k].idea, panel.rows[k].step, panel.rows[k].small = nil, nil, nil
     panel.rows[k]:Hide()
   end
   panel.hint:ClearAllPoints()
   panel.hint:SetPoint("TOPLEFT", 12, y - 4)
   panel.hint:SetPoint("RIGHT", panel, "RIGHT", -12, 0)
-  panel.hint:SetText(L["Clic: fabricar las de la fila (como mucho, las que dan tus materiales)."]
+  local hint = crafts and L["Clic: fabricar las de la fila (como mucho, las que dan tus materiales)."] or ""
+  if small then
+    hint = hint .. (crafts and "\n" or "") .. L["Clic en una gris: abre Ganar dinero, donde puedes bajar los mínimos."]
+  end
+  panel.hint:SetText(hint
     .. (#list > shown and ("\n" .. GREY .. string.format(L["(%d más en la pestaña Ganar dinero)"], #list - shown) .. "|r") or ""))
-  y = y - 4 - math.max(14, math.min(tonumber(panel.hint:GetStringHeight()) or 0, 40))
+  y = y - 4 - math.max(14, math.min(tonumber(panel.hint:GetStringHeight()) or 0, 70))
   panel:SetHeight(-y + 10)
   panel:Show()
   ES:WindowTip("craft") -- (la primera vez: se puede quitar en /cj opciones)

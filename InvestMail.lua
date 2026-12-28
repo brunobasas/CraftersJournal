@@ -82,11 +82,41 @@ function InvestMail.Forget()
   loaded, leaving = nil, nil
 end
 
--- Correos ya leídos: misma clave con el mismo número de correos en el buzón = el mismo
--- correo (un addon puede cobrar dos veces el mismo antes de que el servidor lo borre).
--- Dos correos iguales seguidos no se confunden: al borrar el primero, el buzón tiene uno
--- menos
-local taken = {}
+-- Cada correo de la subasta, una vez (gold-details, 27-12: una venta de 28g y una compra de 45 telas
+-- salieron dobles). Un addon puede cobrar dos veces el mismo antes de que el servidor lo borre, y una
+-- compra puede llegar en varios correos, cada uno con la factura entera. Tope: las unidades que se han
+-- visto a la vez en el buzón con la misma clave y la misma hora. read(i) devuelve la clave del correo i,
+-- sus unidades, los días que le quedan y cuándo llegó (o nil). Devuelve una función(índice, unidades):
+-- cuántas quedan por apuntar
+local SAME_MAIL = 3 -- s entre correos de la misma venta o compra
+function InvestMail.Once(read)
+  local seen, last = {}, 0
+  return function(index, units)
+    local count = GetInboxNumItems and tonumber((GetInboxNumItems())) or 0
+    if count > last then seen = {} end -- (llegaron más: los cobrados ya no están)
+    last = count
+    local key, _, left, t = read(index)
+    if not key then return 0 end
+    local function Same(l, at) return l == left or math.abs(at - t) <= SAME_MAIL end
+    local present = 0
+    for i = 1, math.max(count, index) do
+      local k, n, l, at = read(i)
+      if k == key and Same(l, at) then present = present + n end
+    end
+    local e
+    for _, x in ipairs(seen[key] or {}) do if Same(x.left, x.t) then e = x end end
+    if not e then
+      e = { left = left, t = t, total = units, got = 0 }
+      seen[key] = seen[key] or {}
+      table.insert(seen[key], e)
+    end
+    e.total = math.max(e.total, present)
+    local n = math.max(0, math.min(units, e.total - e.got))
+    e.got = e.got + n
+    return n
+  end
+end
+local once -- (de OnTake: por correo de venta)
 
 function InvestMail.Enabled()
   return ES.db ~= nil and not ES.db.noInvestMailSales
@@ -143,7 +173,9 @@ function InvestMail.ReadSale(index)
     sale = { name = name, n = count, bid = money, cut = 0, noInvoice = true }
   end
   sale.money = money
-  sale.key = table.concat({ tostring(subject), money, sale.bid, sale.cut, tostring(daysLeft) }, "|")
+  sale.t = ES.Sales and ES.Sales.MailTime and ES.Sales.MailTime(daysLeft) or time()
+  sale.left = daysLeft
+  sale.key = table.concat({ tostring(subject), money, sale.bid, sale.cut }, "|")
   return sale
 end
 
@@ -231,9 +263,11 @@ function InvestMail.OnTake(index)
   if not InvestMail.Enabled() or type(index) ~= "number" then return end
   local ok, sale = pcall(InvestMail.ReadSale, index)
   if not ok or not sale then return end
-  local count = GetInboxNumItems and GetInboxNumItems() or 0
-  if taken[sale.key] == count then return end
-  taken[sale.key] = count
+  once = once or InvestMail.Once(function(i)
+    local read, s = pcall(InvestMail.ReadSale, i)
+    if read and s then return s.key, 1, s.left, s.t end
+  end)
+  if once(index, 1) == 0 then return end
   local itemID = ES.Ledger.ItemIDByName(sale.name)
   if not itemID then
     ES.Ledger.Log("Inversiones: venta del correo sin reconocer el objeto: " .. tostring(sale.name))

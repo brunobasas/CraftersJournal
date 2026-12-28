@@ -500,6 +500,7 @@ GetAuctionItemInfo = function(_, i)
 end
 GetAuctionItemTimeLeft = function(_, i) return AUCTIONS[i] and AUCTIONS[i].tl end
 AuctionFrame = Mock("AuctionFrame")
+AuctionFrame.GetHeight = function() return 538 end -- (el alto de la AH del juego: las ventanas de al lado no bajan de él)
 
 -- Auctionator simulado: su historial de precios por día (Auctionator.Database).
 -- InstallAuctionator() lo carga (sin llamarla no hay Auctionator, como sin el addon).

@@ -26,6 +26,7 @@ ES.GoldBook = GoldBook
 GoldBook.VERSION = 1
 GoldBook.ACTION_TTL = 5   -- s que vale una acción (cobrar, mandar, reparar) para el siguiente cambio
 GoldBook.WINDOW_GRACE = 2 -- s que una ventana cerrada sigue contando (el dinero llega después)
+GoldBook.SPLIT_POST = 10  -- s entre los depósitos de un anuncio que son varias subastas
 GoldBook.LOOT_GRACE = 10  -- s que cuenta el botín tras abrirlo o recoger algo (sin LOOT_CLOSED)
 -- (gold-history-forever, 26-12) Los días no se borran nunca, ni los personajes que no entran. Los
 -- movimientos sueltos, uno a uno, duran esto; después se suman por día en c.old (Archive.lua)
@@ -456,9 +457,18 @@ function GoldBook.AddMove(c, delta, cat, gold, person)
     return prev
   end
   local m = { t = now, d = delta, c = cat, g = gold, z = zone }
+  -- (gold-details, 27-12: poner 3 objetos a la vez son 3 subastas y 3 depósitos iguales, uno detrás de otro)
+  local s = GoldBook.splitPost
+  if s and s.left > 0 and cat == "ah" and delta == s.m.d and Now() - s.t <= GoldBook.SPLIT_POST then
+    s.m.n, s.left, s.t = 1, s.left - 1, Now()
+    Stamp(m, { k = "post", i = s.m.i, n = 1, nm = s.m.nm })
+    c.moves[#c.moves + 1] = m
+    return m
+  end
   if type(person) == "string" and person ~= "" then m.p = person:sub(1, 40) end
   if pending and not pending.list and Now() - pending.t <= GoldBook.ACTION_TTL and Fits(pending, delta, cat) then
     Stamp(m, pending)
+    if m.k == "post" and (m.n or 0) > 1 then GoldBook.splitPost = { m = m, left = m.n - 1, t = Now() } end
     pending = nil
   end
   c.moves[#c.moves + 1] = m

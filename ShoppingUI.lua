@@ -723,8 +723,9 @@ RenderMini = function(st, lines, ahOpen)
   end
   for i = #lines + 1, #mini.rows do mini.rows[i]:Hide() end
   mini.content:SetHeight(math.max(1, y))
-  -- Tan alto como su contenido (como las ventanas de vender), hasta MINI_H con scroll
-  mini:SetHeight(math.min(MINI_H, MINI_TOP + math.max(y, 30) + MINI_BOTTOM))
+  -- Tan alto como su contenido (como las ventanas de vender), hasta MINI_H con scroll y
+  -- sin bajar de la AH, donde van las pestañas (Sell.MaxHeight, AuctionSellUI.lua)
+  mini:SetHeight(math.min(MINI_H, ES.AuctionSell.MaxHeight(AuctionHouseFrame or AuctionFrame), MINI_TOP + math.max(y, 30) + MINI_BOTTOM))
   -- Sin nada pendiente, fuera (salvo que lo abrieras tú con el botón de la AH)
   if not ES.shopMiniForced and not ES.Shopping.HasPending(st) then mini:Hide() end
 end

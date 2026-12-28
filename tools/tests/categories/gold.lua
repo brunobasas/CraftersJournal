@@ -1253,3 +1253,15 @@ test("actualizar desde la 0.80.9 con datos reales: no se pierde ningún día, mo
   -- (los movimientos de botín llevan sus veces: al sumarse cuentan las veces, así que se comparan los netos)
   for _, k in ipairs({ "chars", "days", "gold", "play", "net", "lines", "units" }) do expect_eq(b[k], a[k], k) end
 end, { boot = false })
+
+test("Depósitos: tres objetos a la vez son tres subastas, y se reconocen los tres", function()
+  Start(1000000)
+  ES.db.goldBook = nil
+  FireEvent("AUCTION_HOUSE_SHOW")
+  ES.Sales.Add(NOW, "post", 14046, 3, 16000)
+  Change(-3442) Change(-3442) Change(-3442) Change(-3442)
+  FireEvent("AUCTION_HOUSE_CLOSED")
+  local moves = ES.db.goldBook.chars[ES:CharKey()].moves
+  for i = 1, 3 do expect(moves[i].k == "post" and moves[i].i == 14046 and moves[i].n == 1, "el depósito %d", i) end
+  expect_eq(moves[4].i, nil, "un cuarto no es suyo")
+end)
