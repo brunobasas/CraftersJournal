@@ -25,7 +25,22 @@ sys.path.insert(0, str(HERE))
 import questie  # noqa: E402
 
 SKILL_LINES = {"Leatherworking": 165, "Enchanting": 333, "Tailoring": 197, "Blacksmithing": 164, "Alchemy": 171,
-               "Engineering": 202, "Cooking": 185, "FirstAid": 129}
+               "Engineering": 202, "Cooking": 185, "FirstAid": 129, "Poisons": 40}
+
+# Líneas cuyo tope no va por rangos sino por el nivel del personaje: tope = nivel x
+# LEVEL_CAP_PER_LEVEL (Venenos: SKILL_RANGE_LEVEL en CMaNGOS, ObjectMgr.cpp GetSkillRangeType
+# y Unit.h GetSkillMaxForLevel = nivel * 5). Sin rangos ni instructor de profesión: las
+# recetas las enseña el instructor de clase, y cada una pide un nivel de personaje
+# (reqlevel de CMaNGOS, `lvl` en los datos). minLevel = nivel de la misión que da la
+# profesión (CMaNGOS quest_template: Klaven's Tower 2359 y Hinott's Assistance 2480,
+# MinLevel 20, solo pícaro). En Forever, sin comprobar en el juego
+LEVEL_CAPPED = {40: {"perLevel": 5, "minLevel": 20}}
+# Instructores de clase que enseñan una línea (subtítulo en QuestieDB). Enseñan todas
+# sus recetas: máscara de los cuatro tramos (WP.RankBit), para que la flecha lleve a ellos
+TRAINER_CLASS = {"Poisons": {"Rogue Trainer"}}
+# Clase de SkillLineAbility.ClassMask (bit de la clase) -> UnitClass. En las profesiones es 0
+CLASS_MASKS = {1: "WARRIOR", 2: "PALADIN", 4: "HUNTER", 8: "ROGUE", 16: "PRIEST", 64: "SHAMAN", 128: "MAGE",
+               256: "WARLOCK", 1024: "DRUID"}
 
 # Rangos que no da el instructor en las secundarias (CMaNGOS solo trae hasta
 # Oficial): Experto = libro del vendedor (1 oro), Artesano = misión (gratis)
@@ -162,6 +177,40 @@ TOOL_HOTFIXES = {
 CLASS_ONLY = {
     9513: "ROGUE",  # Thistle Tea: misión de pícaro (Recipe: Thistle Tea), 5 dic
 }
+# Venenos de Season of Discovery que trae el cliente de Forever y que no enseña ningún instructor de
+# pícaro: ni Osborne the Night Man (918, Stormwind) ni Fenthwick (5167, Ironforge) ni Eltheen
+# Nightbreeze (252379, de Forever, Zephras Isle), con la lista entera a la vista (hasta nivel 60),
+# 2026-12-20 y 2026-12-27. No tienen pergamino, y lo que los enseña en SoD (226394-226397, 234124)
+# no está en el ItemSparse de Forever ni en QuestieDB. Sin instructor en Forever: gone
+# [receta] = objeto que la enseña en SoD. Si Forever le da una fuente (instructor, pergamino, ese
+# objeto en el cliente o en QuestieDB), el generador avisa (not_taught_warnings): hay que quitarla
+NOT_TAUGHT = {
+    439500: 226397,   # Sebacious Poison
+    439503: 226394,   # Atrophic Poison
+    439505: 226395,   # Numbing Poison
+    458822: 226396,   # Occult Poison I
+    1214168: 234124,  # Occult Poison II
+}
+
+
+def not_taught_warnings(c, recipes):
+    """Avisos de NOT_TAUGHT que ya no valen: la receta tiene instructor o pergamino en los datos,
+    o lo que la enseña en SoD ya está en el cliente de Forever o en QuestieDB"""
+    out = []
+    questie.load_store()
+    for sid, item in sorted(NOT_TAUGHT.items()):
+        if sid not in recipes:
+            continue
+        name = c["names"].get(sid, str(sid))
+        if sid in c["fees"]:
+            out.append(f"{name} ({sid}): ya la enseña un instructor (sale con su precio): quítala de NOT_TAUGHT")
+        if sid in c["scrolls"]:
+            out.append(f"{name} ({sid}): ya tiene pergamino ({c['scrolls'][sid]}): quítala de NOT_TAUGHT")
+        if item in c["item_info"]:
+            out.append(f"{name} ({sid}): su objeto de SoD ({item}) ya está en el cliente de Forever: revisa NOT_TAUGHT")
+        if questie.row("Item", item):
+            out.append(f"{name} ({sid}): su objeto de SoD ({item}) ya está en QuestieDB: revisa NOT_TAUGHT")
+    return out
 # Ya no se ligan al recogerlo (10 nov): Swiftfeather Arrow, Swiftstrike Shot
 NOT_BOP_HOTFIXES = {274387, 274388}
 FOREVER_FEES = HERE / "forever" / "trainer_fees.csv"
@@ -284,6 +333,9 @@ def quest_trainers():
         for prof, subs in TRAINER_SECONDARY.items():
             if sub in subs:
                 out[prof][nid] = RANK_BIT[75] | RANK_BIT[150]
+        for prof, subs in TRAINER_CLASS.items():
+            if sub in subs:
+                out[prof][nid] = RANK_BIT[75] | RANK_BIT[150] | RANK_BIT[225] | RANK_BIT[300]
     with open(OVERRIDES, encoding="utf-8") as f:
         for row in csv.DictReader(f):
             mask = 0
@@ -412,6 +464,7 @@ def load_common():
 
     # Instructores (CMaNGOS): por receta, el más barato; por línea, los rangos y quién enseña qué
     fees, ranks, trainers = {}, defaultdict(dict), defaultdict(dict)
+    levels = {}  # [receta] = nivel de personaje que pide el instructor (el más bajo); solo se usa en LEVEL_CAPPED
     # Quién enseña cada receta: Forever no siempre la deja en el rango que diría su nivel
     # (Green Iron Leggings, de 130, solo la enseñan los de Experto: Bengus Deepforge...);
     # la ruta lleva a uno de estos y no al instructor del rango por nivel
@@ -430,6 +483,8 @@ def load_common():
                 teachers[spell].add(npc)
                 if spell not in fees or cost < fees[spell][0]:
                     fees[spell] = (cost, req, False)
+                if level > 0 and (spell not in levels or level < levels[spell]):
+                    levels[spell] = level
     # (lo de CMaNGOS, antes de que lo reemplacen los datos de Forever: ver cm_teachers en
     # build, para no mandar a un instructor que Forever pone de más)
     cm_teachers = {s: set(n) for s, n in teachers.items()}
@@ -467,7 +522,7 @@ def load_common():
                 item_ability=item_ability,
                 item_quality=item_quality, item_bop=item_bop,
                 tools=tools, tools2=tools2, tool_masks=tool_masks, stations=stations, fees=fees, ranks=ranks, trainers=trainers,
-                teachers=teachers, cm_teachers=cm_teachers, untaught=untaught)
+                teachers=teachers, cm_teachers=cm_teachers, untaught=untaught, levels=levels)
 
 
 ALLIANCE_RACES = 1 | 4 | 8 | 64     # humano, enano, elfo de la noche, gnomo
@@ -768,7 +823,9 @@ def main():
              if s in era_y and era_y[s] > int(r["TrivialSkillLineRankLow"])}
 
     ranks = [v for _, v in sorted(c["ranks"][skill_line].items())]
-    ranks += [r for r in EXTRA_RANKS.get(skill_line, []) if r[0] > max(x[0] for x in ranks)]
+    # (Venenos no tiene rangos: su tope va por nivel, LEVEL_CAPPED)
+    ranks += [r for r in EXTRA_RANKS.get(skill_line, []) if not ranks or r[0] > max(x[0] for x in ranks)]
+    level_capped = LEVEL_CAPPED.get(skill_line)
     trainers = sorted(quest_trainers()[prof].items())
 
     tools, tools2 = c["tools"], c["tools2"]
@@ -848,8 +905,21 @@ def main():
         "--   enseña tras esa misión (sin q ni name: aún no se sabe qué misión es)",
         "-- basic = se aprende sola al coger la profesión; trainer = de instructor sin precio conocido",
         "--   (receta nueva de Forever que no está en CMaNGOS: se aprende al ponerse amarilla)",
+    ]
+    if level_capped:
+        # (solo aquí: las demás profesiones salen igual que antes, byte a byte)
+        out.append("-- lvl = nivel de personaje que pide el instructor (solo en las de tope por nivel: Venenos)")
+    out += [
         f"ES.Data.{prof} = {{",
         f"  skillLine = {skill_line},",
+    ]
+    if level_capped:
+        out += [
+            "  -- Sin rangos: el tope es el nivel del personaje x levelCap (300 a nivel 60), y cada",
+            "  -- receta pide un nivel de personaje (lvl). minLevel = nivel para aprender la profesión",
+            f"  levelCap = {level_capped['perLevel']}, minLevel = {level_capped['minLevel']},",
+        ]
+    out += [
         "  ranks = { -- { tope, precio, habilidad requerida, nivel de personaje }",
     ]
     for r in ranks:
@@ -881,6 +951,8 @@ def main():
         elif sid in fees:
             train = forever_train(fees[sid][1], fees[sid][2])
             parts.append(f"fee = {fees[sid][0]}, train = {train}")
+            if level_capped and sid in c["levels"]:
+                parts.append(f"lvl = {c['levels'][sid]}")
             # Los instructores del rango que le toca por nivel no la enseñan (Forever la
             # dejó en otro rango): tr = quién sí, para que la ruta lleve a uno de ellos
             bit = RANK_BIT[75] if train <= 75 else RANK_BIT[150] if train <= 150 else RANK_BIT[225] if train <= 225 else RANK_BIT[300]
@@ -945,9 +1017,9 @@ def main():
             if spec:
                 parts.append(f'spec = "{spec}"')
             parts.append(f"sq = {c['item_quality'].get(scroll, 1)}")
-        elif sid in c["untaught"]:
+        elif sid in c["untaught"] or sid in NOT_TAUGHT:
             # De instructor en Classic, pero en Forever no la enseña ninguno ni tiene
-            # pergamino: la ruta no puede usarla
+            # pergamino: la ruta no puede usarla (y los venenos de SoD de NOT_TAUGHT)
             parts.append("gone = true")
         elif acquire == "3":
             # Valor propio de Forever: sin instructor ni pergamino (Basic Campfire), básica
@@ -974,8 +1046,9 @@ def main():
         faction = faction_of(sla[sid])
         if faction:
             parts.append(f'faction = "{faction}"')
-        if sid in CLASS_ONLY:
-            parts.append(f'class = "{CLASS_ONLY[sid]}"')
+        cls = CLASS_ONLY.get(sid) or CLASS_MASKS.get(int(sla[sid].get("ClassMask") or 0))
+        if cls:
+            parts.append(f'class = "{cls}"')
         parts.append("r = { " + ", ".join("{ %d, %d }" % rq for rq in reagents) + " }")
         if sid in tools:
             parts.append(f"tool = {tools[sid]}")
@@ -1067,6 +1140,8 @@ def main():
         missing = sorted(set(favor) - favor_found)
         print(f"  Merchant's Favor: {len(favor_found)} de {len(favor)} recetas"
               + (f" (sin encontrar: {', '.join(missing)})" if missing else ""))
+    for w in not_taught_warnings(c, recipes):
+        print("  aviso: " + w)
     if impossible:
         print(f"  fuera {len(impossible)} con materiales que no existen en Forever: "
               + ", ".join(c["names"].get(s, str(s)) for s in sorted(impossible)))

@@ -5,6 +5,9 @@
 # botín en vez del vendedor y gen_profession.py no les pone precio de vendedor.
 # Fuera por dudosos (se quedan con su vendedor): Living Shoulders (15734, visto 1 vez de 6466) y los cinco frascos
 # de alquimia (13518-13522) de Pix Xizzix, que además ya tienen su botín.
+# Handbook of Deadly Poison V (21302): no lo vendía nadie en Classic, lo sueltan los seis jefes de Ruins of Ahn'Qiraj.
+# Wowhead Forever (2026-12-27) los da como fuente «Unchanged»; aún sin botín visto en Forever (AQ20 sin abrir): looted
+# es el de Classic Era que enseña esa misma ficha.
 item,profession,recipe,npc,creature,looted
 4355,Tailoring,Icy Cloak,4844,Shadowforge Surveyor,182/18469
 6346,Enchanting,Enchant Chest - Lesser Intellect,3715,Wrathtail Sea Witch,104/10237
@@ -30,3 +33,9 @@ item,profession,recipe,npc,creature,looted
 18656,Engineering,Powerful Seaforium Charge,1827,Scarlet Sentinel,9/798
 18949,Leatherworking,Barbaric Bracers,3919,Withered Ancient,30/3966
 20576,Leatherworking,Black Whelp Tunic,441,Black Dragon Whelp,791/76919
+21302,Poisons,Deadly Poison V,15339,Ossirian the Unscarred,1300/10671
+21302,Poisons,Deadly Poison V,15341,General Rajaxx,954/11174
+21302,Poisons,Deadly Poison V,15340,Moam,792/9128
+21302,Poisons,Deadly Poison V,15369,Ayamiss the Hunter,827/10276
+21302,Poisons,Deadly Poison V,15370,Buru the Gorger,739/9317
+21302,Poisons,Deadly Poison V,15348,Kurinnaxx,501/11961

@@ -162,8 +162,12 @@ ID,Display_lang,BuyPrice,SellPrice,VendorStackCount,MinFactionID,MinReputation,R
 2886,Crag Boar Rib,20,5,1,0,0,0,0,1,5,0,0,0
 2888,Beer Basted Boar Ribs,40,10,1,0,0,0,0,1,10,0,0,0
 2889,Recipe: Beer Basted Boar Ribs,240,60,1,0,0,185,25,1,8,0,0,0
+2892,Deadly Poison,120,30,1,0,0,0,0,1,30,0,0,0
+2893,Deadly Poison II,220,55,1,0,0,0,0,1,38,0,0,0
 2894,Rhapsody Malt,50,12,1,0,0,0,0,1,1,0,0,0
 2924,Crocolisk Meat,65,16,1,0,0,0,0,1,14,0,0,0
+2928,Dust of Decay,20,5,1,0,0,0,0,1,20,0,0,0
+2930,Essence of Pain,50,12,1,0,0,0,0,1,22,0,0,0
 2934,Ruined Leather Scraps,30,7,1,0,0,0,0,1,5,0,0,0
 2996,Bolt of Linen Cloth,160,40,1,0,0,0,0,1,10,0,0,0
 2997,Bolt of Woolen Cloth,400,100,1,0,0,0,0,1,25,0,0,0
@@ -256,6 +260,8 @@ ID,Display_lang,BuyPrice,SellPrice,VendorStackCount,MinFactionID,MinReputation,R
 3735,Recipe: Hot Lion Chops,1800,450,1,0,0,185,125,1,25,0,1,0
 3736,Recipe: Tasty Lion Steak,2000,500,1,0,0,185,150,1,30,0,0,0
 3737,Recipe: Soothing Turtle Bisque,2200,550,1,0,0,185,175,1,30,0,0,0
+3775,Crippling Poison,52,13,1,0,0,0,0,1,20,0,0,0
+3776,Crippling Poison II,700,175,1,0,0,0,0,1,50,0,0,0
 3818,Fadeleaf,500,125,1,0,0,0,0,1,32,0,0,0
 3819,Wintersbite,400,100,1,0,0,0,0,1,39,0,0,0
 3820,Stranglekelp,400,100,1,0,0,0,0,1,20,0,0,0
@@ -493,6 +499,8 @@ ID,Display_lang,BuyPrice,SellPrice,VendorStackCount,MinFactionID,MinReputation,R
 5083,Pattern: Kodo Hide Bag,200,50,1,0,0,165,35,2,11,0,0,0
 5095,Rainbow Fin Albacore,125,3,5,0,0,0,0,1,15,0,0,0
 5116,Long Tail Feather,1215,303,1,0,0,0,0,1,1,0,0,0
+5173,Deathweed,100,25,1,0,0,0,0,1,30,0,0,0
+5237,Mind-numbing Poison,72,18,1,0,0,0,0,1,24,0,0,0
 5373,Lucky Charm,290,72,1,0,0,0,0,1,1,0,0,0
 5465,Small Spider Leg,12,3,1,0,0,0,0,1,5,0,0,0
 5466,Scorpid Stinger,32,8,1,0,0,0,0,1,8,0,0,0
@@ -526,6 +534,7 @@ ID,Display_lang,BuyPrice,SellPrice,VendorStackCount,MinFactionID,MinReputation,R
 5526,Clam Chowder,300,75,1,0,0,0,0,1,15,0,0,0
 5527,Goblin Deviled Clams,380,95,1,0,0,0,0,1,25,0,0,0
 5528,Recipe: Clam Chowder,800,200,1,0,0,185,90,1,20,0,0,0
+5530,Blinding Powder,500,125,1,0,0,0,0,1,34,0,0,0
 5540,Pearl-handled Dagger,10539,2107,1,0,0,0,0,2,23,13,2,0
 5541,Iridescent Hammer,18469,3693,1,0,0,0,0,2,28,13,2,0
 5542,Pearl-clasped Cloak,1852,370,1,0,0,0,0,2,19,16,2,0
@@ -697,6 +706,10 @@ ID,Display_lang,BuyPrice,SellPrice,VendorStackCount,MinFactionID,MinReputation,R
 6889,Small Egg,16,4,1,0,0,0,0,1,5,0,0,0
 6890,Smoked Bear Meat,125,6,5,0,0,0,0,1,10,0,0,0
 6892,Recipe: Smoked Bear Meat,250,62,1,0,0,185,40,1,13,0,0,0
+6947,Instant Poison,22,5,1,0,0,0,0,1,20,0,0,0
+6949,Instant Poison II,80,20,1,0,0,0,0,1,28,0,0,0
+6950,Instant Poison III,120,30,1,0,0,0,0,1,36,0,0,0
+6951,Mind-numbing Poison II,300,75,1,0,0,0,0,1,38,0,0,0
 7026,Linen Belt,111,22,1,0,0,0,0,1,9,6,0,0
 7027,Boots of Darkness,5625,1125,1,0,0,0,0,2,28,8,2,0
 7046,Azure Silk Pants,7473,1494,1,0,0,0,0,2,28,7,2,0
@@ -960,12 +973,19 @@ ID,Display_lang,BuyPrice,SellPrice,VendorStackCount,MinFactionID,MinReputation,R
 8839,Blindweed,1500,375,1,0,0,0,0,1,47,0,0,0
 8845,Ghost Mushroom,1500,375,1,0,0,0,0,1,47,0,0,0
 8846,Gromsblood,1000,250,1,0,0,0,0,1,50,0,0,0
+8923,Essence of Agony,200,50,1,0,0,0,0,1,50,0,0,0
+8924,Dust of Deterioration,100,25,1,0,0,0,0,1,30,0,0,0
 8925,Crystal Vial,2500,125,5,0,0,0,0,1,35,0,0,0
+8926,Instant Poison IV,300,75,1,0,0,0,0,1,44,0,0,0
+8927,Instant Poison V,400,100,1,0,0,0,0,1,52,0,0,0
+8928,Instant Poison VI,500,125,1,0,0,0,0,1,60,0,0,0
 8949,Elixir of Agility,800,200,1,0,0,0,0,1,37,0,0,0
 8951,Elixir of Defense,800,200,1,0,0,0,0,1,39,0,0,0
 8956,Oil of Immolation,800,200,1,0,0,0,0,1,41,0,0,0
 8957,Spinefin Halibut,4000,200,5,0,0,0,0,1,55,0,0,0
 8959,Raw Spinefin Halibut,3200,160,1,0,0,0,0,1,55,0,0,0
+8984,Deadly Poison III,400,100,1,0,0,0,0,1,46,0,0,0
+8985,Deadly Poison IV,600,150,1,0,0,0,0,1,54,0,0,0
 9030,Restorative Potion,800,200,1,0,0,0,0,1,42,0,0,0
 9036,Magic Resistance Potion,80,20,1,0,0,0,0,1,42,0,0,0
 9060,Inlaid Mithril Cylinder,4000,1000,1,0,0,0,0,1,42,0,0,0
@@ -977,6 +997,7 @@ ID,Display_lang,BuyPrice,SellPrice,VendorStackCount,MinFactionID,MinReputation,R
 9155,Arcane Elixir,1600,400,1,0,0,0,0,1,47,0,0,0
 9172,Invisibility Potion,2000,500,1,0,0,0,0,1,47,0,0,0
 9179,Elixir of Greater Intellect,4000,1000,1,0,0,0,0,1,47,0,0,0
+9186,Mind-numbing Poison III,700,175,1,0,0,0,0,1,52,0,0,0
 9187,Elixir of Greater Agility,2400,600,1,0,0,0,0,1,48,0,0,0
 9197,Draught of Dream Vision,2400,600,1,0,0,0,0,1,48,0,0,0
 9206,Elixir of Greater Strength,2800,700,1,0,0,0,0,1,48,0,0,0
@@ -1133,6 +1154,10 @@ ID,Display_lang,BuyPrice,SellPrice,VendorStackCount,MinFactionID,MinReputation,R
 10728,Pattern: Black Swashbuckler's Shirt,1500,375,1,0,0,197,165,1,40,0,1,0
 10841,Goldthorn Tea,340,85,1,0,0,0,0,1,35,0,0,0
 10858,Plans: Solid Iron Maul,3000,750,1,0,0,164,130,1,31,0,1,0
+10918,Wound Poison,170,42,1,0,0,0,0,1,32,0,0,0
+10920,Wound Poison II,270,67,1,0,0,0,0,1,40,0,0,0
+10921,Wound Poison III,500,125,1,0,0,0,0,1,48,0,0,0
+10922,Wound Poison IV,700,175,1,0,0,0,0,1,56,0,0,0
 10938,Lesser Magic Essence,800,1,1,0,0,0,0,2,10,0,0,0
 10939,Greater Magic Essence,1,1,1,0,0,0,0,2,15,0,0,0
 10940,Strange Dust,800,1,1,0,0,0,0,1,10,0,0,0
@@ -2091,6 +2116,7 @@ ID,Display_lang,BuyPrice,SellPrice,VendorStackCount,MinFactionID,MinReputation,R
 20757,Formula: Brilliant Mana Oil,40000,10000,1,270,4,333,300,1,60,0,1,0
 20758,Formula: Minor Wizard Oil,500,125,1,0,0,333,5,1,15,0,0,0
 20761,Recipe: Transmute Elemental Fire,120000,30000,1,59,4,171,300,1,60,0,1,0
+20844,Deadly Poison V,600,150,1,0,0,0,0,1,60,0,0,0
 20867,Onyx Idol,0,0,1,0,0,0,0,3,61,0,0,0
 20868,Lambent Idol,0,0,1,0,0,0,0,3,61,0,0,0
 20870,Jasper Idol,0,0,1,0,0,0,0,3,61,0,0,0
@@ -2117,6 +2143,7 @@ ID,Display_lang,BuyPrice,SellPrice,VendorStackCount,MinFactionID,MinReputation,R
 21219,Recipe: Sagefish Delight,5000,1250,1,0,0,185,175,1,35,0,0,0
 21277,Tranquil Mechanical Yeti,5000,1250,1,0,0,0,0,1,60,0,0,0
 21278,Stormshroud Gloves,66062,13212,1,0,0,0,0,3,62,10,2,0
+21302,Handbook of Deadly Poison V,400000,100000,1,0,0,0,0,3,60,0,0,0
 21340,Soul Pouch,20000,5000,1,0,0,0,0,2,52,18,2,0
 21341,Felcloth Bag,80000,20000,1,0,0,0,0,3,57,18,2,0
 21342,Core Felcloth Bag,320000,80000,1,0,0,0,0,4,60,18,2,0
@@ -2301,12 +2328,16 @@ ID,Display_lang,BuyPrice,SellPrice,VendorStackCount,MinFactionID,MinReputation,R
 217286,Plans: Golden Scale Leggings,3200,800,1,0,0,164,170,2,34,0,0,0
 217287,Greater Mystic Wand,26316,600,1,0,0,0,0,2,35,26,2,0
 217308,Enchanted Sigil: Innovation,0,0,1,0,0,333,225,2,40,0,1,0
+217345,Sebacious Poison,700,175,1,0,0,0,0,1,60,0,0,0
+217346,Numbing Poison,700,175,1,0,0,0,0,1,60,0,0,0
+217347,Atrophic Poison,700,175,1,0,0,0,0,1,60,0,0,0
 217398,Lesser Arcane Elixir,1600,400,1,0,0,0,0,1,38,0,0,0
 217399,Recipe: Lesser Arcane Elixir,20000,5000,1,0,0,171,190,2,40,0,1,0
 220606,Idol of the Dream,59249,11850,1,0,0,0,0,3,60,28,1,0
 220792,Scroll of Spatial Mending,600,150,1,0,0,0,0,2,15,0,0,0
 221336,Schematic: Goblin Mining Helmet,0,0,1,0,0,202,205,2,38,0,1,0
 223163,Formula: Scroll of Spatial Mending,250000,1280,1,0,0,333,120,2,15,0,3,0
+226374,Occult Poison I,1000,250,1,0,0,0,0,1,54,0,0,0
 227727,Plans: Sulfuron Hammer,80000,20000,1,0,0,164,300,4,63,0,0,0
 227844,Leather-Reinforced Runecloth Bag,200000,40000,1,0,0,0,0,3,60,18,0,0
 227895,Pattern: Golden Mantle of the Dawn,40000,10000,1,529,6,165,300,1,64,0,1,0
@@ -2367,6 +2398,7 @@ ID,Display_lang,BuyPrice,SellPrice,VendorStackCount,MinFactionID,MinReputation,R
 232610,Formula: Magnificent Trollshine,40000,10000,1,270,5,333,300,1,60,0,1,0
 232611,Magnificent Trollshine,4000,1000,1,0,0,0,0,1,55,0,0,0
 234012,Hive Thistle,60,15,1,0,0,0,0,1,60,0,0,0
+234444,Occult Poison II,1000,250,1,0,0,0,0,1,60,0,0,0
 236754,Recipe: Distilled Firewater,10000,2500,1,0,0,171,250,2,12,0,1,0
 236872,Schematic: Creepy Censor Sensors,0,0,1,0,0,202,250,2,1,0,1,0
 237023,Pop-Up Shrub,0,0,1,0,0,0,0,1,1,0,0,0

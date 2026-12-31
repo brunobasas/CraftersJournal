@@ -22,7 +22,7 @@ HERE = Path(__file__).resolve().parent
 ADDON = HERE.parent
 # Datos de Forever que no van en el repositorio: su carpeta, junto al repositorio o en CJ_PRIVATE_DATA
 PRIVATE = Path(os.environ.get("CJ_PRIVATE_DATA") or (ADDON.parent / "CraftersJournal-private"))
-PROFS = ["Leatherworking", "Enchanting", "Tailoring", "Blacksmithing", "Alchemy", "Engineering", "Cooking", "FirstAid"]
+PROFS = ["Leatherworking", "Enchanting", "Tailoring", "Blacksmithing", "Alchemy", "Engineering", "Cooking", "FirstAid", "Poisons"]
 RANK_BOOKS = [16072, 16084]  # Expert Cookbook, Expert First Aid - Under Wraps
 
 WORLD_DROP = 12  # más criaturas que esto: botín del mundo (solo se guarda cuántas)
@@ -267,14 +267,33 @@ def main():
     # Pergaminos que en Classic vendía un PNJ y en Forever solo suelta una criatura
     # (tools/forever/scroll_drops.csv; Discord: Pattern: Herbalist's Gloves ya no la vende
     # Harlown Darkweave): sin vendedor y con ese botín
+    scroll_drop_items = set()
+    questie_drops = {}  # [objeto] = criaturas que lo sueltan según QuestieDB (antes de scroll_drops.csv)
     with open(HERE / "forever" / "scroll_drops.csv", encoding="utf-8") as f:
         for r in csv.DictReader(l for l in f if not l.startswith("#")):
             item_id, mob = int(r["item"]), int(r["npc"])
             if item_id in scrolls:
                 items[item_id] = ([], items.get(item_id, ([], []))[1])
-                drops[item_id] = ([mob], 1, 0, None)
+                # (varias filas del mismo pergamino: lo sueltan todas esas criaturas, como el
+                # Handbook of Deadly Poison V, de los seis jefes de Ruins of Ahn'Qiraj)
+                if item_id not in scroll_drop_items and item_id in drops:
+                    questie_drops[item_id] = drops[item_id][0]
+                mobs = drops[item_id][0] if item_id in scroll_drop_items else []
+                drops[item_id] = (mobs + [mob], len(mobs) + 1, 0, None)
+                scroll_drop_items.add(item_id)
                 npcs_needed.add(mob)
                 droppers.add(mob)
+    # QuestieDB ya trae el botín de alguno (Handbook of Deadly Poison V cuando abra Ruins of
+    # Ahn'Qiraj en Forever): las filas de scroll_drops.csv mandan sobre él y lo tapan. Si es el
+    # mismo, sobran; si no, hay que mirarlo
+    for item_id, q in sorted(questie_drops.items()):
+        ours = set(drops[item_id][0])
+        if q is None:
+            print(f"scroll_drops.csv: {item_id}: QuestieDB lo da como botín del mundo; revisa sus filas")
+        elif set(q) == ours:
+            print(f"scroll_drops.csv: {item_id}: QuestieDB ya trae las mismas criaturas (se pueden quitar sus filas)")
+        else:
+            print(f"scroll_drops.csv: {item_id}: QuestieDB trae otras criaturas {sorted(q)} (las filas dicen {sorted(ours)}); revísalo")
 
     # Subastadores (para "poner en la AH" desde la vista Profit) y posaderos: hay
     # uno en cada pueblo y, como cualquier vendedor, compran lo que fabricas

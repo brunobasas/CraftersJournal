@@ -80,6 +80,7 @@ ID,Name_lang
 2741,Bronze Axe
 2742,Bronze Shortsword
 2795,Beer Basted Boar Ribs
+2842,Poisons
 2881,Light Leather
 2963,Bolt of Linen Cloth
 2964,Bolt of Woolen Cloth
@@ -133,6 +134,7 @@ ID,Name_lang
 3398,Hot Lion Chops
 3399,Tasty Lion Steak
 3400,Soothing Turtle Bisque
+3421,Crippling Poison II
 3448,Lesser Invisibility Potion
 3449,Shadow Oil
 3450,Elixir of Lesser Fortitude
@@ -292,6 +294,7 @@ ID,Name_lang
 6499,Boiled Clams
 6500,Goblin Deviled Clams
 6501,Clam Chowder
+6510,Blinding Powder
 6517,Pearl-handled Dagger
 6518,Iridescent Hammer
 6521,Pearl-clasped Cloak
@@ -652,6 +655,9 @@ ID,Name_lang
 12908,Goblin Dragon Gun
 13028,Goldthorn Tea
 13166,Battle Chicken
+13228,Wound Poison II
+13229,Wound Poison III
+13230,Wound Poison IV
 13240,The Mortar: Reloaded
 13258,Summon Goblin Bomb
 13262,Disenchant
@@ -1143,6 +1149,7 @@ ID,Name_lang
 25084,Enchant Cloak - Subtlety
 25086,Enchant Cloak - Dodge
 25146,Transmute: Elemental Fire
+25347,Deadly Poison V
 25659,Dirge's Kickin' Chimaerok Chops
 25704,Smoked Sagefish
 25954,Sagefish Delight
@@ -1355,6 +1362,7 @@ ID,Name_lang
 1213646,Obsidian Blasting Powder
 1214137,Obsidian Heartseeker
 1214145,Obsidian Shotgun
+1214168,Occult Poison II
 1214173,Bolt of Qiraji Silk
 1214303,Dreamscale Kilt
 1214306,Dreamscale Bracers
@@ -2374,8 +2382,11 @@ ID,Name_lang
 1240973,Mining
 1240986,Mining
 8388,Find Minerals
+2835,Deadly Poison
+2837,Deadly Poison II
 3780,Heavy Armor Kit
 3451,Troll's Blood Elixir
+3420,Crippling Poison
 439128,Moonsteel Broadsword
 439126,Golden Scale Coif
 439130,Golden Scale Shoulders
@@ -2407,6 +2418,7 @@ ID,Name_lang
 1240969,Engineering
 1240982,Engineering
 8243,Flash Bomb
+5763,Mind-numbing Poison
 23066,Red Firework
 439114,Guardian Pants
 1244434,Greater Healing Potion
@@ -2430,6 +2442,10 @@ ID,Name_lang
 7935,Strong Anti-Venom
 9271,Aquadynamic Fish Attractor
 8238,Savory Deviate Delight
+8681,Instant Poison
+8687,Instant Poison II
+8691,Instant Poison III
+8694,Mind-numbing Poison II
 439100,Earthen Vest
 439098,Crimson Silk Belt
 439093,Crimson Silk Shoulders
@@ -2443,9 +2459,15 @@ ID,Name_lang
 439116,Turtle Scale Breastplate
 439108,Big Voodoo Robe
 439105,Big Voodoo Mask
+11341,Instant Poison IV
+11342,Instant Poison V
+11343,Instant Poison VI
+11357,Deadly Poison III
+11358,Deadly Poison IV
 11466,Gift of Arthas
 11458,Wildvine Potion
 11461,Arcane Elixir
+11400,Mind-numbing Poison III
 11477,Potion of Demon Slaying
 1244435,Superior Healing Potion
 23067,Blue Firework
@@ -2461,6 +2483,7 @@ ID,Name_lang
 12619,Hi-Explosive Bomb
 12754,The Big One
 12749,Mithril Mechanical Dragonling
+13220,Wound Poison
 439134,Greater Mystic Wand
 15906,Dragonbreath Chili
 16667,Demon Forged Breastplate
@@ -2556,10 +2579,14 @@ ID,Name_lang
 1251744,Greater Mender's Potion
 435964,High-Yield Radiation Bomb
 439156,Sigil of Innovation
+439500,Sebacious Poison
+439505,Numbing Poison
+439503,Atrophic Poison
 439960,Lesser Arcane Elixir
 1250791,Lesser Arcane Elixir
 446243,Sigil of Living Dreams
 1249152,Libram of Holy Alacrity
+458822,Occult Poison I
 1249154,Totem of Thunder
 463866,Sigil of Flowing Waters
 463869,Conductive Shield Coating

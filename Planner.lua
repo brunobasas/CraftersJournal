@@ -1423,6 +1423,16 @@ function Planner.Fee(recipe)
 end
 local Fee = Planner.Fee
 
+-- ¿Forever no la enseña? (recipe.gone, de tools/gen_profession.py). Si un instructor la ha
+-- listado (Ledger:ReadTrainer, CraftersJournalDB.trainerFees), sí la enseña: lo visto en el
+-- juego manda sobre los datos, como en Fee. Así una receta que Forever añada a un instructor
+-- (los venenos de Season of Discovery, por ejemplo) se puede usar sin esperar a otros datos
+function Planner.Gone(recipe)
+  if not (recipe and recipe.gone) then return false end
+  local seen = recipe.id and ES.db and ES.db.trainerFees and ES.db.trainerFees[recipe.id]
+  return not (type(seen) == "table" and seen.cost)
+end
+
 -- Recetas de pergamino buscadas por sus fuentes reales (misión, vendedor, AH;
 -- ver Waypoints.RecipeSource): solo si la profesión está en la prueba piloto
 local function Sourced(recipe, opts)
@@ -1835,6 +1845,21 @@ end
 
 local BaseLearnSkill
 
+-- Profesiones con tope por nivel (data.levelCap: Venenos, de pícaro). Tope que da el nivel
+-- del personaje `level` (300 como mucho), o nil si la profesión va por rangos
+function Planner.LevelCap(data, level)
+  if not (data and data.levelCap and level) then return nil end
+  return math.min(ES.MAX_SKILL, level * data.levelCap)
+end
+
+-- Nivel de personaje que pide la receta (recipe.lvl, solo en Venenos) y aún no tienes
+-- (opts.charLevel, ver ES:PlanOptions): el instructor no te la enseña. nil si no pide
+-- nivel, si ya lo tienes o si ya la sabes
+function Planner.LevelGate(recipe, level)
+  if not (recipe and recipe.lvl and level) or level >= recipe.lvl or Known(recipe) then return nil end
+  return recipe.lvl
+end
+
 -- Nivel mínimo para aprender la receta, o nil si no la consideramos disponible.
 -- Si pide una estación que se pone con nivel (ver StationSkill), no se puede fabricar
 -- hasta ese nivel aunque se aprenda antes, ni sabiéndola: la ruta no la usa antes
@@ -1850,7 +1875,9 @@ end
 BaseLearnSkill = function(recipe, opts)
   local fee, train = Fee(recipe)
   if Known(recipe) then return train or 1 end -- ya la sabes: siempre disponible
-  if recipe.gone then return nil end -- Forever no la enseña (ver tools/gen_profession.py)
+  if Planner.Gone(recipe) then return nil end -- Forever no la enseña (ver tools/gen_profession.py y Gone)
+  -- Pide más nivel de personaje del que tienes (Venenos): ni la ruta ni Ganar dinero la usan
+  if Planner.LevelGate(recipe, opts.charLevel) then return nil end
   -- De especialización (Goblin, Armorsmith...): solo si la tienes
   if recipe.spec and not (ES.HasSpecialization and ES:HasSpecialization(recipe.spec)) then return nil end
   -- Ningún instructor visto la enseña (Forever la quitó; ver Ledger:ReadTrainer)
@@ -1906,6 +1933,10 @@ function Planner.LearnCost(ctx, recipe)
   -- Pide una misión que no has hecho y el icono de misión está desactivado: no se
   -- puede aprender (como en LearnSkill; tampoco sale en Ganar dinero)
   if recipe.unlock and ctx.opts and ctx.opts.noQuests and not Planner.Unlocked(recipe) then return 0, "locked" end
+  -- Pide más nivel de personaje del que tienes (Venenos): aún no se puede aprender (como
+  -- en LearnSkill). Sin opts.charLevel, el nivel de ahora
+  local level = ctx.opts and ctx.opts.charLevel or (UnitLevel and UnitLevel("player"))
+  if Planner.LevelGate(recipe, level) then return 0, "level" end
   local fee = Fee(recipe)
   if fee then return fee, "trainer" end
   if recipe.trainer then return 0, "trainer" end -- de instructor, precio desconocido (se pinta "?")
@@ -4212,7 +4243,7 @@ function Planner:Plan(data, opts)
     local r = c.recipe
     if r and r.id and not r.conversion and not feePaid[r.id] and not plan.prepLearn[r.id] then
       local cost, source = Planner.LearnCost(ctx, r)
-      if source and source ~= "known" and source ~= "rep" and source ~= "spec" then
+      if source and source ~= "known" and source ~= "rep" and source ~= "spec" and source ~= "level" then
         plan.prepLearn[r.id] = { cost = cost or 0, source = source }
         plan.fees = plan.fees + (cost or 0)
       end
@@ -4486,7 +4517,8 @@ end
 function Planner:RecipeMarket(data, opts)
   local o = { from = 1, to = 300, includeScrolls = false, ignoreSupply = true,
     hours = opts.hours, neutral = opts.neutral, sourcedScrolls = opts.sourcedScrolls, noQuests = opts.noQuests,
-    noLimited = opts.noLimited, noVendors = opts.noVendors, noAHRecipes = opts.noAHRecipes, knownProducers = opts.knownProducers }
+    noLimited = opts.noLimited, noVendors = opts.noVendors, noAHRecipes = opts.noAHRecipes, knownProducers = opts.knownProducers,
+    charLevel = opts.charLevel }
   Annotate(data) -- (antes del contexto: knownProducers pregunta por r.id)
   local ctx = NewContext(data, o)
   local list = {}
@@ -4569,7 +4601,9 @@ function ES:ProfessionSkillStamp()
     local data = ES.Data[p.key]
     local rank, cap
     if data and data.skillLine then rank, cap = self:GetProfessionSkill(data.skillLine) end
-    parts[#parts + 1] = tostring(rank) .. "/" .. tostring(cap)
+    -- (Venenos: también el nivel del personaje, del que depende su tope)
+    local level = data and data.levelCap and UnitLevel and UnitLevel("player") or ""
+    parts[#parts + 1] = tostring(rank) .. "/" .. tostring(cap) .. "/" .. tostring(level)
   end
   return table.concat(parts, ",")
 end

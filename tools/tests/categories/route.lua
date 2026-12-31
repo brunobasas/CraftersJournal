@@ -3353,3 +3353,199 @@ test("Sastrería: los Bolt of Mageweave que pide la ruta dan sus puntos antes de
   for _, m in ipairs(missed) do note("%s: %d puntos perdidos", m.name, m.points) end
   expect_eq(#missed, 0, "intermedios con puntos perdidos")
 end, { state = "scan" })
+
+-- Venenos (pícaro): sin rangos; el tope es el nivel del personaje x 5 y cada receta del
+-- instructor pide un nivel (Data/Poisons.lua, lvl). La ruta no pasa del tope de tu nivel
+-- ni usa recetas que piden más nivel del que tienes: si no, mandaba hacer lo que no se puede
+local function RogueAt(level)
+  CLASS = "ROGUE"
+  UnitLevel = function() return level end
+  Boot("scan")
+end
+
+test("Venenos: solo la tiene el pícaro", function()
+  local function Has()
+    for _, p in ipairs(ES.PROFESSIONS) do if p.key == "Poisons" then return true end end
+    return false
+  end
+  expect_eq(CLASS, "WARRIOR", "clase de las pruebas")
+  Boot("scan")
+  expect(not Has(), "un guerrero tiene Venenos entre sus profesiones")
+  -- (en el mismo arranque de Lua: la lista se rehace con la clase nueva)
+  RogueAt(60)
+  expect(Has(), "el pícaro no tiene Venenos entre sus profesiones")
+  expect(next(ES.Data.Poisons.recipes), "el pícaro tiene Venenos sin recetas")
+end, { boot = false })
+
+test("Venenos: a nivel 30 la ruta se para en 150 y no usa recetas de más nivel", function()
+  RogueAt(30)
+  SKILLS[40] = { 1, 150 }
+  local plan = PlanRoute("Poisons", 1, 300)
+  expect(plan and #plan.steps > 0, "sin ruta de Venenos a nivel 30")
+  expect(plan.reached <= 150, "a nivel 30 (tope 150) la ruta llega a %s", tostring(plan.reached))
+  local recipes = ES.Data.Poisons.recipes
+  for _, s in ipairs(plan.steps) do
+    local r = recipes[s.id]
+    expect(not (r.lvl and r.lvl > 30), "a nivel 30 la ruta usa %s, que pide nivel %s", r.name, tostring(r.lvl))
+  end
+  -- Wound Poison pide nivel 32: a 30 no se aprende; a 32, sí
+  local wound = recipes[13220]
+  ES.Planner.Annotate(ES.Data.Poisons)
+  expect(ES.Planner.LearnSkill(wound, ES:PlanOptions("Poisons", 1, 300)) == nil, "a nivel 30 se puede aprender Wound Poison (nivel 32)")
+  UnitLevel = function() return 32 end
+  expect_eq(ES.Planner.LearnSkill(wound, ES:PlanOptions("Poisons", 1, 300)), wound.train, "a nivel 32, Wound Poison")
+end, { boot = false })
+
+test("Venenos: la Ruta dice que se para por el nivel", function()
+  RogueAt(30)
+  local ok, why = SaysWhyItStops("Poisons", 1, 300)
+  expect(ok, "%s", tostring(why))
+  expect(tostring(why):find("(30)", 1, true) and tostring(why):find("150", 1, true),
+    "el motivo no dice tu nivel ni el tope: %s", tostring(why))
+end, { boot = false })
+
+test("Venenos: a nivel 60, ruta válida de 1 a 300", function()
+  RogueAt(60)
+  SKILLS[40] = { 1, 300 }
+  local plan = PlanRoute("Poisons", 1, 300)
+  local bad = RouteProblems("Poisons", plan, 1, 300)
+  expect(#bad == 0, "ruta de Venenos 1-300:\n    %s", table.concat(bad, "\n    "))
+  expect_eq(plan.reached, 300, "a nivel 60 la ruta llega a")
+  local list = {}
+  for _, st in ipairs(plan.steps) do
+    list[#list + 1] = string.format("%s %d-%d (%d)", ES.Data.Poisons.recipes[st.id].name, st.from, st.to, st.crafts)
+  end
+  note("Venenos 1-300 a nivel 60: %s", table.concat(list, ", "))
+end, { boot = false })
+
+-- Venenos al tope de tu nivel con la fabricación en serie en marcha: el aviso dice que subas de
+-- nivel, no que aprendas el rango siguiente en el instructor (Venenos no tiene rangos)
+test("Venenos: al llegar al tope de tu nivel, el aviso dice que subas de nivel", function()
+  RogueAt(30)
+  C_TradeSkillUI = C_TradeSkillUI or {}
+  C_TradeSkillUI.GetRecipeRepeatCount = function() return 5 end
+  C_TradeSkillUI.StopRecipeRepeat = function() end
+  ES.RouteLock = function(_, k) return k == "Poisons" and { from = 1, to = 300 } or nil end
+  for i = #PRINTS, 1, -1 do PRINTS[i] = nil end
+  SKILLS[40] = { 149, 150 }
+  ES:CheckCraftStop()
+  SKILLS[40] = { 150, 150 }
+  ES:CheckCraftStop()
+  local said = table.concat(PRINTS, "\n")
+  expect(said:find("parado", 1, true), "al tope no avisó: %s", said)
+  expect(said:find("Sube de nivel", 1, true), "el aviso no dice que subas de nivel: %s", said)
+  expect(not said:find("rango", 1, true), "el aviso manda aprender un rango: %s", said)
+end, { boot = false })
+
+-- Venenos al subir de nivel: el tope sube 5 (el juego lo dice con SKILL_LINES_CHANGED) y la ruta
+-- tiene que seguir hasta el tope nuevo sin /reload. Jugador, 2026-12-20: a nivel 31 la ventana
+-- de Venenos del juego decía 155 y el addon seguía en 150
+local function PoisonsPageAt(target)
+  OpenPage("Poisons")
+  local page = ProfessionPage("Poisons")
+  page.toBox._text = tostring(target)
+  if page.toBox._scripts.OnEnterPressed then page.toBox._scripts.OnEnterPressed(page.toBox) end
+  RunTimers()
+  return page
+end
+local function LevelStopCap(page)
+  for _, l in ipairs(page.lines or {}) do
+    local cap = tostring(l.title):find(L_STOP, 1, true) and tostring(l.title):match("(%d+)|r$")
+    if cap then return tonumber(cap) end
+  end
+end
+local function DingTo31()
+  UnitLevel = function() return 31 end
+  SKILLS[40] = { 150, 155 }
+  FireEvent("PLAYER_LEVEL_UP", 31)
+  FireEvent("SKILL_LINES_CHANGED")
+  RunTimers(20)
+end
+
+test("Venenos: al subir de nivel con la página abierta, la ruta sigue hasta el tope nuevo", function()
+  RogueAt(30)
+  SKILLS[40] = { 150, 150 }
+  local page = PoisonsPageAt(300)
+  -- Al tope de tu nivel: sin pasos, y el estado dice que subas de nivel (antes, la página vacía)
+  expect(page.plan and #page.plan.steps == 0, "a 150 de 150 la ruta tiene pasos")
+  local status = tostring(page.status._text)
+  expect(status:find("Tu nivel (30)", 1, true) and status:find("150", 1, true), "a 150 de 150 no dice que es por el nivel: %s", status)
+  DingTo31()
+  expect_eq(LevelStopCap(page), 155, "a nivel 31 (sin /reload), la ruta se para en")
+  expect(page.plan and page.plan.reached == 155, "a nivel 31 la ruta llega a %s", tostring(page.plan and page.plan.reached))
+end, { boot = false })
+
+-- Justo al subir de nivel, UnitLevel puede dar aún el nivel de antes: el juego ya dice tope 155
+-- (y avisa) pero el nivel sigue en 30, y la ruta se quedaba en el tope de nivel 30 (150) sin
+-- nada que la hiciera mirar otra vez. El addon vuelve a mirar en los segundos siguientes
+test("Venenos: si UnitLevel tarda en dar el nivel nuevo, la ruta lo coge igual", function()
+  RogueAt(30)
+  SKILLS[40] = { 150, 150 }
+  local page = PoisonsPageAt(300)
+  SKILLS[40] = { 150, 155 }
+  FireEvent("PLAYER_LEVEL_UP", 31) -- (UnitLevel sigue en 30)
+  FireEvent("SKILL_LINES_CHANGED")
+  RunTimers(0.4)
+  UnitLevel = function() return 31 end -- (sin evento)
+  RunTimers(20)
+  expect(page.plan and page.plan.reached == 155, "con el nivel tardío, la ruta llega a %s", tostring(page.plan and page.plan.reached))
+  expect_eq(LevelStopCap(page), 155, "con el nivel tardío, la ruta se para en")
+end, { boot = false })
+
+-- Y al revés: avisa de la subida antes de cambiar el tope (aún 150) y no vuelve a avisar
+test("Venenos: si el juego sube el tope después de avisar, la ruta lo coge igual", function()
+  RogueAt(30)
+  SKILLS[40] = { 150, 150 }
+  local page = PoisonsPageAt(300)
+  UnitLevel = function() return 31 end
+  FireEvent("PLAYER_LEVEL_UP", 31)
+  FireEvent("SKILL_LINES_CHANGED")
+  RunTimers(0.2)
+  SKILLS[40] = { 150, 155 } -- (sin evento)
+  RunTimers(20)
+  expect(page.plan and page.plan.reached == 155, "con el tope tardío, la ruta llega a %s", tostring(page.plan and page.plan.reached))
+  expect_eq(LevelStopCap(page), 155, "con el tope tardío, la ruta se para en")
+end, { boot = false })
+
+test("Venenos: al subir de nivel con la ventana cerrada, al abrirla la ruta sigue hasta el tope nuevo", function()
+  RogueAt(30)
+  SKILLS[40] = { 150, 150 }
+  PoisonsPageAt(300)
+  ES:GetMainFrame():Hide()
+  DingTo31()
+  local page = PoisonsPageAt(300)
+  expect_eq(LevelStopCap(page), 155, "a nivel 31, al abrir la ventana, la ruta se para en")
+end, { boot = false })
+
+test("Venenos: al subir de nivel con la ruta empezada y acabada en el tope, sigue hasta el tope nuevo", function()
+  RogueAt(30)
+  SKILLS[40] = { 1, 150 }
+  local page = PoisonsPageAt(300)
+  ES:StartRoute(page)
+  RunTimers()
+  expect(ES:RouteLock("Poisons"), "la ruta no se fijó")
+  SKILLS[40] = { 150, 150 }
+  FireEvent("SKILL_LINES_CHANGED")
+  RunTimers(20)
+  DingTo31()
+  page = ProfessionPage("Poisons")
+  expect(page.plan and page.plan.reached == 155, "con la ruta empezada, a nivel 31 llega a %s", tostring(page.plan and page.plan.reached))
+end, { boot = false })
+
+-- Los venenos de Season of Discovery van como «no la enseña ningún instructor» (gone): si un
+-- instructor la lista en el juego (Ledger:ReadTrainer, trainerFees), manda lo visto y se puede
+-- aprender, sin esperar a otros datos (Planner.Gone)
+test("Venenos: una receta sin instructor (gone) se puede aprender si un instructor la lista en el juego", function()
+  RogueAt(60)
+  local data = ES.Data.Poisons
+  ES.Planner.Annotate(data)
+  local sebacious = data.recipes[439500]
+  expect(sebacious and sebacious.gone, "Sebacious Poison no está marcada como que no la enseña nadie")
+  local opts = ES:PlanOptions("Poisons", 1, 300)
+  expect(ES.Planner.Gone(sebacious), "sin verla en un instructor, Planner.Gone debería decir que sí")
+  expect(ES.Planner.LearnSkill(sebacious, opts) == nil, "sin verla en un instructor se puede aprender")
+  ES.db.trainerFees = ES.db.trainerFees or {}
+  ES.db.trainerFees[439500] = { cost = 50000, skill = 300, prof = "Poisons", npc = 918, time = time() }
+  expect(not ES.Planner.Gone(sebacious), "vista en un instructor, sigue como que no la enseña nadie")
+  expect_eq(ES.Planner.LearnSkill(sebacious, opts), 300, "vista en un instructor (habilidad 300), se aprende a")
+end, { boot = false })

@@ -23,7 +23,12 @@ test("las 8 profesiones tienen datos", function()
     local data = ES.Data[prof]
     expect(data and type(data.recipes) == "table" and next(data.recipes), "%s sin recetas", prof)
     expect(type(data.skillLine) == "number", "%s sin skillLine", prof)
-    expect(#(data.ranks or {}) >= 3, "%s: rangos de instructor", prof)
+    -- (Venenos no tiene rangos: su tope va por el nivel del personaje, levelCap)
+    if data.levelCap then
+      expect(#(data.ranks or {}) == 0, "%s: tope por nivel y con rangos", prof)
+    else
+      expect(#(data.ranks or {}) >= 3, "%s: rangos de instructor", prof)
+    end
     expect(#(data.trainers or {}) > 0, "%s sin instructores", prof)
   end
 end, { boot = false })
@@ -503,21 +508,33 @@ end, { boot = false })
 -- de vendedor y con su criatura
 test("recetas que en Forever ya no vende nadie: su botín, sin vendedor (scroll_drops.csv)", function()
   local f = assert(io.open(ADDON_DIR .. "/tools/forever/scroll_drops.csv", "rb"))
+  -- (un pergamino puede salir de varias criaturas: una fila por cada una, como el Handbook
+  -- of Deadly Poison V de los seis jefes de Ruins of Ahn'Qiraj)
   local mobs, n = {}, 0
   for line in f:lines() do
     local item, mob = line:match("^(%d+),%a+,.-,(%d+),")
-    if item then mobs[tonumber(item)], n = tonumber(mob), n + 1 end
+    if item then
+      item = tonumber(item)
+      mobs[item] = mobs[item] or {}
+      table.insert(mobs[item], tonumber(mob))
+      n = n + 1
+    end
   end
   f:close()
   expect(n >= 24, "scroll_drops.csv: %d filas", n)
-  expect_eq(mobs[7361], 3783, "Herbalist's Gloves: Shadethicket Raincaller")
+  expect_eq(mobs[7361] and #mobs[7361] == 1 and mobs[7361][1], 3783, "Herbalist's Gloves: Shadethicket Raincaller")
   local bad, seen = {}, {}
-  for item, mob in pairs(mobs) do
+  for item, list in pairs(mobs) do
     local s = ES.Data.ItemSources[item] or {}
-    local npc = ES.Data.NPCs[mob]
     if s.v or s.lim then bad[#bad + 1] = string.format("%d: sigue con vendedor", item) end
-    if not (s.d and #s.d == 1 and s.d[1] == mob) then bad[#bad + 1] = string.format("%d: no lleva a la criatura %d", item, mob) end
-    if not (npc and npc[3] and ES.Data.NPCLevels[mob]) then bad[#bad + 1] = string.format("%d: la criatura %d, sin sitio o sin nivel", item, mob) end
+    local listed = {}
+    for _, m in ipairs(s.d or {}) do listed[m] = true end
+    if #(s.d or {}) ~= #list then bad[#bad + 1] = string.format("%d: %d criaturas en los datos y %d en el CSV", item, #(s.d or {}), #list) end
+    for _, mob in ipairs(list) do
+      local npc = ES.Data.NPCs[mob]
+      if not listed[mob] then bad[#bad + 1] = string.format("%d: no lleva a la criatura %d", item, mob) end
+      if not (npc and npc[3] and ES.Data.NPCLevels[mob]) then bad[#bad + 1] = string.format("%d: la criatura %d, sin sitio o sin nivel", item, mob) end
+    end
   end
   Each(function(prof, id, r)
     if r.scroll and mobs[r.scroll] then
@@ -795,3 +812,57 @@ test("FarmSpawns: va en el .toc y cada sitio está dentro del mapa", function()
   -- (la mena de cobre sale de vetas, no del botín del mundo)
   expect(drops[2770] and drops[2770].obj and not drops[2770].npc, "Copper Ore: vetas, sin las 782 criaturas")
 end, { boot = false })
+
+-- Venenos (pícaro): sin rangos, tope = nivel x 5 y cada receta de instructor pide un nivel de
+-- personaje. Datos: cliente de Forever (recetas, umbrales, materiales) y CMaNGOS (instructor:
+-- precio, habilidad y nivel). En CMaNGOS la habilidad que pide es 5 x nivel - 20 (lo que deja
+-- el tope de ese nivel menos 20), salvo la primera (Crippling Poison, 1 a nivel 20)
+test("Venenos: tope por nivel, solo de pícaro, y cada receta de instructor con su nivel", function()
+  local data = ES.Data.Poisons
+  expect(data and type(data.recipes) == "table", "sin ES.Data.Poisons")
+  expect_eq(data.skillLine, 40, "skillLine de Venenos")
+  expect_eq(data.levelCap, 5, "puntos de tope por nivel")
+  expect_eq(data.minLevel, 20, "nivel de la misión de Venenos")
+  local bad, n, trained = {}, 0, 0
+  for id, r in pairs(data.recipes) do
+    n = n + 1
+    if r.class ~= "ROGUE" then bad[#bad + 1] = string.format("%d %s: clase %s", id, r.name, tostring(r.class)) end
+    if r.fee then
+      trained = trained + 1
+      if not r.lvl then
+        bad[#bad + 1] = string.format("%d %s: de instructor sin nivel de personaje", id, r.name)
+      elseif r.train ~= (r.lvl == data.minLevel and 1 or 5 * r.lvl - 20) then
+        bad[#bad + 1] = string.format("%d %s: pide %d a nivel %d (5 x nivel - 20 = %d)", id, r.name, r.train, r.lvl, 5 * r.lvl - 20)
+      end
+    end
+  end
+  Report(bad, "recetas de Venenos raras")
+  expect_eq(n, 26, "recetas de Venenos")
+  expect_eq(trained, 19, "recetas de Venenos del instructor")
+  -- Instant Poison se aprende con la profesión (AcquireMethod 1 del cliente)
+  expect(data.recipes[8681] and data.recipes[8681].basic, "Instant Poison no es básica")
+  local deadly = data.recipes[2835]
+  expect(deadly, "falta Deadly Poison (2835)")
+  -- (precio de Forever, visto en el instructor: 81s con Honorable = 90s; tools/forever/trainer_fees.csv)
+  expect_eq(deadly.fee, 9000, "Deadly Poison: precio")
+  expect_eq(deadly.lvl, 30, "Deadly Poison: nivel de personaje")
+  expect_eq(deadly.train, 130, "Deadly Poison: habilidad")
+  expect(#(data.trainers or {}) > 0, "Venenos sin instructores (de pícaro)")
+  -- Los de Season of Discovery no los enseña ningún instructor de Forever (vistos tres, uno de
+  -- Forever): «En Forever no la enseña ningún instructor», no «Fuente desconocida»
+  for _, id in ipairs({ 439500, 439503, 439505, 458822, 1214168 }) do
+    expect(data.recipes[id] and data.recipes[id].gone, "%d (%s) no está marcada como que no la enseña nadie", id,
+      tostring(data.recipes[id] and data.recipes[id].name))
+  end
+  -- Deadly Poison V: su libro lo sueltan los seis jefes de Ruins of Ahn'Qiraj (Wowhead Forever,
+  -- «Unchanged»; tools/forever/scroll_drops.csv), no «Fuente desconocida»
+  expect_eq(data.recipes[25347] and data.recipes[25347].scroll, 21302, "Deadly Poison V: su libro")
+  local src = ES.Data.ItemSources and ES.Data.ItemSources[21302]
+  local mobs = {}
+  for _, id in ipairs(src and src.d or {}) do mobs[id] = true end
+  for _, boss in ipairs({ 15339, 15340, 15341, 15348, 15369, 15370 }) do
+    expect(mobs[boss], "Handbook of Deadly Poison V: falta el jefe %d de AQ20 entre los que lo sueltan", boss)
+    expect(ES.Data.NPCs[boss], "el jefe %d de AQ20 no está en ES.Data.NPCs", boss)
+  end
+end, { boot = false })
+

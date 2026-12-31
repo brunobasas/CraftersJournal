@@ -80,6 +80,7 @@ ID,Name
 2741,Bronzene Axt
 2742,Bronzenes Kurzschwert
 2795,Eberrippchen in Biersauce
+2842,Gifte
 2881,Leichtes Leder
 2963,Leinenstoffballen
 2964,Wollstoffballen
@@ -133,6 +134,7 @@ ID,Name
 3398,Scharfe Löwenkoteletts
 3399,Schmackhaftes Löwensteak
 3400,Milde Schildkrötensuppe
+3421,Verkrüppelndes Gift II
 3448,Geringer Unsichtbarkeitstrank
 3449,Schattenöl
 3450,Elixier der geringen Seelenstärke
@@ -292,6 +294,7 @@ ID,Name
 6499,Gekochte Muscheln
 6500,Scharfe Muscheln nach Goblin-Art
 6501,Muschelsuppe
+6510,Blendungspulver
 6517,Perlengriffdolch
 6518,Schillernder Hammer
 6521,Perlenschnallenumhang
@@ -650,6 +653,9 @@ ID,Name
 12908,Goblinscher Drachenwerfer
 13028,Golddorntee
 13166,Kampfhuhn
+13228,Wundgift II
+13229,Wundgift III
+13230,Wundgift IV
 13240,Der Mörser: Wieder aufgeladen
 13258,Goblin-Bombe beschwören
 13262,Entzaubern
@@ -1140,6 +1146,7 @@ ID,Name
 25084,Umhang - Feingefühl
 25086,Umhang - Ausweichen
 25146,Elementarfeuer transmutieren
+25347,Tödliches Gift V
 25659,Dirges abgefahrene Chimaerokkoteletts
 25704,Geräucherter Weisenfisch
 25954,Weisenfisch Supreme
@@ -1348,6 +1355,7 @@ ID,Name
 1213646,Obsidiansprengpulver
 1214137,Obsidianherzsucher
 1214145,Obsidianschrotflinte
+1214168,Okkultes Gift II
 1214173,Qirajiseidenballen
 1214303,Traumschuppenkilt
 1214306,Traumschuppenarmschienen
@@ -2355,8 +2363,11 @@ ID,Name
 1240973,Bergbau
 1240986,Bergbau
 8388,Mineraliensuche
+2835,Tödliches Gift
+2837,Tödliches Gift II
 3780,Schweres Rüstungsset
 3451,Trollblutelixier
+3420,Verkrüppelndes Gift
 439128,Mondstahlbreitschwert
 439126,Goldene Schuppenhelmkappe
 439130,Goldene Schuppenschultern
@@ -2387,6 +2398,7 @@ ID,Name
 1240969,Ingenieurskunst
 1240982,Ingenieurskunst
 8243,Blitzstrahlbombe
+5763,Gedankenbenebelndes Gift
 23066,Rotes Feuerwerk
 439114,Wächterhose
 1244434,Großer Heiltrank
@@ -2412,6 +2424,10 @@ ID,Name
 9271,Aquadynamischer Fischanlocker
 8238,Pikantes Deviat-Supreme
 8339,EZ-Thro-Dynamit
+8681,Sofort wirkendes Gift
+8687,Sofort wirkendes Gift II
+8691,Sofort wirkendes Gift III
+8694,Gedankenbenebelndes Gift II
 439100,Irdene Weste
 439098,Purpurroter Seidengürtel
 439093,Purpurrote Seidenschultern
@@ -2425,9 +2441,15 @@ ID,Name
 439116,Schildkrötenschuppenbrustplatte
 439108,Große Voodoorobe
 439105,Große Voodoomaske
+11341,Sofort wirkendes Gift IV
+11342,Sofort wirkendes Gift V
+11343,Sofort wirkendes Gift VI
+11357,Tödliches Gift III
+11358,Tödliches Gift IV
 11466,Arthas' Gabe
 11458,Wildrankentrank
 11461,Arkanes Elixier
+11400,Gedankenbenebelndes Gift III
 11477,Trank des Dämonentötens
 1244435,Überragender Heiltrank
 23067,Blaues Feuerwerk
@@ -2443,6 +2465,7 @@ ID,Name
 12619,Hochexplosive Bombe
 12754,Der Große
 12749,Mechanischer Mithrildrachling
+13220,Wundgift
 439134,Großer Mystikerzauberstab
 15906,Drachenodemchili
 16667,Dämonengeschmiedete Brustplatte
@@ -2552,10 +2575,14 @@ ID,Name
 1216024,Götze der Bärenwut
 435964,Hoch wirksame Strahlungsbombe
 439156,Siegel der Innovation
+439500,Zähes Gift
+439505,Betäubendes Gift
+439503,Atrophisches Gift
 439960,Geringes Arkanelixier
 1250791,Geringes Arkanelixier
 446243,Siegel der lebendigen Träume
 1249152,Buchband des heiligen Eifers
+458822,Okkultes Gift I
 1249154,Totem des Donners
 463866,Siegel des fließenden Wassers
 463869,Leitende Schildbeschichtung

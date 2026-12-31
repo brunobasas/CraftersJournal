@@ -80,6 +80,7 @@ ID,Name
 2741,Hacha de bronce
 2742,Espada corta de bronce
 2795,Costillas de jabalí rociadas con cerveza
+2842,Venenos
 2881,Cuero ligero
 2963,Madeja de paño de lino
 2964,Madeja de paño de lana
@@ -133,6 +134,7 @@ ID,Name
 3398,Chuletillas de león picantes
 3399,Chuletón de león suculento
 3400,Sopa de tortuga reconfortante
+3421,Veneno paralizante II
 3448,Poción inferior de invisibilidad
 3449,Aceite de las Sombras
 3450,Elixir de entereza inferior
@@ -292,6 +294,7 @@ ID,Name
 6499,Almejas hervidas
 6500,Almejas picantes a la goblin
 6501,Sopa de almejas
+6510,Polvo cegador
 6517,Daga con empuñadura de perla
 6518,Martillo iridiscente
 6521,Capa con remaches de perla
@@ -397,6 +400,7 @@ ID,Name
 8489,Camisa de espadachín roja
 8604,Huevo cocido con hierbas
 8607,Carne de oso
+8687,Veneno instantáneo III
 8758,Pantalones de seda azur
 8760,Capucha de seda azur
 8762,Cinta de seda
@@ -652,6 +656,9 @@ ID,Name
 12908,Escopeta dragón goblin
 13028,Té espina de oro
 13166,Pollo de batalla
+13228,Envenenar herida II
+13229,Envenenar herida III
+13230,Envenenar herida IV
 13240,El mortero: recargado
 13258,Invocar bomba goblin
 13262,Desencantar
@@ -1142,6 +1149,7 @@ ID,Name
 25084,Encantar capa: sutileza
 25086,Encantar capa: esquivar
 25146,Transmutar: fuego elemental
+25347,Veneno mortal V
 25659,Fabulosas chuletillas de quimerok de Dirge
 25704,Sabiola ahumada
 25954,Delicia de sabiola
@@ -1370,6 +1378,7 @@ ID,Name
 1213751,Peto de escamas oníricas
 1214137,Buscacorazones de obsidiana
 1214145,Escopeta de obsidiana
+1214168,Veneno oculto II
 1214173,Madeja de seda Qiraji
 1214270,Escudo dentado de obsidiana
 1214274,Túnica de malla de obsidiana
@@ -2402,8 +2411,11 @@ ID,Name
 1240973,Minería
 1240986,Minería
 8388,Buscar minerales
+2835,Veneno mortal
+2837,Veneno mortal II
 3780,Complemento pesado para armadura
 3451,Elixir de sangre de trol
+3420,Veneno entorpecedor
 439128,Espada ancha de acero lunar
 439130,Sobrehombros de escamas doradas
 439132,Leotardos de escamas doradas
@@ -2430,6 +2442,7 @@ ID,Name
 1240969,Ingeniería
 1240982,Ingeniería
 8243,Bomba cegadora
+5763,Veneno de aturdimiento mental
 23066,Fuegos artificiales rojos
 9964,Espuelas de mitril
 7221,Pica de escudo de hierro
@@ -2451,6 +2464,9 @@ ID,Name
 7935,Antídoto fuerte
 9271,Atraepeces acuadinámico
 8339,Dinamita Ez-Thro
+8681,Veneno instantáneo
+8691,Veneno instantáneo III
+8694,Veneno de aturdimiento mental II
 439100,Jubón terráneo
 439091,Cinturón de seda terránea
 8895,Botas cohete goblin
@@ -2462,9 +2478,15 @@ ID,Name
 439116,Coraza de escamas de tortuga
 439108,Toga de gran vudú
 439105,Máscara de gran vudú
+11341,Veneno instantáneo IV
+11342,Veneno instantáneo V
+11343,Veneno instantáneo VI
+11357,Veneno mortal III
+11358,Veneno mortal IV
 11466,Regalo de Arthas
 11458,Poción de atriplex salvaje
 11461,Elixir Arcano
+11400,Veneno de aturdimiento mental III
 11477,Poción de matanza de demonios
 23067,Fuego artificial azul
 23068,Fuegos artificiales verdes
@@ -2479,6 +2501,7 @@ ID,Name
 12619,Bomba altamente explosiva
 12754,El grande
 12749,Dragonizo mecánico de mitril
+13220,Envenenar herida
 439134,Varita mística superior
 15906,Chili de aliento de dragón
 16667,Peto demonoforjado
@@ -2558,11 +2581,15 @@ ID,Name
 435964,Bomba de radiación de alto rendimiento
 1252307,Cinturón de guardián
 439156,Sigilo de innovación
+439500,Veneno sebáceo
+439505,Veneno entumecedor
+439503,Veneno atrófico
 439960,Elixir Arcano inferior
 1250791,Elixir Arcano inferior
 446243,Sigilo de sueños vivos
 1249152,Tratado sobre prontitud sagrada
 1244433,Poción de sanación
+458822,Veneno oculto I
 1249154,Tótem de trueno
 463866,Sigilo de agua corriente
 463869,Revestimiento de escudo conductivo
