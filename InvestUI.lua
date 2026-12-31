@@ -1832,7 +1832,7 @@ function ES.UI.LineChart(parent)
       -- Tramos de días unidos (sin huecos de más de PH.GAP_DAYS): cada uno, su curva
       local runs, run = {}, nil
       for _, d in ipairs(valid) do
-        if run and d.day - run[#run].day <= PH.GAP_DAYS then
+        if run and d.day - run[#run].day <= (self.gap or PH.GAP_DAYS) then -- (gap: Mi oro en un año no lleva todos los días)
           self.segments[#self.segments + 1] = { from = run[#run].day, to = d.day }
           run[#run + 1] = d
         else

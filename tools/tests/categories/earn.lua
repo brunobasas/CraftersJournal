@@ -1034,7 +1034,7 @@ test("el lote termina al fabricarlo todo y quitarlo de las bolsas", function()
     calH = 800
     cal:GetScript("OnSizeChanged")(cal)
     expect(LastRowY() > before * 1.5, "el calendario no crece con la ventana: %s y %s", before, LastRowY())
-    page.calButton._scripts.OnClick(page.calButton)
+  page.calendar.back._scripts.OnClick(page.calendar.back) -- (Volver, arriba a la izquierda; el icono también cierra)
     ES:RenderEarn()
     expect(not cal:IsShown() and page.list:IsShown(), "clic otra vez no vuelve a la lista")
   end
@@ -1097,6 +1097,83 @@ test("estaciones: la de campamento se propone contando lo que cuesta; la de siti
   end)
   ES.Data.StationRecipes[VIRIDIAN] = saved
   BAGS[FERMENTER] = nil
+  if not ok then error(err, 0) end
+end, { state = "full" })
+
+-- (openspec earn-mooncloth-moonwell; Bruno 29-12) Mooncloth pide un Moonwell, de sitio fijo, y no salía
+test("Mooncloth: una por enfriamiento, dice que es en un Moonwell; las demás de sitio fijo, igual", function()
+  local MOONCLOTH, FELCLOTH, ITEM = 18560, 14256, 14342
+  SKILLS[ES.Data.Tailoring.skillLine] = { 300, 300 }
+  SetPrice(FELCLOTH, 10000, 200)
+  SetPrice(ITEM, 400000, 40)
+  local function Find(list)
+    for _, i in ipairs(list or {}) do if i.e.id == MOONCLOTH then return i end end
+  end
+  local savedStore, savedSpell = ES.charData.cooldowns, GetSpellCooldown
+  local ok, err = pcall(function()
+    -- Sin saberla: entre las que podrías aprender, con el sitio
+    KNOWN_SPELLS[MOONCLOTH] = nil
+    ES.CheckLearned()
+    ES.Earn.ResetCooldownRecipes()
+    expect(Find(Ideas().learnable), "no sale entre las que podrías aprender")
+    ES.db.earnSections = nil
+    OpenPage("money")
+    expect(AllText():find(ES.L[" · en un Moonwell"], 1, true), "la de aprender no dice dónde")
+    -- Sabida: en el lote, una, y lo dice; sin cobrar ninguna estación
+    KNOWN_SPELLS[MOONCLOTH] = true
+    ES.CheckLearned()
+    ES.Earn.ResetCooldownRecipes()
+    local res = Ideas()
+    local idea = expect(Find(res.batch), "Mooncloth no entra en el lote")
+    if idea then
+      expect_eq(idea.crafts, 1, "una por uso")
+      expect(idea.cooldown and not idea.stationCost, "con enfriamiento y sin pagar estación")
+      local line = ES.UI.EarnIdeaLine(idea)
+      expect(line.sub:find(ES.L[" · en un Moonwell"], 1, true), "la fila no dice dónde: %s", line.sub)
+      for _, alt in ipairs(line.subAlt) do expect(alt:find(ES.L[" · en un Moonwell"], 1, true), "al acortarse se pierde: %s", alt) end
+    end
+    -- Recién hecha: fuera hasta que vuelva a estar lista
+    GetSpellCooldown = function() return 0, 0, 1 end
+    FireEvent("UNIT_SPELLCAST_SUCCEEDED", "player", "Cast-1", MOONCLOTH)
+    expect((ES.Earn.CooldownLeft(MOONCLOTH) or 0) > 0, "no se apunta el enfriamiento: la prueba no prueba nada")
+    expect(not Find(Ideas().batch), "en el lote con el enfriamiento en marcha")
+  end)
+  GetSpellCooldown = savedSpell
+  ES.charData.cooldowns = savedStore
+  KNOWN_SPELLS[MOONCLOTH] = nil
+  ES.Earn.ResetCooldownRecipes()
+  if not ok then error(err, 0) end
+  -- De sitio fijo o de campamento y con enfriamiento, solo ella: las transmutaciones no piden nada
+  for _, p in ipairs(ES.PROFESSIONS) do
+    for id, r in pairs(ES.Data[p.key] and ES.Data[p.key].recipes or {}) do
+      if ES.Planner.NeedsStation(r, id) and ES.Planner.Cooldown(r, id) then
+        expect_eq(id, MOONCLOTH, "otra con enfriamiento y sitio: " .. tostring(r.name))
+      end
+    end
+  end
+  -- (blanca, de sitio fijo y sin enfriamiento, sabida: como antes, fuera)
+  KNOWN_SPELLS[14891] = true
+  expect(not ES.Earn.KeepStation(ES.Data.Mining.recipes[14891], 14891), "Smelt Dark Iron ha empezado a salir")
+  KNOWN_SPELLS[14891] = nil
+end, { state = "full" })
+
+-- (openspec earn-mooncloth-moonwell) Abrir la ventana en Ganar dinero la pintaba dos veces
+test("abrir la ventana en Ganar dinero la pinta una vez, y otra al volver", function()
+  OpenPage("money")
+  local f, render, n = ES:GetMainFrame(), ES.RenderEarn, 0
+  f:Hide()
+  ES.RenderEarn = function(...) n = n + 1 return render(...) end
+  local ok, err = pcall(function()
+    ES:ShowMainFrame("money")
+    expect_eq(n, 1, "al abrir la ventana")
+    f:Hide()
+    ES:ShowMainFrame("money")
+    expect_eq(n, 2, "al abrirla otra vez")
+    ES:SelectPage("home")
+    ES:SelectPage("money")
+    expect_eq(n, 3, "al volver desde otra pestaña")
+  end)
+  ES.RenderEarn = render
   if not ok then error(err, 0) end
 end, { state = "full" })
 
@@ -2643,7 +2720,7 @@ test("las notas de tus ventas: suben lo que se te vende, bajan lo atascado; viej
   local today = os.date("%Y-%m-%d", time())
   -- (un precio real por encima del de la AH: no cambia la cifra, earn-real-sell-price)
   local pb = math.floor((b.pricing and b.pricing.low or 1000) * 2) + 777
-  ES.Earn.SALES_NOTES = true -- (apagadas en esta versión)
+  ES.Earn.SALES_NOTES = true -- (la versión publicada las lleva apagadas)
   CraftersJournalCommunity = { v = 1, farms = {}, earn = { day = today, items = {
     [a.e.itemID] = { w = 0.3, p = 0, s = "stuck", n = 4 },
     [b.e.itemID] = { w = 1.5, p = pb, s = "sells", n = 0 },
@@ -2697,7 +2774,7 @@ test("lo que ya tienes anunciado (nota de la app) se dice, sin quitar fabricacio
   for _, i in ipairs(res.batch) do if i.sellWhere == "ah" and (i.crafts or 0) >= 3 and not i.cooldown then pick = i break end end
   expect(pick, "hace falta una idea de la AH con 3 o más fabricaciones")
   local id, crafts, qty = pick.e.itemID, pick.crafts, math.max(1, pick.e.qty or 1)
-  ES.Earn.SALES_NOTES = true -- (apagadas en esta versión)
+  ES.Earn.SALES_NOTES = true -- (la versión publicada las lleva apagadas)
   CraftersJournalCommunity = { v = 1, farms = {}, earn = { day = os.date("%Y-%m-%d", time()),
     items = { [id] = { w = 1, p = 0, s = "ok", n = 2 * qty } } } }
   local again
@@ -2790,7 +2867,7 @@ test("con tus ventas: «pierdes dinero» sale del lote y «se vende poco» fabri
   expect(pick and other, "hacen falta dos ideas de la AH, una con 2 o más fabricaciones")
   if not (pick and other) then CraftersJournalCommunity = saved return end
   local wanted = pick.wanted
-  ES.Earn.SALES_NOTES = true -- (apagadas en esta versión)
+  ES.Earn.SALES_NOTES = true -- (la versión publicada las lleva apagadas)
   CraftersJournalCommunity = { v = 1, farms = {}, earn = { day = os.date("%Y-%m-%d", time()), items = {
     [pick.e.itemID] = { w = 0.6, p = 0, s = "slow", n = 0 },
     [other.e.itemID] = { w = 0.5, p = 0, s = "loss", n = 0 },
@@ -2828,7 +2905,7 @@ test("con tus ventas: si lo vendes más barato cuenta con tu precio, y la fila l
   if not pick then CraftersJournalCommunity = saved return end
   local id, low, sale = pick.e.itemID, pick.pricing.low, pick.sale
   local mine = math.floor(low * 0.8)
-  ES.Earn.SALES_NOTES = true -- (apagadas en esta versión)
+  ES.Earn.SALES_NOTES = true -- (la versión publicada las lleva apagadas)
   CraftersJournalCommunity = { v = 1, farms = {}, earn = { day = os.date("%Y-%m-%d", time()), items = {
     [id] = { w = 1, p = mine, s = "ok", n = 0 } } } }
   local again
@@ -2863,18 +2940,25 @@ test("con tus ventas: si lo vendes más barato cuenta con tu precio, y la fila l
   CraftersJournalCommunity = saved
 end, { state = "full" })
 -- (Services smart-earn-sales) La comunidad en tu subasta: hot sube y lo dice; cold baja; la nota mala no se usa
-test("ventas de la comunidad en tu subasta: «se vende» sube, «no se vende» baja, con su marca y su tooltip", function()
+-- (apagadas hasta que Bruno decida, 24-12: sin encenderlas, la app puede mandarlas y no cambia nada)
+test("ventas de la comunidad en tu subasta: apagadas; al encenderlas, «se vende» sube y «no se vende» baja", function()
   local saved = CraftersJournalCommunity
+  expect(ES.Earn.COMMUNITY_NOTES == false, "encendidas sin decisión de Bruno")
   CraftersJournalCommunity = nil
   local res = Ideas()
   expect(#res.ideas >= 2, "hacen falta dos ideas")
   local a, b = res.ideas[1], res.ideas[2]
   local sa, sb = a.score, b.score
-  ES.Earn.SALES_NOTES = true -- (apagadas en esta versión)
+  ES.Earn.SALES_NOTES = true -- (la versión publicada las lleva apagadas)
   CraftersJournalCommunity = { v = 1, farms = {}, earn = { day = os.date("%Y-%m-%d", time()), items = {
     [a.e.itemID] = { w = 1.2, p = 0, s = "hot", n = 0 },
     [b.e.itemID] = { w = 0.7, p = 0, s = "cold", n = 0 },
   } } }
+  expect(ES.Earn.SalesHint(a.e.itemID) == nil and ES.Earn.SalesHint(b.e.itemID) == nil, "la nota se lee estando apagada")
+  for _, i in ipairs(Ideas().ideas) do
+    if i.e.itemID == a.e.itemID then expect_near(i.score, sa, 0.01, "apagadas, el mismo orden") end
+  end
+  ES.Earn.COMMUNITY_NOTES = true
   local ia, ib
   for _, i in ipairs(Ideas().ideas) do
     if i.e.itemID == a.e.itemID then ia = i end
@@ -2889,6 +2973,7 @@ test("ventas de la comunidad en tu subasta: «se vende» sube, «no se vende» b
     local tip = TipLines(function() ES.EarnIdeaTooltip(ia)({}) end)
     expect(tip:find(ES.L["En tu subasta, entre los jugadores de Crafter's Journal, se vende casi todo lo que se anuncia (14 días)."], 1, true), "el tooltip de hot: %s", tip)
   end
+  ES.Earn.COMMUNITY_NOTES = false
   CraftersJournalCommunity = saved
 end, { state = "full" })
 
@@ -2915,7 +3000,7 @@ test("lo que cambia con tus ventas lleva borde dorado y estrella; sin la nota de
   for _, i in ipairs(Ideas().batch) do if i.sellWhere == "ah" and (i.crafts or 0) > 0 and not i.cooldown then pick = i break end end
   expect(pick, "hace falta una idea de la AH en el lote")
   if not pick then CraftersJournalCommunity = saved return end
-  ES.Earn.SALES_NOTES = true -- (apagadas en esta versión)
+  ES.Earn.SALES_NOTES = true -- (la versión publicada las lleva apagadas)
   CraftersJournalCommunity = { v = 1, farms = {}, earn = { day = os.date("%Y-%m-%d", time()), items = {
     [pick.e.itemID] = { w = 1.3, p = 0, s = "sells", n = 0, k = 37, c = 40 } } } }
   ES.Earn:Clear()
@@ -2973,26 +3058,6 @@ test("la línea de abajo de una receta nunca se corta: versiones más cortas si 
   ES.UI.StyleRow(row, line)
   expect_eq(text, line.sub, "con sitio, la entera")
   CraftersJournalCommunity = saved
-end, { state = "full" })
-
--- (openspec release-without-gold-tab) Las notas de ventas de la app son de la parte de miembros, sin publicar
-test("notas de ventas de la app: apagadas, no cambian nada aunque estén", function()
-  expect_eq(ES.Earn.SALES_NOTES, false, "apagadas de fábrica")
-  local function Shown()
-    local out = {}
-    for _, i in ipairs(Ideas().ideas) do out[#out + 1] = i.e.itemID .. "=" .. math.floor(i.score) end
-    return table.concat(out, " ")
-  end
-  local before = Shown()
-  expect(before ~= "", "sin recetas no se prueba nada")
-  local items = {}
-  for _, i in ipairs(Ideas().ideas) do items[i.e.itemID] = { w = 0.3, p = 1, s = "stuck", n = 50 } end
-  CraftersJournalCommunity = { v = 1, farms = {}, earn = { day = os.date("%Y-%m-%d", time()), items = items, when = { d = 3, h = 13 } } }
-  expect_eq(Shown(), before, "las recetas cambian con las notas")
-  expect_eq(ES.Earn.SalesWhen(), nil, "cuándo vendes más")
-  -- (encendidas sí lo cambian: la prueba mide algo)
-  ES.Earn.SALES_NOTES = true
-  expect(Shown() ~= before, "encendidas no hacen nada")
 end, { state = "full" })
 
 -- Un aviso (27-12): Ganar dinero «isn't popping up anymore». La 0.80.10 subió los mínimos y, sin ninguna
@@ -3068,4 +3133,65 @@ test("sin nada en el lote, la ventana junto a la profesión sale, dice tus míni
   ES.Earn:Clear()
   Craft:Refresh()
   if not ok then error(err, 0) end
+end, { state = "full" })
+
+-- (openspec batch-sold-notice; Bruno 28-12: recogió 3 ventas del lote y «no ha sucedido nada»)
+test("al recoger del correo ventas de un lote, un aviso por recogida con lo ganado y lo previsto", function()
+  Boot("empty")
+  local E, S, said, shown = ES.Earn, ES.Sales, {}, {}
+  local print, frame = ES.Print, UIErrorsFrame
+  ES.Print = function(_, m) said[#said + 1] = m end
+  UIErrorsFrame = { AddMessage = function(_, m) shown[#shown + 1] = m end }
+  ITEM_INFO[10004] = { name = "Shadoweave Robe", quality = 2 }
+  local lot = time()
+  for _ = 1, 3 do E.TallyMade(10004, 1, lot, 10279, 4457, lot) end
+  -- Los tres correos, uno detrás de otro (los números de su primer lote)
+  for _ = 1, 3 do S.Add(time(), "sale", 10004, 1, 16399, 820) end
+  expect_eq(#said, 0, "aún no: pueden llegar más")
+  RunTimers()
+  expect(#said == 1 and #shown == 1 and said[1] == shown[1], "un aviso, no tres: %d", #said)
+  local profit = 3 * (16399 - 820 - 10279)
+  expect(said[1]:find("3× ", 1, true) and said[1]:find("Shadoweave Robe", 1, true), "qué: %s", said[1])
+  expect(said[1]:find(ES.UI.Signed(-profit), 1, true) and said[1]:find(ES.UI.Signed(-13371), 1, true), "ganado y previsto: %s", said[1])
+  expect_eq(E.TallySummary().total, profit, "lo mismo que la tarjeta de Mi oro")
+  -- Ya sin nada del lote: ni eso, ni lo que no es de un lote, ni venderlo al vendedor
+  S.Add(time(), "sale", 10004, 1, 16399, 820)
+  S.Add(time(), "sale", 2589, 5, 100, 5)
+  E.TallyMade(2589, 1, lot, 10, 5, lot)
+  S.Add(time(), "vsale", 2589, 1, 50, 0)
+  -- Uno viejo sin el coste apuntado: no se inventa el beneficio
+  E.TallyMade(2589, 1, lot, nil, nil, nil)
+  S.Add(time(), "sale", 2589, 1, 100, 5)
+  RunTimers()
+  expect_eq(#said, 1, "avisos de más")
+  -- Dos objetos a la vez, uno a pérdida: un solo aviso con la suma
+  E.TallyMade(10004, 1, lot, 20000, 100, lot)
+  E.TallyMade(2589, 1, lot, 10, 5, lot)
+  S.Add(time(), "sale", 10004, 1, 16399, 820)
+  S.Add(time(), "sale", 2589, 1, 100, 5)
+  RunTimers()
+  expect(#said == 2 and said[2]:find(string.format(ES.L["y %d más"], 1), 1, true), "los dos, juntos: %s", tostring(said[2]))
+  expect(said[2]:find(ES.UI.Signed(-(16399 - 820 - 20000 + 85)), 1, true), "a pérdida se dice: %s", said[2])
+  ES.Print, UIErrorsFrame = print, frame
+end, { boot = false })
+
+-- (openspec release-gold-tab) Con el interruptor apagado, lo que escriba la app no toca Ganar dinero
+test("notas de ventas de la app: con ellas apagadas, no cambian nada aunque estén", function()
+  local saved, on = CraftersJournalCommunity, ES.Earn.SALES_NOTES
+  local function Shown()
+    local out = {}
+    for _, i in ipairs(Ideas().ideas) do out[#out + 1] = i.e.itemID .. "=" .. math.floor(i.score) end
+    return table.concat(out, ",")
+  end
+  ES.Earn.SALES_NOTES = false
+  CraftersJournalCommunity = nil
+  local before, items = Shown(), {}
+  for _, i in ipairs(Ideas().ideas) do items[i.e.itemID] = { w = 0.3, p = 0, s = "slow", n = 0 } end
+  local notes = { v = 1, farms = {}, earn = { day = os.date("%Y-%m-%d", time()), items = items, when = { d = 1, h = 20 } } }
+  CraftersJournalCommunity = notes
+  expect_eq(Shown(), before, "las recetas cambian con las notas")
+  expect_eq(ES.Earn.SalesWhen(), nil, "cuándo vendes más")
+  ES.Earn.SALES_NOTES = true
+  expect(Shown() ~= before and ES.Earn.SalesWhen(), "encendidas no hacen nada: la prueba no mide")
+  CraftersJournalCommunity, ES.Earn.SALES_NOTES = saved, on
 end, { state = "full" })

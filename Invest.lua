@@ -45,7 +45,7 @@ local function HasFile(path)
   local ok, id = pcall(GetFileIDFromPath, path)
   return ok and id ~= nil
 end
-Invest.ICON = HasFile(CASHFLOW) and CASHFLOW or "Interface\\Icons\\INV_Box_02"
+Invest.ICON = HasFile(CASHFLOW) and CASHFLOW or "Interface\\Icons\\INV_Ingot_03"
 
 local function Table(t, k)
   if type(t[k]) ~= "table" then t[k] = {} end
@@ -172,10 +172,37 @@ function Invest:Add(itemID, kind, n, price, isTotal, extra)
   return true
 end
 
--- Compra de la AH recogida en el correo (Sales.OnTake, libro de ventas, smart-earn-sales): si ya
--- inviertes en ese objeto (unidades en la cartera), se apunta sola, sin escribir nada (Bruno 24-12:
--- «en las inversiones teníamos que imputar las cosas manualmente»). Lo que no está en tu cartera
--- no se toca. Se borra con su X como cualquier otra. Opción: ES.db.noInvestAutoBuy
+-- En el chat, lo que se ha apuntado solo: una línea por objeto al acabar de recoger («Abrir todo» trae muchos)
+Invest.SAY_WAIT = 1.5
+local bought, boughtOrder, sayGen = {}, {}, 0
+local function SayBought()
+  local list, order = bought, boughtOrder
+  bought, boughtOrder = {}, {}
+  for _, id in ipairs(order) do
+    local name = ES.UI and ES.UI.ItemLabel and ES.UI.ItemLabel(id) or ("item:" .. id)
+    ES:Print(string.format(ES.L["En Inversiones: %d x %s por %s."], list[id].n, name, ES.Money(list[id].total)))
+  end
+end
+local function NoteBought(itemID, n, total)
+  local b = bought[itemID]
+  if not b then
+    b = { n = 0, total = 0 }
+    bought[itemID] = b
+    boughtOrder[#boughtOrder + 1] = itemID
+  end
+  b.n, b.total = b.n + n, b.total + total
+  sayGen = sayGen + 1
+  local gen = sayGen
+  if not (C_Timer and C_Timer.After) then return SayBought() end
+  C_Timer.After(Invest.SAY_WAIT, function() if gen == sayGen then SayBought() end end)
+end
+
+-- Compra de la AH recogida en el correo (Sales.OnTake, libro de ventas, smart-earn-sales): si
+-- inviertes o has invertido en ese objeto, se apunta sola, sin escribir nada (Bruno 24-12: «en las
+-- inversiones teníamos que imputar las cosas manualmente»). Una inversión cerrada se reabre: quien
+-- compra, vende todo y vuelve a comprar lo perdía siempre (Discord 30-12, invest-auto-buys). Lo que
+-- nunca ha estado en tu cartera no se toca. Se borra con su X como cualquier otra. Opción:
+-- ES.db.noInvestAutoBuy
 function Invest.AutoBuy(itemID, n, unit, t)
   if not ES.db or type(itemID) ~= "number" then return false end
   -- (link-batch-invest) Lo que pide el lote en marcha de Ganar dinero es para fabricar, no una inversión
@@ -184,7 +211,7 @@ function Invest.AutoBuy(itemID, n, unit, t)
   local entry = Invest.Book()[itemID]
   if type(entry) ~= "table" or type(entry.moves) ~= "table" then return false end
   local r = Invest.Compute(entry.moves)
-  if r.broken or r.units <= 0 then return false end
+  if r.broken or (r.units <= 0 and not r.closed) then return false end
   local move = MakeMove("buy", n, unit, false, t)
   if not move then return false end
   move.auto = true
@@ -196,6 +223,7 @@ function Invest.AutoBuy(itemID, n, unit, t)
     table.remove(entry.moves, at)
     entry.moves[#entry.moves + 1] = move
   end
+  NoteBought(itemID, move.n, Amount(move))
   Invest.Dirty()
   return true
 end
@@ -404,6 +432,7 @@ function Invest:Craft(itemID, spell, times, obtained, prices)
   if type(entry.moves) ~= "table" then entry.moves = {} end
   entry.moves[#entry.moves + 1] = { t = t, kind = "craft", n = plan.obtained, total = plan.cost,
     unit = math.floor(plan.unit + 0.5), craft = id, from = from }
+  if ES.Earn and ES.Earn.TallyRelease then ES.Earn.TallyRelease(itemID, plan.obtained) end -- (si era de un lote, se sigue aquí)
   Invest.Dirty()
   return true, plan
 end

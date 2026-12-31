@@ -128,8 +128,20 @@ CraftersJournalCommunity = {
       [2589] = { w = 1.3, p = 950, s = "sells", n = 0 },  -- w: peso del orden (0,3 a 1,5); p: tu precio neto real
     },                                                    -- (cobre, 0 si no hay); s: sells|slow|stuck|loss|ok; n: anunciadas
   },
+  cards = { cooldowns = 1799154000, sales = 1799154000, earn = 1799154000 }, -- opcional (gold-sales-card): tarjetas de Mi oro que enciende la app, cada una con la
+                                 -- hora en que caduca (segundos Unix, a 35 días como mucho); sin ella, no existe
+  rec = {                        -- ya no se usa (gold-sales-card): el addon lo ignora
+    day = "2026-12-29",          -- día (UTC) en que se calculó
+    expires = 1798635600,        -- segundos Unix: pasada esa hora no se enseña; a más de 3 días, tampoco
+    ah = "gm14-Horde",           -- opcional: solo en los personajes de esa subasta
+    up = {                       -- el mejor primero; como mucho 10
+      { i = 13510, s = "up", n = 2, p = 450000, g = 120000 },  -- i: objeto; s: up|hot|ok; n: cantidad; p: precio por
+    },                                                         -- unidad (cobre, 0 si no hay); g: oro previsto al día (cobre)
+  },
 }
 ```
+
+`cards` y `rec` no cambian `v`. `cards.sales` enciende «Tus ventas» y `cards.cooldowns`, Enfriamientos (`ES.AppCard`, SalesCard.lua). `cards.earn` enciende «Con Ganar dinero» y, con ella, que Ganar dinero use las notas de `earn`: sin `cards.earn`, `earn` no se lee. `rec` («Qué fabricar hoy») se quitó el 29-12.
 
 `earn` no cambia `v`: es un campo opcional. Sale solo si el servidor tiene ventas de la cuenta (ahora, solo para miembros). El addon es igual para todos: si está, Ganar dinero multiplica la puntuación por `w` y enseña `p`, `n` y la marca de `s`; si no, todo sigue igual.
 

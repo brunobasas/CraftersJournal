@@ -65,10 +65,18 @@ ES.L = setmetatable({}, {
 
 -- Tablas de textos que se crean al cargar los archivos (antes de saber el idioma
 -- guardado): se registran aquí con su texto original (en español) y se traducen
--- en ADDON_LOADED y cada vez que se cambia de idioma.
+-- en ADDON_LOADED y cada vez que se cambia de idioma. Lo que se registra después (Farmeo,
+-- que se carga al usarlo), al momento (openspec farm-module-language).
 --   ES.Localize(tabla)            traduce todos sus valores de texto
 --   ES.Localize(tabla, "campo")   traduce ese campo de cada fila
 local registry = {}
+local applied = false -- (ya se sabe el idioma y se tradujo lo registrado)
+local function Translate(p)
+  local L = ES.L
+  for k, text in pairs(p.orig) do
+    if p.field then k[p.field] = L[text] else p.t[k] = L[text] end
+  end
+end
 function ES.Localize(t, field)
   local orig = {}
   for k, v in pairs(t) do
@@ -78,17 +86,15 @@ function ES.Localize(t, field)
       orig[k] = v
     end
   end
-  registry[#registry + 1] = { t = t, field = field, orig = orig }
+  local p = { t = t, field = field, orig = orig }
+  registry[#registry + 1] = p
+  if applied then Translate(p) end
   return t
 end
 
 function ES.ApplyLocalization()
-  local L = ES.L
-  for _, p in ipairs(registry) do
-    for k, text in pairs(p.orig) do
-      if p.field then k[p.field] = L[text] else p.t[k] = L[text] end
-    end
-  end
+  applied = true
+  for _, p in ipairs(registry) do Translate(p) end
 end
 
 -- Elegir idioma: se aplica al momento, sin recargar la interfaz (Forever no deja

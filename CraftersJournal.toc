@@ -62,6 +62,7 @@ Invest.lua
 InvestMail.lua
 Archive.lua
 Sales.lua
+SalesCard.lua
 GoldBook.lua
 UI.lua
 ProfessionUI.lua
@@ -74,6 +75,9 @@ ShoppingUI.lua
 Disenchant.lua
 InventoryUI.lua
 FavorUI.lua
+GoldUI.lua
+GoldDetails.lua
+GoldWidgets.lua
 InvestUI.lua
 Calculator.lua
 CalculatorUI.lua

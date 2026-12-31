@@ -69,6 +69,26 @@ test("0.73.1: viniendo de la 0.73.0 sale lo de fabricar en Inversiones", functio
   expect_eq(items[1].title, "Inversiones: lo que fabricas con tu cartera", "la que sale")
 end, { boot = false })
 
+-- (release-gold-tab, Bruno 28-12) Mi oro: una sola idea (con su imagen, Bruno 31-12), y cómo quitarla para quien no la quiera
+test("0.81.0: la imagen de Mi oro, sola y a toda ventana, vengas de la versión que vengas, y se puede ocultar", function()
+  for _, seen in ipairs({ "0.80.11", "0.80.4", "0.61.0" }) do
+    local notes = ES:WhatsNewSince(seen, "0.81.0")
+    local items = ES.WhatsNewItems(notes)
+    expect_eq(#items, 1, "novedades viniendo de la " .. seen)
+    expect_eq(items[1].title, "Nueva pestaña: Mi oro", "la novedad")
+    ES:ShowWhatsNew(notes)
+    local f = ES.WhatsNewFrame()
+    expect(f:IsShown() and f.size == ES.WHATS_NEW_SIZES.pages and #f.pages == 1, "no es la ventana grande, con una página")
+    expect(f.page:IsShown() and f.page.image:IsShown() and f.page.imageFile:find("MyGold$"), "sin la imagen")
+    expect(not f.head:IsShown() and not f.list:IsShown() and not f.page.next:IsShown(), "sobra la cabecera, la lista o las flechas")
+    expect_eq(f.ok:GetText(), ES.L["¡Entendido!"], "el botón")
+    f.ok:GetScript("OnClick")(f.ok)
+    expect(not f:IsShown(), "¡Entendido! no la cierra")
+  end
+  expect(ES.Tabs.SetHidden("gold", true) and ES.Tabs.IsHidden("gold"), "no se puede ocultar, y la ventana dice que sí")
+  ES.Tabs.SetHidden("gold", false)
+end)
+
 -- (whatsnew-0-80-10, Bruno 25-12) Pequeña y con poco texto: solo sus tres novedades, también
 -- para quien se saltó versiones, y la ventana del alto de sus filas
 test("0.80.10: ventana pequeña con solo la lista de compra, vender y el tamaño de la ventana", function()

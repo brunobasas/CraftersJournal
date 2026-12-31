@@ -379,7 +379,7 @@ local OPTIONS = {
   -- Compras de la AH recogidas en el correo de objetos con inversión abierta: se apuntan solas
   -- (Invest.AutoBuy). Se guarda en ES.db.noInvestAutoBuy (desmarcada = true)
   { key = "noInvestAutoBuy", cat = "invest", label = "Apuntar solas las compras de la AH",
-    desc = "Al recoger del buzón algo que compraste en la AH y en lo que ya tienes inversión, se apunta solo en Inversiones con su cantidad y precio. Lo que no está en tu cartera no se toca." },
+    desc = "Al recoger del buzón algo que compraste en la AH y en lo que tienes o has tenido inversión, se apunta solo en Inversiones con su cantidad y precio. Lo que nunca ha estado en tu cartera no se toca." },
   -- Columnas de la vista de lista que no se ven (InvestUI.lua, ES.InvestListColumns)
   { key = "investHiddenColumns", cat = "invest", kind = "hide", label = "Columnas de la lista",
     desc = "Clic en una columna para ocultarla de la vista de lista (o volver a mostrarla). El nombre del objeto gana el sitio.",

@@ -257,11 +257,15 @@ test("compra de la AH del correo: sola a Inversiones si ya inviertes en ese obje
   S.OnTake(1)
   expect_eq(#book[2770].moves, 2, "con la opción apagada se apunta")
   ES.db.noInvestAutoBuy = nil
-  -- Una inversión cerrada (vendido todo): nada
+  -- Una inversión cerrada (vendido todo) se reabre (Discord 30-12, invest-auto-buys)
+  NOW = NOW + 60
   ES.Invest:Add(2770, "sell", 15, 100)
+  expect(ES.Invest.Compute(book[2770].moves).closed, "hace falta cerrada")
+  NOW = NOW + 60
   Mailbox({ buy(2770, 4, 400) })
   S.OnTake(1)
-  expect_eq(#book[2770].moves, 3, "con la inversión cerrada se apunta")
+  local r = ES.Invest.Compute(book[2770].moves)
+  expect(r.units == 4 and r.avg == 100, "cerrada: %d unidades a %s", r.units, tostring(r.avg))
   ES.db.invest = savedInvest
 end)
 
@@ -532,7 +536,7 @@ end)
 ---------------------------------------------------------------------------
 -- openspec gold-history-forever (Bruno 26-12: «que no se borre»)
 ---------------------------------------------------------------------------
-test("lo sumado por día sigue contando en tu negocio, lo comprado y los depósitos perdidos", function()
+test("lo sumado por día sigue contando en Tus ventas, en lo comprado y en los depósitos perdidos", function()
   Fresh()
   local key, mine = ES:CharKey(), ES.db.invest
   local days, moves = {}, {}
@@ -548,12 +552,19 @@ test("lo sumado por día sigue contando en tu negocio, lo comprado y los depósi
   end
   ES.db.sales = { v = 1, chars = { [key] = { name = "Bruno", realmKey = ES:RealmKey(), days = days } } }
   ES.db.goldBook = { v = 1, chars = { [key] = { name = "Bruno", days = { [S.Day(T0)] = { gold = 1000 } }, moves = moves } } }
+  local small = ES.SalesCard.SMALL
   ES.Invest.Book()[2589] = { moves = { { t = T0 - 300 * 86400, kind = "buy", n = 10, unit = 5 } } }
   local since = T0 - 280 * 86400
   local function Figures()
-    local b, out = S.Business(since), {}
-    for _, k in ipairs({ "sold", "soldUnits", "bought", "boughtUnits", "expired", "cancelled", "sales" }) do out[#out + 1] = b[k] end
-    for _, x in ipairs(S.Bought(since)) do out[#out + 1] = x.itemID .. ":" .. x.bought .. ":" .. x.sold end
+    ES.SalesCard.Clear()
+    ES.SalesCard.SMALL = math.huge -- (de una vez)
+    local b, out = ES.SalesCard.Stats(S.Day(T0), 280), {}
+    for _, k in ipairs({ "sold", "sales", "back", "lost" }) do out[#out + 1] = b[k] end
+    local net, bought, paid = 0, 0, 0
+    for _, x in ipairs(b.items) do net = net + x.net end
+    for _, x in ipairs(ES:GoldItems(S.Day(T0), 280)) do bought, paid = bought + x.bought, paid + x.paid end
+    out[#out + 1] = table.concat({ net, bought, paid }, " ")
+    expect(b.sold > 0 and b.lost > 0 and bought > 0, "sin nada que comparar")
     out[#out + 1] = "depósitos " .. ES.Invest.LostDeposits(2589, since)
     return table.concat(out, " ")
   end
@@ -563,6 +574,8 @@ test("lo sumado por día sigue contando en tu negocio, lo comprado y los depósi
   expect(days[S.Day(T0 - 100 * 86400)], "lo de hace 100 días ya no tiene sus líneas")
   expect_eq(Figures(), before, "las cifras cambian al sumar")
   expect(ES.Invest.LostDeposits(2589, since) > 0, "sin depósitos perdidos")
+  ES.SalesCard.SMALL = small
+  ES.SalesCard.Clear()
   ES.db.invest = mine
 end)
 
@@ -681,4 +694,156 @@ test("correo: cada uno una vez aunque se cobre dos veces, y una compra en varios
   S.OnTake(1)
   expect_eq(#Lines(), 2, "dos compras iguales")
   expect(id, "la tela")
+end)
+
+test("lo doble de antes se quita una vez, solo si tu oro lo demuestra, y nunca una venta de verdad", function()
+  Fresh()
+  local key, day = ES:CharKey(), S.Day(T0)
+  local savedBook = ES.db.goldBook
+  -- lines: { hora, tipo, objeto, unidades, precio, comisión }; moves: { hora, cobre }
+  local function Try(lines, moves)
+    ES.db.sales = { v = 1, chars = { [key] = { days = { [day] = lines } } } }
+    local list = { { t = T0 - 9000, d = 1, c = "loot", g = 1 } }
+    for _, m in ipairs(moves) do list[#list + 1] = { t = m[1], d = m[2], c = "ah", g = 1 } end
+    ES.db.goldBook = { v = 1, chars = { [key] = { name = "Ana", moves = list, days = { [day] = { gold = 1 } } } } }
+    local before = #lines
+    local n = S.FixDoubles()
+    local c = ES.db.sales.chars[key]
+    expect_eq(#lines + #(c.doubled or {}), before, "lo quitado no se pierde: queda aparte")
+    expect_eq(S.FixDoubles(), 0, "solo una vez")
+    return n
+  end
+  local function Sale(t) return { t or T0, "sale", 10, 1, 1000, 50 } end
+  local function Buy(t) return { t or T0, "buy", 11, 45, 419, 0 } end
+  local PAY = -45 * 419
+  local function Post() return { T0, "post", 12, 1, 5, 0 } end
+  expect_eq(Try({ Sale(), Sale(), Buy(), Buy(), Post(), Post() }, { { T0 - 500, PAY }, { T0 + 1, 970 } }), 2, "sobran una venta y una compra")
+  -- De verdad: nada se toca
+  expect_eq(Try({ Sale(), Sale() }, { { T0 + 60, 970 }, { T0 + 9000, 1940 } }), 0, "vendidas a la vez y cobradas más tarde, con otro cobro parecido al lado")
+  expect_eq(Try({ Sale(), Sale() }, { { T0, 970 }, { T0 + 1, 970 } }), 0, "dos ventas iguales")
+  expect_eq(Try({ Sale(), Sale() }, { { T0, 1940 } }), 0, "cobradas de una vez")
+  expect_eq(Try({ Sale(), Sale(), Sale() }, { { T0, 970 }, { T0, 1940 } }), 0, "tres, dos de una vez")
+  expect_eq(Try({ Sale(), Sale() }, {}), 0, "sin el cobro apuntado no se sabe")
+  expect_eq(Try({ Sale(), Sale() }, { { T0 + 5000, 970 } }), 0, "un cobro de otro rato no dice nada")
+  expect_eq(Try({ Sale(), Sale(), Sale(T0 + 1) }, { { T0, 970 }, { T0 + 1, 970 } }), 0, "otra igual un segundo después: no se sabe cuál sobra")
+  expect_eq(Try({ Buy(), Buy() }, { { T0 - 500, PAY }, { T0 - 400, PAY } }), 0, "dos compras iguales")
+  expect_eq(Try({ Buy(), Buy() }, { { T0 - 500, 2 * PAY } }), 0, "pagadas de una vez")
+  expect_eq(Try({ Buy(), Buy() }, {}), 0, "sin el pago apuntado")
+  -- (una puja de hace 2 h y una compra de ahora, recogidas juntas)
+  expect_eq(Try({ Buy(), Buy() }, { { T0 - 8000, PAY }, { T0 - 10, PAY } }), 0, "pagadas en días u horas distintas")
+  -- Lo que falte de oro por otra cosa no se lo lleva una pareja de verdad
+  expect_eq(Try({ { T0 - 3000, "sale", 13, 1, 90000, 0 }, Sale(), Sale() }, { { T0, 970 }, { T0 + 1, 970 } }), 0, "un cobro sin apuntar de otra venta")
+  ES.db.goldBook, ES.db.sales = savedBook, nil
+end)
+
+test("lo doble de antes: quien vende mucho no nota la limpieza al entrar", function()
+  Fresh()
+  local savedBook, key = ES.db.goldBook, ES:CharKey()
+  local days, moves = {}, {}
+  for d = 20, 0, -1 do -- (3 s por tanda de 5 ventas iguales; 300 al día y otras tantas compras)
+    local lines = {}
+    for k = 1, 60 do
+      local t = T0 - d * 86400 + k * 30
+      for n = 1, 5 do
+        lines[#lines + 1] = { t, "sale", 10, 1, 1000, 50 }
+        lines[#lines + 1] = { t, "buy", 11, 1, 700, 0 }
+        moves[#moves + 1] = { t = t, d = 970, c = "ah", g = 1 }
+        moves[#moves + 1] = { t = t, d = -700, c = "ah", g = 1 }
+      end
+    end
+    days[S.Day(T0 - d * 86400)] = lines
+  end
+  ES.db.sales = { v = 1, chars = { [key] = { days = days } } }
+  ES.db.goldBook = { v = 1, chars = { [key] = { name = "Ana", moves = moves, days = {} } } }
+  local ticks = 0
+  debug.sethook(function() ticks = ticks + 1 end, "", 1000)
+  local ok, n = pcall(S.FixDoubles)
+  debug.sethook()
+  expect(ok, "%s", tostring(n))
+  expect_eq(n, 0, "todas son de verdad")
+  note("%d líneas: %.1f millones", 21 * 600, ticks / 1000)
+  expect(ticks / 1000 < 15, "%.1f millones de instrucciones al entrar", ticks / 1000)
+  ES.db.goldBook, ES.db.sales = savedBook, nil
+end)
+
+test("anuncio: el más barato que había, aparte de las líneas", function()
+  Fresh()
+  local E, scan, item = ES.Earn, ES.CurrentScan, C_Item and C_Item.GetItemID
+  local live = E.LiveFresh
+  C_Item = C_Item or {}
+  C_Item.GetItemID = function(loc) return loc.id end
+  ES.CurrentScan = function() return { time = T0 - 100, items = { [2589] = { minUnit = 60 } } } end
+  E.LiveFresh = function() return 58 end
+  S.OnPost({ id = 2589 }, 20, 55)
+  E.LiveFresh = function() return false end
+  S.OnPost({ id = 2589 }, 20, 55)
+  E.LiveFresh = function() return nil end
+  S.OnPost({ id = 2589 }, 20, 55)
+  S.OnPost({ id = 2590 }, 1, 55)
+  E.LiveFresh, ES.CurrentScan, C_Item.GetItemID = live, scan, item
+  local lines, c = Lines()
+  for _, l in ipairs(lines) do expect_eq(#l, 6, "la app lee 6 campos justos") end
+  local low = c.low[S.Day(T0)]
+  expect(#low == 3 and low[1][3] == 58 and low[1][4] == T0, "mirado al anunciar")
+  expect(low[2][3] == 0 and low[3][3] == 60 and low[3][4] == T0 - 100, "nadie más, y el del escaneo con su hora")
+  NOW = T0 + (S.KEEP_DAYS + 2) * 86400
+  S.CompactStep(NOW)
+  expect_eq(c.low, nil, "dura lo que sus líneas")
+  Fresh()
+end)
+
+-- (Discord 30-12, invest-auto-buys) Con el lote empezado, sus materiales no entraban en Inversiones aunque ya estuviera
+-- todo fabricado: contaba todas las fabricaciones, no las que faltan
+test("compras con el lote a medias: solo se queda lo que falta por fabricar", function()
+  Fresh()
+  local savedInvest, savedBatch = ES.db.invest, ES.charData.batch
+  local line
+  local function Batch(done)
+    ES.db.invest, ES.db.noInvestAutoBuy = nil, nil
+    ES.Invest:Add(2770, "buy", 1, 50)
+    line = { recipeID = 2657, itemID = 2840, qty = 1, crafts = 10, done = done, made = {},
+      buy = { { itemID = 2770, per = 1, source = "ah", unit = 60 } } }
+    ES.charData.batch = { started = T0 - 3600, scanTime = T0, lines = { line } }
+  end
+  local function Bought(n)
+    NOW = NOW + 60
+    Mailbox({ { subject = "Won", invoice = { "buyer", "x", 60 * n, 0, n }, item = { 2770, n } } })
+    S.OnTake(1)
+    return ES.Invest.Compute(ES.Invest.Book()[2770].moves).units - 1
+  end
+  local ok, err = pcall(function()
+    Batch(10)
+    expect_eq(Bought(8), 8, "todo fabricado: a Inversiones")
+    Batch(6) -- (6 hechas con lo que ya llevabas: faltan 4)
+    expect_eq(Bought(7), 3, "a medias: solo lo de más")
+    expect_eq(Bought(2), 5, "lo que faltaba ya está comprado")
+    Batch(0)
+    expect_eq(Bought(10), 0, "sin empezar: todo para el lote")
+    line.done = 5 -- (gastadas 5 de las 10 compradas: quedan 5 para las 5 que faltan)
+    expect_eq(Bought(3), 3, "tras fabricar la mitad con lo comprado")
+  end)
+  ES.db.invest, ES.charData.batch = savedInvest, savedBatch
+  if not ok then error(err, 0) end
+end)
+
+test("lo que se apunta solo en Inversiones se dice en el chat, una línea por objeto", function()
+  Fresh()
+  local savedInvest, savedPrint, said = ES.db.invest, ES.Print, {}
+  ES.db.invest, ES.db.noInvestAutoBuy = nil, nil
+  RunTimers(ES.Invest.SAY_WAIT + 0.1) -- (lo de las pruebas de antes)
+  ES.Print = function(_, text) said[#said + 1] = text end
+  local ok, err = pcall(function()
+    ES.Invest:Add(2770, "buy", 1, 50)
+    local function Won(id, n, bid) return { subject = "Won", days = 29.9, invoice = { "buyer", "x", bid, 0, n }, item = { id, n } } end
+    Mailbox({ Won(2770, 10, 500), Won(2770, 5, 300), Won(2589, 20, 400) })
+    for i = 1, 3 do S.OnTake(i) end
+    expect_eq(#said, 0, "líneas antes de acabar de recoger")
+    RunTimers(ES.Invest.SAY_WAIT + 0.1)
+    expect_eq(#said, 1, "una línea, y nada de lo que no está en la cartera")
+    expect(said[1]:find("15 x", 1, true) and said[1]:find(ES.Money(800), 1, true), "suma mal: %s", tostring(said[1]))
+    RunTimers(ES.Invest.SAY_WAIT + 0.1)
+    expect_eq(#said, 1, "se repite")
+  end)
+  ES.db.invest, ES.Print = savedInvest, savedPrint
+  if not ok then error(err, 0) end
 end)

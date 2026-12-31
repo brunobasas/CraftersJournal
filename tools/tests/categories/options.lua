@@ -5,6 +5,22 @@
 
 local PAGES = { "home", "shopping", "money", "inventory", "invest", "favor", "calc", "patterns", "Leatherworking" }
 
+-- Las pruebas de pestañas, con la app instalada: «Mi oro» solo existe con ella (smart-earn-sales, Bruno 24-12)
+local baseTest = test
+local function test(name, fn, opts)
+  if name:find("^[Pp]estañas") then
+    local inner = fn
+    fn = function(...)
+      local saved = CraftersJournalCommunity
+      CraftersJournalCommunity = saved or { v = 1, farms = {} }
+      local ok, err = pcall(inner, ...)
+      CraftersJournalCommunity = saved
+      if not ok then error(err, 0) end
+    end
+  end
+  return baseTest(name, fn, opts)
+end
+
 test("la ventana de opciones se abre en cada categoría", function()
   for _, cat in ipairs(ES.OPTION_CATEGORIES) do
     ES:OpenOptions(cat.key)
@@ -85,7 +101,7 @@ end)
 ---------------------------------------------------------------------------
 -- Pestañas: orden, ocultas e inicio (ES.Tabs, UI.lua; categoría Pestañas)
 ---------------------------------------------------------------------------
-local DEFAULT_TABS = { "home", "shopping", "money", "farm", "inventory", "invest", "favor", "calc", "patterns" }
+local DEFAULT_TABS = { "gold", "home", "shopping", "money", "farm", "inventory", "invest", "favor", "calc", "patterns" }
 
 local function Joined(list) return table.concat(list, ",") end
 -- Un orden completo (como el que se guarda): estas primero y luego las demás
@@ -119,23 +135,23 @@ end
 test("pestañas: sin nada guardado, el orden de siempre y todas visibles", function()
   expect_eq(Joined(ES.Tabs.Order()), Joined(DEFAULT_TABS), "orden")
   expect_eq(Joined(ES.Tabs.Visible()), Joined(DEFAULT_TABS), "visibles")
-  expect_eq(ES.Tabs.StartKey(), "home", "inicio")
+  expect_eq(ES.Tabs.StartKey(), ES.HasApp() and "gold" or "home", "inicio (sin la app, Mi oro no es la portada)")
   OpenMain()
   expect_eq(Joined(ShownTabs()), Joined(DEFAULT_TABS), "pestañas en la ventana")
-  expect_eq(ES.db.lastPage, "home", "página al abrir")
+  expect_eq(ES.db.lastPage, ES.Tabs.StartKey(), "página al abrir")
 end)
 
 test("pestañas: orden guardado, claves que ya no existen y pestañas nuevas", function()
   ES.db.tabOrder = { "shopping", "auctions", "home", "shopping", 7, "patterns", "calc" }
-  -- (faltan money, farm, inventory, invest y favor: como si fueran nuevas en esta versión)
+  -- (faltan gold, money, farm, inventory, invest y favor: como si fueran nuevas en esta versión)
   -- (money va tras shopping, que la precede en el de siempre, y así cada una)
-  expect_eq(Joined(ES.Tabs.Order()), "shopping,money,farm,inventory,invest,favor,home,patterns,calc",
-    "las que faltan, tras la que las precede en el orden de siempre")
-  -- Falta la primera del de siempre: no la precede ninguna y va arriba
+  expect_eq(Joined(ES.Tabs.Order()), "gold,shopping,money,farm,inventory,invest,favor,home,patterns,calc",
+    "las que faltan, tras la que las precede en el orden de siempre; Mi oro, la primera")
+  expect_eq(ES.Tabs.StartKey(), "shopping", "se sigue abriendo en la que eligió, con la app")
   ES.db.tabOrder = { "calc", "shopping", "money", "inventory", "invest", "favor", "patterns" }
   -- (y un orden guardado antes de que existiera Farmeo la enseña tras Ganar dinero)
-  expect_eq(Joined(ES.Tabs.Order()), "home,calc,shopping,money,farm,inventory,invest,favor,patterns",
-    "nueva sin ninguna antes; Farmeo, tras Ganar dinero")
+  expect_eq(Joined(ES.Tabs.Order()), "gold,home,calc,shopping,money,farm,inventory,invest,favor,patterns",
+    "Mi oro, la primera; Farmeo, tras Ganar dinero")
   expect(not ES.Tabs.IsHidden("farm"), "Farmeo sale visible")
   ES.db.tabOrder = OrderWith("calc", "home")
   expect_eq(ES.Tabs.Order()[1], "calc", "la primera guardada sigue arriba")
@@ -145,7 +161,7 @@ end)
 
 test("pestañas: ocultas, la de inicio y nunca ninguna", function()
   ES.db.hiddenTabs = { home = true }
-  expect_eq(ES.Tabs.StartKey(), "shopping", "inicio con Subir profesiones oculta")
+  expect_eq(ES.Tabs.StartKey(), ES.HasApp() and "gold" or "shopping", "inicio con Subir profesiones oculta")
   expect(ES.Tabs.IsHidden("home"), "Subir profesiones no sale oculta")
   ES.db.tabOrder = OrderWith("calc", "shopping")
   ES.db.hiddenTabs = { calc = true }
@@ -161,13 +177,13 @@ test("pestañas: mover, ocultar, no ocultar la última y restaurar", function()
   local T = ES.Tabs
   expect(not T.Move(1, 1), "mismo puesto")
   expect(not T.Move(1, 0), "subir la primera")
-  expect(not T.Move(9, 10), "bajar la última")
+  expect(not T.Move(10, 11), "bajar la última")
   expect_eq(ES.db.tabOrder, nil, "sin cambio no se guarda nada")
-  expect(T.Move(2, 3), "bajar Lista de compra")
-  expect_eq(Joined(T.Order()), "home,money,shopping,farm,inventory,invest,favor,calc,patterns", "tras bajarla")
+  expect(T.Move(2, 3), "bajar Subir profesiones")
+  expect_eq(Joined(T.Order()), "gold,shopping,home,money,farm,inventory,invest,favor,calc,patterns", "tras bajarla")
   expect(T.Move(3, 2), "volver a subirla")
   expect_eq(ES.db.tabOrder, nil, "de vuelta al orden de siempre no se guarda nada")
-  expect(T.Move(9, 1), "Colección arriba")
+  expect(T.Move(10, 1), "Colección arriba")
   expect_eq(T.StartKey(), "patterns", "la de arriba es la de inicio")
   -- Ocultar todas menos una
   for i, k in ipairs(DEFAULT_TABS) do
@@ -202,9 +218,9 @@ end)
 test("pestañas: con la ventana abierta, ocultar y reordenar se ve al momento", function()
   OpenMain()
   ES.Tabs.SetHidden("favor", true)
-  expect_eq(Joined(ShownTabs()), "home,shopping,money,farm,inventory,invest,calc,patterns", "tras ocultar Merchant's Favor")
-  ES.Tabs.Move(5, 1)
-  expect_eq(Joined(ShownTabs()), "inventory,home,shopping,money,farm,invest,calc,patterns", "tras subir Inventario")
+  expect_eq(Joined(ShownTabs()), "gold,home,shopping,money,farm,inventory,invest,calc,patterns", "tras ocultar Merchant's Favor")
+  ES.Tabs.Move(6, 1)
+  expect_eq(Joined(ShownTabs()), "inventory,gold,home,shopping,money,farm,invest,calc,patterns", "tras subir Inventario")
   ES.Tabs.Reset()
   expect_eq(Joined(ShownTabs()), Joined(DEFAULT_TABS), "tras restaurar")
 end)
@@ -212,9 +228,9 @@ end)
 test("pestañas: con la primera del orden de siempre oculta no hay errores al abrir", function()
   ES.db.hiddenTabs = { home = true }
   OpenMain()
-  expect_eq(ShownTabs()[1], "shopping", "pestaña de arriba")
+  expect_eq(ShownTabs()[1], "gold", "pestaña de arriba")
   no_error(ES.KeepTabsOnScreen, ES)
-  expect_eq(ES.db.lastPage, "shopping", "página al abrir")
+  expect_eq(ES.db.lastPage, ES.Tabs.StartKey(), "página al abrir")
 end)
 
 test("pestañas: el addon se abre en la de arriba; quien pide una página manda", function()
@@ -237,6 +253,39 @@ test("pestañas: el addon se abre en la de arriba; quien pide una página manda"
   ES:ShowMainFrame("Leatherworking")
   RunTimers()
   expect_eq(ES.db.lastPage, "Leatherworking", "profesión pedida (asistente de ruta)")
+end)
+
+-- (30-12) Con la app se abre en Mi oro: quien la ocultaba la seguía viendo hasta el /reload
+test("pestañas: al ocultar la última vista, la ventana ya no se abre en ella, con y sin la app", function()
+  local prices, community = CraftersJournalPrices, CraftersJournalCommunity
+  for _, app in ipairs({ true, false }) do
+    CraftersJournalPrices, CraftersJournalCommunity = nil, app and { v = 1, farms = {} } or nil
+    ES.Tabs.Reset()
+    ES:HideMainFrame()
+    ES.sessionPage = nil
+    OpenMain()
+    expect_eq(ES.db.lastPage, app and "gold" or "home", "donde se abre")
+    ES:SelectPage("gold")
+    ES.Tabs.SetHidden("gold", true)
+    expect_eq(ES.db.lastPage, "gold", "lo que estás viendo no se te quita")
+    ES:HideMainFrame()
+    OpenMain()
+    expect_eq(ES.db.lastPage, "home", "oculta con la ventana abierta: a la siguiente, la de inicio")
+    expect_eq(CheckedTab(), "home", "y su icono marcado")
+    ES.Tabs.SetHidden("gold", false)
+    -- Con la ventana cerrada, en la siguiente apertura
+    ES:SelectPage("gold")
+    ES:HideMainFrame()
+    ES.Tabs.SetHidden("gold", true)
+    OpenMain()
+    expect_eq(ES.db.lastPage, "home", "al volver a abrirla")
+    -- Ocultar otra no mueve de la página
+    ES:SelectPage("money")
+    ES.Tabs.SetHidden("favor", true)
+    expect_eq(ES.db.lastPage, "money", "ocultar otra")
+  end
+  ES.Tabs.Reset()
+  CraftersJournalPrices, CraftersJournalCommunity = prices, community
 end)
 
 test("pestañas: una oculta pierde solo su icono", function()
@@ -264,7 +313,42 @@ end
 local function BadgeShown() local b = FarmTab().newBadge return b ~= nil and b:IsShown() end
 local function TipShown() local t = ES:GetMainFrame().farmTip return t ~= nil and t:IsShown() end
 
+-- (gold-tab-first, Bruno 31-12) Mi oro, presentada igual, y un solo globo a la vez
+test("Pestañas nuevas: Mi oro, con su etiqueta y su globo hasta abrirla, y luego el de Farmeo", function()
+  -- (con la app y un orden guardado antes de que existiera: la primera, sin que el addon se abra en ella)
+  local old = {}
+  for _, k in ipairs(OrderWith("money", "invest")) do if k ~= "gold" then old[#old + 1] = k end end
+  ES.db.tabOrder = old
+  local f = OpenMain()
+  expect_eq(ShownTabs()[1], "gold", "la de arriba")
+  expect_eq(ES.db.lastPage, "money", "se abre en la que eligió")
+  local gold
+  for _, tab in ipairs(f.tabs) do if tab.key == "gold" then gold = tab end end
+  expect(gold.newBadge and gold.newBadge:IsShown(), "sin la etiqueta NUEVO")
+  expect(f.goldTip and f.goldTip:IsShown(), "sin el globo")
+  expect_eq(f.goldTip.title:GetText(), ES.L["Mi oro"], "título del globo")
+  expect(BadgeShown() and not TipShown(), "Farmeo: su etiqueta, sin otro globo a la vez")
+  -- Oculta: nada que señalar, y le toca a Farmeo
+  ES.Tabs.SetHidden("gold", true)
+  expect(not f.goldTip:IsShown() and TipShown(), "se señala una pestaña oculta")
+  ES.Tabs.SetHidden("gold", false)
+  expect(f.goldTip:IsShown() and not TipShown(), "no vuelve al mostrarla")
+  f.goldTip:GetScript("OnClick")(f.goldTip)
+  RunTimers()
+  expect_eq(ES.db.lastPage, "gold", "el globo abre Mi oro")
+  expect(ES.db.goldTabSeen and not f.goldTip:IsShown() and not gold.newBadge:IsShown(), "sigue tras abrirla")
+  expect(TipShown(), "ahora, el de Farmeo")
+  -- Su X: fuera para siempre, con la etiqueta puesta
+  ES.db.goldTabSeen = nil
+  ES:SelectPage("money")
+  f.goldTip.close:GetScript("OnClick")(f.goldTip.close)
+  ES:HideMainFrame()
+  OpenMain()
+  expect(not f.goldTip:IsShown() and gold.newBadge:IsShown(), "la X quita solo el globo")
+end)
+
 test("Farmeo nuevo: etiqueta y aviso hasta abrir Farmeo; la X solo cierra el aviso", function()
+  ES.db.goldTabSeen = true -- (Mi oro ya vista: el globo es el de Farmeo)
   local f = OpenMain()
   expect(BadgeShown(), "la pestaña Farmeo no lleva la etiqueta NUEVO")
   expect(TipShown(), "no sale el globo que señala Farmeo")
@@ -296,6 +380,7 @@ test("Farmeo nuevo: etiqueta y aviso hasta abrir Farmeo; la X solo cierra el avi
 end)
 
 test("Farmeo nuevo: el globo abre Farmeo; oculta en Opciones, nada", function()
+  ES.db.goldTabSeen = true
   local f = OpenMain()
   expect(TipShown(), "no sale el globo")
   f.farmTip:GetScript("OnClick")(f.farmTip)
@@ -314,7 +399,7 @@ test("Farmeo nuevo: el globo abre Farmeo; oculta en Opciones, nada", function()
   -- Sin Farmeo (la copia del desarrollador con /cj farmeo off) no hay pestaña ni globo
   ES:HideMainFrame()
   ES.farmOn = false
-  no_error(ES.RefreshFarmTabNew, ES)
+  no_error(ES.RefreshNewTabs, ES)
 end)
 
 -- La categoría Pestañas de las opciones -------------------------------------------
@@ -344,10 +429,10 @@ test("Pestañas en opciones: una fila por pestaña, en su orden, solo con icono 
   expect(row.desc == nil and row.start == nil, "la fila tiene descripción o «Inicio»")
   expect(page.header:IsShown(), "el botón Ocultar no se ve")
   expect(page.header.reset == nil, "sigue el botón Restaurar")
-  ES.Tabs.Move(8, 1)
+  ES.Tabs.Move(9, 1)
   ES.Tabs.SetHidden("calc", true)
   page = TabsPage()
-  expect_eq(Joined(RowKeys(page)), "calc,home,shopping,money,farm,inventory,invest,favor,patterns", "filas tras cambiar el orden")
+  expect_eq(Joined(RowKeys(page)), "calc,gold,home,shopping,money,farm,inventory,invest,favor,patterns", "filas tras cambiar el orden")
   expect(Row(page, "calc").hiddenText:IsShown(), "la oculta no dice OCULTA")
   -- El botón solo con esta categoría
   ES:OpenOptions("general")
@@ -359,12 +444,12 @@ test("Pestañas en opciones: las flechas suben y bajan una fila", function()
   OpenMain()
   local page = TabsPage()
   Click(Row(page, "shopping").down)
-  expect_eq(Joined(RowKeys(page)), "home,money,shopping,farm,inventory,invest,favor,calc,patterns", "filas tras bajar Lista de compra")
-  expect_eq(Joined(ShownTabs()), "home,money,shopping,farm,inventory,invest,favor,calc,patterns", "pestañas tras bajarla")
-  Click(Row(page, "home").up)
-  expect_eq(Joined(RowKeys(page)), "home,money,shopping,farm,inventory,invest,favor,calc,patterns", "subir la primera no hace nada")
+  expect_eq(Joined(RowKeys(page)), "gold,home,money,shopping,farm,inventory,invest,favor,calc,patterns", "filas tras bajar Lista de compra")
+  expect_eq(Joined(ShownTabs()), "gold,home,money,shopping,farm,inventory,invest,favor,calc,patterns", "pestañas tras bajarla")
+  Click(Row(page, "gold").up)
+  expect_eq(Joined(RowKeys(page)), "gold,home,money,shopping,farm,inventory,invest,favor,calc,patterns", "subir la primera no hace nada")
   Click(Row(page, "patterns").down)
-  expect_eq(Row(page, "patterns").index, 9, "bajar la última no hace nada")
+  expect_eq(Row(page, "patterns").index, 10, "bajar la última no hace nada")
 end)
 
 test("Pestañas en opciones: modo ocultar, Hecho y avisos", function()
@@ -446,23 +531,23 @@ test("Pestañas en opciones: arrastrar una fila la cambia de sitio; fuera, nada"
     OpenMain()
     local page = TabsPage()
     FakeGeometry(page, scale)
-    -- Inventario (5.ª) por encima de Subir profesiones
+    -- Inventario (6.ª) por encima de Mi oro
     local row = Drag(page, "inventory", 200, 395, scale)
     expect(page.dropLine:IsShown(), "escala %s: no sale la línea de dónde caerá", scale)
     Drop(page, row)
-    expect_eq(Joined(RowKeys(page)), "inventory,home,shopping,money,farm,invest,favor,calc,patterns", "escala " .. scale .. ": filas")
-    expect_eq(Joined(ShownTabs()), "inventory,home,shopping,money,farm,invest,favor,calc,patterns", "escala " .. scale .. ": pestañas")
-    -- Subir profesiones (ahora 2.ª) entre Merchant's Favor (7.ª) y la Calculadora (8.ª)
-    row = Drag(page, "home", 200, 400 - 7 * 37 + 1, scale)
+    expect_eq(Joined(RowKeys(page)), "inventory,gold,home,shopping,money,farm,invest,favor,calc,patterns", "escala " .. scale .. ": filas")
+    expect_eq(Joined(ShownTabs()), "inventory,gold,home,shopping,money,farm,invest,favor,calc,patterns", "escala " .. scale .. ": pestañas")
+    -- Subir profesiones (ahora 3.ª) entre Merchant's Favor (8.ª) y la Calculadora (9.ª)
+    row = Drag(page, "home", 200, 400 - 8 * 37 + 1, scale)
     Drop(page, row)
-    expect_eq(Joined(RowKeys(page)), "inventory,shopping,money,farm,invest,favor,home,calc,patterns", "escala " .. scale .. ": entre dos")
+    expect_eq(Joined(RowKeys(page)), "inventory,gold,shopping,money,farm,invest,favor,home,calc,patterns", "escala " .. scale .. ": entre dos")
     -- Soltarla fuera de la lista (debajo, y a la derecha)
-    row = Drag(page, "calc", 200, 20, scale)
+    row = Drag(page, "calc", 200, -60, scale) -- (bajo la última de las 10 filas)
     expect(not page.dropLine:IsShown(), "fuera de la lista sale la línea")
     Drop(page, row)
     row = Drag(page, "calc", 600, 395, scale)
     Drop(page, row)
-    expect_eq(Joined(RowKeys(page)), "inventory,shopping,money,farm,invest,favor,home,calc,patterns", "escala " .. scale .. ": soltada fuera")
+    expect_eq(Joined(RowKeys(page)), "inventory,gold,shopping,money,farm,invest,favor,home,calc,patterns", "escala " .. scale .. ": soltada fuera")
   end
 end)
 
@@ -1389,4 +1474,63 @@ test("Ventana: clic derecho en la esquina y «Restablecer tamaño» en las opcio
   row.button:GetScript("OnClick")(row.button)
   Normal("el botón")
   expect(w:GetScale() == 1 and ES.db.optionsScale == 1, "la ventana de opciones no vuelve a su tamaño")
+end)
+
+-- (Bruno 27-12: «lo único que no me convence es mover la pestaña de inversiones») Quien viene de la 0.80.10
+-- con sus pestañas ordenadas y alguna oculta las encuentra igual; Mi oro entra la primera (Bruno 31-12), sin que se abra en ella
+test("pestañas: al actualizar desde la 0.80.10, el orden y las ocultas de cada uno siguen igual", function()
+  local OLD = { "home", "shopping", "money", "farm", "inventory", "invest", "favor", "calc", "patterns" }
+  local function WithoutGold()
+    local out = {}
+    for _, k in ipairs(ES.Tabs.Order()) do if k ~= "gold" then out[#out + 1] = k end end
+    return Joined(out)
+  end
+  expect_eq(WithoutGold(), Joined(OLD), "sin orden propio, las de siempre en su sitio")
+  local mine = { "invest", "calc", "home", "shopping", "money", "farm", "inventory", "favor", "patterns" }
+  ES.db.tabOrder, ES.db.hiddenTabs = mine, { favor = true }
+  expect_eq(WithoutGold(), Joined(mine), "el orden elegido")
+  expect_eq(ES.Tabs.Order()[1], "gold", "Mi oro, la primera")
+  expect_eq(ES.Tabs.StartKey(), "invest", "se abre en la elegida")
+  expect(ES.Tabs.IsHidden("favor") and not ES.Tabs.IsHidden("invest"), "las ocultas")
+  ES.db.hiddenTabs = { invest = true }
+  expect(ES.Tabs.IsHidden("invest") and not ES.Tabs.IsHidden("gold"), "Inversiones oculta no esconde Mi oro")
+end)
+
+local function ReadFile(path)
+  local f = assert(io.open(ADDON_DIR .. "/" .. path, "r"))
+  local s = f:read("*a")
+  f:close()
+  return s
+end
+test("pestañas: el nombre y la explicación de cada una están traducidos", function()
+  local text = ReadFile("UI.lua"):match("local TABS = ES%.Localize%(%b{}")
+  local n = 0
+  for _, field in ipairs({ "label", "desc" }) do
+    for key in text:gmatch(field .. ' = "([^"]+)"') do
+      n = n + 1
+      if key ~= "Merchant's Favor" then
+        expect(ReadFile("Locales/enUS.lua"):find('["' .. key .. '"]', 1, true), "sin traducir: %s", key)
+      end
+    end
+  end
+  expect(n >= 20, "solo %d textos", n)
+end)
+
+-- (openspec gold-tab-icon; Bruno 29-12: Mi oro y Ganar dinero se confundían, las dos con monedas)
+test("pestañas: cada una con su icono, y Mi oro sin monedas, igual en las novedades", function()
+  local seen = {}
+  for _, t in ipairs(ES.TABS) do
+    expect(t.icon and not seen[t.icon], "%s lleva el icono de %s", t.key, tostring(seen[t.icon]))
+    seen[t.icon] = t.key
+    if t.key == "gold" then
+      expect(not t.icon:find("Coin"), "Mi oro, otra vez con monedas")
+      local found
+      for _, v in ipairs(ES.WHATS_NEW) do
+        for _, item in ipairs(type(v) == "table" and (v.items or v) or {}) do
+          if type(item) == "table" and (item.title == "Nueva pestaña: Mi oro" or item.title == ES.L["Nueva pestaña: Mi oro"]) then found = item.icon end
+        end
+      end
+      expect_eq(found, t.icon, "el de las novedades")
+    end
+  end
 end)

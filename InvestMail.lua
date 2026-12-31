@@ -275,6 +275,13 @@ function InvestMail.OnTake(index)
   end
   if not InvestMail.OpenUnits(itemID) then return end
   if not sale.n then sale.n = InvestMail.FromHints(itemID, sale.bid) end
+  -- (link-earn-gold) Las de un lote de Ganar dinero cuentan allí: aquí, solo las demás
+  local n = sale.n
+  if n and ES.Earn and ES.Earn.TallyPeek then
+    local rest = math.floor(n - ES.Earn.TallyPeek(itemID, n, sale.t) + 1e-6)
+    if rest <= 0 then return end
+    if rest < n then sale.n, sale.bid, sale.cut = rest, math.floor(sale.bid * rest / n + 0.5), math.floor(sale.cut * rest / n + 0.5) end
+  end
   InvestMail.Queue(itemID, sale)
 end
 

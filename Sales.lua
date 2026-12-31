@@ -123,6 +123,10 @@ function Sales.CompactStep(now)
   if not pick then return false end
   AddOld(pick, day, pick.days[day])
   pick.days[day] = nil
+  if type(pick.low) == "table" then
+    pick.low[day] = nil
+    if not next(pick.low) then pick.low = nil end
+  end
   return true
 end
 
@@ -189,6 +193,9 @@ function Sales.Add(t, kind, itemID, units, unit, fee, noted)
   end
   -- (lo que te ha dado Ganar dinero, add-earn-tally: si salió de un lote)
   if ES.Earn and ES.Earn.TallySold then ES.Earn.TallySold(t, kind, itemID, line[4], line[5], line[6]) end
+  if (kind == "expire" or kind == "cancel") and ES.Earn and ES.Earn.TallyBack then
+    ES.Earn.TallyBack(t, kind, itemID, line[4], ES.GoldBook and ES.GoldBook.DepositOf and ES.GoldBook.DepositOf(itemID, t))
+  end
   -- (Bruno 24-12: «que el automatismo de Inversiones funcione con el registro nuevo»): lo comprado
   -- al vendedor de un objeto en el que ya inviertes entra solo, como lo comprado en la subasta
   -- (que llega por el correo: Sales.OnTake)
@@ -348,77 +355,6 @@ function Sales.Paid(itemID, now)
   return math.floor(paid / units + 0.5)
 end
 
--- Lo que compraste en la subasta desde `since` y qué fue de ello (Mi oro: tus inversiones, sin
--- apuntar nada): por objeto comprado, lo pagado, lo cobrado al venderlo y las unidades;
--- de más a menos pagado: { { itemID, bought, boughtUnits, sold, soldUnits, net } }
-function Sales.Bought(since)
-  local root = Sales.Root()
-  local by = {}
-  for _, c in pairs(ES.GoldBook and ES.GoldBook.Scoped and ES.GoldBook.Scoped(root and root.chars) or (root and root.chars) or {}) do
-    for _, lines in pairs(type(c) == "table" and type(c.days) == "table" and c.days or {}) do
-      for _, l in ipairs(type(lines) == "table" and lines or {}) do
-        if type(l) == "table" and type(l[1]) == "number" and l[1] >= since and type(l[3]) == "number"
-          and (l[2] == "buy" or l[2] == "sale") then
-          local units, unit, fee = tonumber(l[4]) or 0, tonumber(l[5]) or 0, tonumber(l[6]) or 0
-          local x = by[l[3]] or { itemID = l[3], bought = 0, boughtUnits = 0, sold = 0, soldUnits = 0 }
-          by[l[3]] = x
-          if l[2] == "buy" then
-            x.bought, x.boughtUnits = x.bought + units * unit, x.boughtUnits + units
-          else
-            x.sold, x.soldUnits = x.sold + units * unit - fee, x.soldUnits + units
-          end
-        end
-      end
-    end
-  end
-  Sales.EachOld(Sales.Day(since) or "", function(o)
-    if o.kind ~= "buy" and o.kind ~= "sale" then return end
-    local x = by[o.itemID] or { itemID = o.itemID, bought = 0, boughtUnits = 0, sold = 0, soldUnits = 0 }
-    by[o.itemID] = x
-    if o.kind == "buy" then x.bought, x.boughtUnits = x.bought + o.copper, x.boughtUnits + o.units
-    else x.sold, x.soldUnits = x.sold + o.copper - o.fee, x.soldUnits + o.units end
-  end)
-  local out = {}
-  for _, x in pairs(by) do
-    if x.boughtUnits > 0 then x.net = x.sold - x.bought out[#out + 1] = x end
-  end
-  table.sort(out, function(a, b) if a.bought ~= b.bought then return a.bought > b.bought end return a.itemID < b.itemID end)
-  return out
-end
--- Tu negocio en la subasta desde `since` (Mi oro): lo cobrado de las ventas (neto, como la web),
--- lo pagado en compras y qué parte de lo que pusiste se vendió:
--- { sold, soldUnits, bought, boughtUnits, expired, cancelled, sales, sellThrough (0..1 o nil) }
-function Sales.Business(since)
-  local root = Sales.Root()
-  local r = { sold = 0, soldUnits = 0, bought = 0, boughtUnits = 0, expired = 0, cancelled = 0, sales = 0 }
-  for _, c in pairs(ES.GoldBook and ES.GoldBook.Scoped and ES.GoldBook.Scoped(root and root.chars) or (root and root.chars) or {}) do
-    for _, lines in pairs(type(c) == "table" and type(c.days) == "table" and c.days or {}) do
-      for _, l in ipairs(type(lines) == "table" and lines or {}) do
-        if type(l) == "table" and type(l[1]) == "number" and l[1] >= since then
-          local units, unit, fee = tonumber(l[4]) or 0, tonumber(l[5]) or 0, tonumber(l[6]) or 0
-          if l[2] == "sale" then
-            r.sold, r.soldUnits, r.sales = r.sold + units * unit - fee, r.soldUnits + units, r.sales + 1
-          elseif l[2] == "buy" then
-            r.bought, r.boughtUnits = r.bought + units * unit, r.boughtUnits + units
-          elseif l[2] == "expire" then
-            r.expired = r.expired + units
-          elseif l[2] == "cancel" then
-            r.cancelled = r.cancelled + units
-          end
-        end
-      end
-    end
-  end
-  Sales.EachOld(Sales.Day(since) or "", function(o)
-    if o.kind == "sale" then r.sold, r.soldUnits, r.sales = r.sold + o.copper - o.fee, r.soldUnits + o.units, r.sales + o.lines
-    elseif o.kind == "buy" then r.bought, r.boughtUnits = r.bought + o.copper, r.boughtUnits + o.units
-    elseif o.kind == "expire" then r.expired = r.expired + o.units
-    elseif o.kind == "cancel" then r.cancelled = r.cancelled + o.units end
-  end)
-  local listed = r.soldUnits + r.expired + r.cancelled
-  r.sellThrough = listed > 0 and r.soldUnits / listed or nil
-  return r
-end
 ---------------------------------------------------------------------------
 -- Correo de la subasta
 ---------------------------------------------------------------------------
@@ -499,7 +435,10 @@ function Sales.OnTake(index)
   if invoiceType == "seller" and money > 0 and type(itemName) == "string" and bid > 0 then
     local itemID = ES.Ledger.ItemIDByName(itemName)
     local n = count and count > 0 and count or (itemID and ES.InvestMail and ES.InvestMail.FromHints(itemID, bid))
-    if itemID and n and once(index, count and count > 0 and count or 1) > 0 then line = Sales.Add(t, "sale", itemID, n, bid / n, cut) end
+    if itemID and n and once(index, count and count > 0 and count or 1) > 0 then
+      line = Sales.Add(t, "sale", itemID, n, bid / n, cut)
+      if ES.GoldBook and ES.GoldBook.MailSale then ES.GoldBook.MailSale(itemID, n, money) end
+    end
   elseif invoiceType == "buyer" then
     local itemID, n = Attachment(index)
     n = count and count > 0 and count or n
@@ -518,15 +457,160 @@ function Sales.OnTake(index)
   end
 end
 
+-- Una vez (root.doubles): las ventas y compras que se apuntaron dos veces antes de InvestMail.Once (0.80.9 y
+-- 0.80.10). Solo líneas iguales y del mismo segundo, y solo si el diario de oro demuestra que sobran (repaso
+-- del 28-12: nunca una de verdad):
+--   · venta: en esos minutos entró menos oro del que suman las ventas apuntadas, y hay cobros de ese importe,
+--     pero menos que líneas. Dos iguales cobradas de una vez cuadran con lo que entró y se quedan. Y desde
+--     entonces hasta hoy también falta oro: las que se vendieron a la vez y se cobraron más tarde se quedan;
+--   · compra: hay pagos de ese importe exacto, pero menos que compras de ese objeto apuntadas.
+-- Lo que no se puede demostrar no se toca. Lo quitado no se borra: queda aparte, en c.doubled
+local NEAR = 120 -- s: el cobro y su línea van casi a la vez
+-- El primero de `list` (por hora) desde `t`
+local function From(list, t, T)
+  local a, b = 1, #list + 1
+  while a < b do
+    local m = math.floor((a + b) / 2)
+    if T(list[m]) < t then a = m + 1 else b = m end
+  end
+  return a
+end
+local function LineT(l) return l[1] end
+local function MoveT(m) return m.t end
+function Sales.FixDoubles()
+  local root = Sales.Root()
+  if not root or root.doubles then return 0 end
+  root.doubles = 1
+  local book = ES.GoldBook and ES.GoldBook.Root()
+  local fixed = 0
+  for key, c in pairs(root.chars) do
+    local gold = book and book.chars[key]
+    local moves = type(gold) == "table" and type(gold.moves) == "table" and gold.moves
+    if moves and moves[1] and type(c.days) == "table" then
+      -- (en índices: quien vende mucho tiene miles de líneas iguales, y esto va al entrar al juego)
+      local sales, buys, pays, first = {}, {}, {}, moves[1].t -- (antes de `first`, los movimientos ya están sumados)
+      for _, lines in pairs(c.days) do
+        for _, l in ipairs(type(lines) == "table" and lines or {}) do
+          if l[2] == "sale" then sales[#sales + 1] = l
+          elseif l[2] == "buy" then
+            local k = l[3] .. "|" .. l[4] * l[5]
+            buys[k] = buys[k] or {}
+            table.insert(buys[k], l[1])
+          end
+        end
+      end
+      table.sort(sales, function(a, b) return a[1] < b[1] end)
+      for _, list in pairs(buys) do table.sort(list) end
+      for _, m in ipairs(moves) do
+        if m.c == "ah" and m.d < 0 then
+          pays[-m.d] = pays[-m.d] or {}
+          table.insert(pays[-m.d], m.t)
+        end
+      end
+      local gone, taken = {}, 0
+      local function Same(t) return t end
+      -- Lo que entró y lo vendido, desde cada uno hasta hoy
+      local cameTo, soldTo = { [#moves + 1] = 0 }, { [#sales + 1] = 0 }
+      for k = #moves, 1, -1 do
+        local m = moves[k]
+        cameTo[k] = cameTo[k + 1] + ((m.d > 0 and (m.c == "ah" or m.c == "mail" or m.c == "other")) and m.d or 0)
+      end
+      for k = #sales, 1, -1 do soldTo[k] = soldTo[k + 1] + sales[k][4] * sales[k][5] - sales[k][6] end
+      local function SaleTwice(l)
+        local net, gross = l[4] * l[5] - l[6], l[4] * l[5]
+        local came, paid, sold, same = 0, 0, 0, 0
+        for k = From(moves, l[1] - NEAR, MoveT), #moves do
+          local m = moves[k]
+          if m.t > l[1] + NEAR then break end
+          if m.d > 0 then
+            came = came + m.d
+            -- (con la venta vuelve su depósito)
+            if (m.c == "ah" or m.c == "mail") and m.d >= net - 1 and m.d <= net + gross * 0.5 then paid = paid + 1 end
+          end
+        end
+        for k = From(sales, l[1] - NEAR / 2, LineT), #sales do
+          local x = sales[k]
+          if x[1] > l[1] + NEAR / 2 then break end
+          if not gone[x] then
+            sold = sold + x[4] * x[5] - x[6]
+            if x[3] == l[3] and x[4] == l[4] and x[5] == l[5] and x[6] == l[6] then
+              same = same + 1
+              -- (otra igual de segundos antes: no se sabe cuál sobra)
+              if x[1] ~= l[1] and math.abs(x[1] - l[1]) <= 5 then return false end
+            end
+          end
+        end
+        if not (paid >= 1 and paid < same and came < sold - 1) then return false end
+        local all = soldTo[From(sales, l[1] - NEAR / 2, LineT)] - taken
+        if cameTo[From(moves, l[1] - NEAR, MoveT)] >= all - 1 then return false end
+        taken = taken + net
+        return true
+      end
+      local function BuyTwice(l)
+        local total, paid = l[4] * l[5], 0
+        if total <= 0 then return false end
+        for n = 1, 10 do -- (varias iguales pagadas de una vez)
+          local list = pays[n * total]
+          if list then paid = paid + n * (From(list, l[1] + NEAR, Same) - 1) end
+        end
+        local list = buys[l[3] .. "|" .. total]
+        local same = From(list, l[1] + 1, Same) - 1
+        if paid < 1 or paid >= same then return false end
+        table.remove(list, same)
+        return true
+      end
+      for _, lines in pairs(c.days) do
+        local seen = {}
+        for i = type(lines) == "table" and #lines or 0, 1, -1 do
+          local l = lines[i]
+          local k = (l[2] == "sale" or l[2] == "buy") and l[1] - NEAR >= first and table.concat(l, "|")
+          if k and seen[k] == nil then
+            seen[k] = true
+          elseif k and seen[k] and not (l[2] == "sale" and SaleTwice or BuyTwice)(l) then
+            seen[k] = false -- (las demás iguales, tampoco)
+          elseif k and seen[k] then
+            gone[l] = true
+            table.remove(lines, i)
+            c.doubled = type(c.doubled) == "table" and c.doubled or {}
+            c.doubled[#c.doubled + 1] = l
+            fixed = fixed + 1
+          end
+        end
+      end
+    end
+  end
+  return fixed
+end
+
 ---------------------------------------------------------------------------
 -- Anuncios
 ---------------------------------------------------------------------------
 local function OnPost(location, quantity, unit)
   if not (Sales.Enabled() and location and C_Item and C_Item.GetItemID) then return end
   local ok, itemID = pcall(C_Item.GetItemID, location)
-  if ok and itemID then Sales.Add(time(), "post", itemID, quantity, unit or 0) end
+  if not (ok and itemID) then return end
+  local line = Sales.Add(time(), "post", itemID, quantity, unit or 0)
+  if line then Sales.NoteLow(line[1], itemID) end
 end
 Sales.OnPost = OnPost
+
+-- El más barato de los demás al anunciar (gold-details, para la app): c.low[día] = { { t,
+-- objeto, precio por unidad (0: nadie más), de cuándo es ese precio } }. Aparte de las líneas, que la app lee
+-- con 6 campos justos. Sin precio conocido, nada
+function Sales.NoteLow(t, itemID)
+  local live = ES.Earn and ES.Earn.LiveFresh and ES.Earn.LiveFresh(itemID)
+  local low, at = live == false and 0 or live, t
+  if not low then
+    local scan = ES.CurrentScan and ES:CurrentScan()
+    local e = scan and type(scan.items) == "table" and scan.items[itemID]
+    low, at = e and e.minUnit, scan and scan.time
+  end
+  local c, day = Char(), Sales.Day(t)
+  if type(low) ~= "number" or type(at) ~= "number" or not (c and day and type(c.days[day]) == "table") then return end
+  c.low = type(c.low) == "table" and c.low or {}
+  c.low[day] = c.low[day] or {}
+  table.insert(c.low[day], { t, itemID, math.floor(low + 0.5), math.floor(at) })
+end
 
 ---------------------------------------------------------------------------
 -- Vendedor: con su ventana abierta, lo que cambia en las bolsas a la vez que tu dinero
@@ -709,7 +793,7 @@ function Sales.Install()
     f:RegisterEvent("PLAYER_ENTERING_WORLD")
     f:SetScript("OnEvent", function(_, event)
       if event == "PLAYER_ENTERING_WORLD" then
-        if not Sales.prunedOnce and ES.db then Sales.prunedOnce = true Sales.Prune() end
+        if not Sales.prunedOnce and ES.db then Sales.prunedOnce = true Sales.Prune() Sales.FixDoubles() end
       elseif event == "MERCHANT_SHOW" then Sales.MerchantShow()
       elseif event == "MERCHANT_CLOSED" then Sales.MerchantClosed()
       else Sales.MerchantBags() end

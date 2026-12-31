@@ -2246,25 +2246,9 @@ end)
 ---------------------------------------------------------------------------
 -- Con la fecha de verdad y el límite de %d del juego (openspec fix-invest-blank-tab)
 ---------------------------------------------------------------------------
--- El juego da error con %d a partir de 2^31; el Lua de las pruebas, no
-local function GameFormatLimit()
-  local format = string.format
-  string.format = function(f, ...)
-    local i, args = 0, { ... }
-    for spec in tostring(f):gsub("%%%%", ""):gmatch("%%[%-%+ #0-9%.]*(%a)") do
-      i = i + 1
-      local v = (spec == "d" or spec == "i") and tonumber(args[i])
-      if v and (v > 2147483647 or v < -2147483648) then
-        error("integer overflow attempting to store " .. format("%.0f", v), 2)
-      end
-    end
-    return format(f, ...)
-  end
-end
-
+-- (el límite del juego está en tests/wow.lua, para todas)
 test("la cartera se ve con movimientos de oro en varios personajes y la fecha de hoy", function()
   NOW = 1798450000 -- (28-12-2026: con el reloj de 1970 de las pruebas, la suma de dos fechas cabe)
-  GameFormatLimit()
   Boot("empty")
   Buy(SILK, 10, 5 * S)
   local chars = ES.GoldBook.Root().chars

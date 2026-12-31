@@ -310,6 +310,7 @@ function ES:SetAppPromoHidden(hidden)
   self:UpdateAppPromo()
   -- (y la línea de la app del panel de farmeo, FarmUI.ShowAppNudge)
   if self.FarmUI and self.FarmUI.RenderPanel then self.FarmUI.RenderPanel() end
+  if self.RenderGold then self:RenderGold() end -- (y la del pie de Mi oro)
 end
 
 ---------------------------------------------------------------------------

@@ -233,6 +233,17 @@ test("libro de ventas y registro al tope: Ganar dinero, Inversiones y anunciar s
     Open("money")
   end)
   Phase("abrir Inversiones con el libro al tope", function() Open("invest") end)
+  -- (gold-sales-card: Tus ventas lee el libro entero)
+  local world = CraftersJournalCommunity
+  CraftersJournalCommunity = { v = 1, farms = {}, cards = { sales = time() + 86400 } }
+  for _, c in pairs(ES.db.goldBook.chars) do c.days[ES.GoldBook.Day()] = { gold = 100000, inc = { ah = 5000 } } end
+  ES.db.goldWidgets, ES.db.goldAuto = nil, nil
+  Phase("abrir Mi oro con Tus ventas y el libro al tope", function() Open("gold") end)
+  expect(ES.goldPage.dash.sales and ES.goldPage.dash.sales:IsShown(), "Tus ventas no está a la vista")
+  ES.goldPage.goldRange = 365
+  Phase("Tus ventas de un año con el libro al tope", function() Frame("un año", function() ES:RenderGold() end) end)
+  Phase("volver a pintar Mi oro con Tus ventas", function() Frame("repintar", function() ES:RenderGold() end) end)
+  CraftersJournalCommunity = world
   Open("money")
   Phase("anunciar y cobrar 40 seguidos con el libro al tope", function()
     for k = 1, 40 do

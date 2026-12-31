@@ -57,12 +57,12 @@ Earn.POOR_GOLD = 1000000 -- (con menos de 100g encima, botones 1 · 5 · 10 · 2
 -- se calcula que tienes anunciado (n). El addon es igual para todos: si la nota está, se usa; si no, nada cambia.
 -- hot / cold (Services smart-earn-sales): sin dato tuyo, en tu subasta la comunidad lo vende casi todo / casi nada
 local HINT_CODES = { sells = true, slow = true, stuck = true, loss = true, ok = true, hot = true, cold = true }
--- Apagadas en esta versión (openspec release-without-gold-tab): son de la parte de miembros, sin publicar.
--- Aunque la app las escriba, Ganar dinero no las lee. Lo anunciado sale de tu libro de ventas (Sales.Listed)
-Earn.SALES_NOTES = false
+-- Solo se leen si la app enciende también la tarjeta «Con Ganar dinero» (cards.earn; openspec earn-member-card)
+function Earn.SalesOn() return Earn.SALES_NOTES == true or ES.AppCard("earn") end -- (SALES_NOTES: solo en las pruebas)
+Earn.COMMUNITY_NOTES = false -- (hot y cold, apagadas hasta que Bruno decida: 24-12; las de tus ventas, no)
 Earn.HINT_MAX_DAYS = 3 -- (una nota de hace más de 3 días ya no dice nada de hoy)
 function Earn.SalesHint(itemID)
-  if not Earn.SALES_NOTES then return nil end
+  if not Earn.SalesOn() then return nil end
   local c = _G.CraftersJournalCommunity
   local earn = type(c) == "table" and c.earn
   if type(earn) ~= "table" or type(earn.items) ~= "table" or type(earn.day) ~= "string" then return nil end
@@ -75,6 +75,7 @@ function Earn.SalesHint(itemID)
   if type(h) ~= "table" then return nil end
   local w, p, n = tonumber(h.w), tonumber(h.p) or 0, tonumber(h.n) or 0
   if not w or w < 0.3 or w > 1.5 or not HINT_CODES[h.s] then return nil end
+  if (h.s == "hot" or h.s == "cold") and not Earn.COMMUNITY_NOTES then return nil end
   local k, c = tonumber(h.k), tonumber(h.c) -- (opcionales: vendidas y cerradas en 14 días)
   if not (k and c and c > 0 and k >= 0 and k <= c) then k, c = nil, nil end
   return { w = w, p = math.max(0, math.floor(p)), s = h.s, n = math.max(0, math.floor(n)),
@@ -89,10 +90,45 @@ function Earn.IsSmart(idea)
   return h.s ~= "ok" or h.w ~= 1 or idea.realPrice ~= nil
 end
 
+-- Lo que se ajusta de verdad: { recipes = cuántas de las que sabes cambian por tus ventas, list = { { id, up } } }, o nil
+-- si la app no lo enciende
+local tuned = {}
+function Earn.SalesTuned()
+  if not Earn.SalesOn() then return nil end
+  local c = _G.CraftersJournalCommunity
+  local earn, now, char = type(c) == "table" and c.earn, time(), ES:CharKey()
+  if tuned.res and tuned.earn == earn and tuned.char == char and now - tuned.at < 60 then return tuned.res end
+  local list = {}
+  for id in pairs(type(earn) == "table" and type(earn.items) == "table" and earn.items or {}) do
+    local h = Earn.SalesHint(id)
+    if h and (h.s ~= "ok" or h.w ~= 1) then
+      for _, r in ipairs(ES.Invest.Recipes(id)) do
+        if Earn.ProfOn(r.key) and ES:IsRecipeKnown(r.spell) then
+          list[#list + 1] = { id = id, up = h.w >= 1 and h.s ~= "loss" and h.s ~= "stuck" }
+          break
+        end
+      end
+    end
+  end
+  table.sort(list, function(a, b)
+    if a.up ~= b.up then return a.up end
+    return a.id < b.id
+  end)
+  local res = { recipes = #list, list = list }
+  tuned = { res = res, earn = earn, char = char, at = now }
+  return res
+end
+function Earn.TunedText()
+  local t = Earn.SalesTuned()
+  if not t then return nil end
+  if t.recipes == 0 then return L["Se ajustará a tus ventas cuando vendas más de lo que fabricas."], false end
+  return t.recipes > 1 and string.format(L["Tus ventas ajustan %d recetas"], t.recipes) or L["Tus ventas ajustan 1 receta"], true
+end
+
 -- Cuándo se te vende más (nota de la app, add-sales-ledger-web D17): día (0 = lunes … 6) y
 -- hora de inicio de las 3 horas con más ventas, en hora de los reinos. nil sin nota fresca.
 function Earn.SalesWhen()
-  if not Earn.SALES_NOTES then return nil end
+  if not Earn.SalesOn() then return nil end
   local c = _G.CraftersJournalCommunity
   local earn = type(c) == "table" and c.earn
   if type(earn) ~= "table" or type(earn.when) ~= "table" or type(earn.day) ~= "string" then return nil end
@@ -723,7 +759,10 @@ end
 
 -- Receta con estación que Ganar dinero sí propone: sabida y de objeto azul o épico, o
 -- sabida y de una estación de campamento que se puede tener (se cuenta su coste)
+-- Con enfriamiento, también en un sitio fijo, la sepas o no: Mooncloth pide un Moonwell, pero es un viaje cada
+-- varios días y no un lote (openspec earn-mooncloth-moonwell). La fila lo dice (ES.UI.EarnPlaceTag)
 local function KeepStation(r, id)
+  if ES.Planner.Cooldown(r, id) then return true end
   if not ES:IsRecipeKnown(id) then return false end
   return (r.oq or 1) >= 3 or Earn.StationItem(r, id) ~= nil
 end
@@ -1203,6 +1242,39 @@ function Earn.BatchDay(day)
   return type(d) == "table" and d or nil
 end
 
+-- La racha (openspec earn-streak): días seguidos con un lote terminado, con cualquier personaje. Hoy aún no cuenta en
+-- contra, y un día sin nada rentable que proponer (streakOff) ni suma ni la rompe.
+-- { days, today (¿hoy ya?), total (lotes), filled (0..5, los segmentos) }
+Earn.STREAK = 5
+function Earn.Streak()
+  local done, total = {}, 0
+  for _, c in pairs(type(ES.db.characters) == "table" and ES.db.characters or {}) do
+    for day, d in pairs(type(c) == "table" and type(c.batchHistory) == "table" and c.batchHistory or {}) do
+      local n = type(d) == "table" and tonumber(d.batches) or 0
+      if n > 0 then done[day], total = true, total + n end
+    end
+  end
+  local off = type(ES.db.streakOff) == "table" and ES.db.streakOff or {}
+  local today = Earn.Day(time())
+  local n, day = done[today] and 1 or 0, today
+  while true do
+    day = ES.GoldBook.AddDays(day, -1)
+    if day and done[day] then n = n + 1 elseif not (day and off[day]) then break end
+  end
+  return { days = n, today = done[today] or false, total = total, filled = n > 0 and (n - 1) % Earn.STREAK + 1 or 0 }
+end
+
+-- Con precios de hoy, ¿había hoy algún lote que hacer? Si en algún momento lo hubo, el día cuenta
+function Earn.StreakNote(res, any)
+  local today = Earn.Day(time())
+  if not res.scanTime or Earn.Day(res.scanTime) ~= today or #res.profs == 0 or res.known == 0 then return end
+  local off = type(ES.db.streakOff) == "table" and ES.db.streakOff or {}
+  if off[today] == nil or any then off[today] = not any end
+  local old = ES.GoldBook.AddDays(today, -400)
+  for d in pairs(off) do if type(d) ~= "string" or d < old then off[d] = nil end end
+  ES.db.streakOff = off
+end
+
 -- Fabricaciones que quedan de una línea
 function Earn.BatchLeft(line)
   return math.max(0, (line.crafts or 0) - (line.done or 0))
@@ -1242,25 +1314,30 @@ function Earn.NoteStations()
 end
 
 -- Compras de un material con el lote en marcha (link-batch-invest): las `n` de una compra de hora `t`
--- cuentan para el lote hasta lo que pide en total. Devuelve las que sobran: solo esas pueden ser una
--- inversión (Invest.AutoBuy). Lo comprado antes de empezarlo no es suyo (con margen: la hora sale de
+-- cuentan para el lote hasta lo que falta por fabricar (invest-auto-buys: con todo fabricado se las seguía
+-- quedando). Devuelve las que sobran: solo esas pueden ser una inversión (Invest.AutoBuy).
+-- batch.bought: las que tenías compradas para él tras la última compra; batch.spent: las gastadas hasta entonces. Lo comprado antes de empezarlo no es suyo (con margen: la hora sale de
 -- los días que le quedan al correo)
 Earn.RESERVE_SLACK = 600
 function Earn.BatchReserve(itemID, n, t)
   local batch = Earn.ActiveBatch()
   if not batch or type(n) ~= "number" or (t and t < batch.started - Earn.RESERVE_SLACK) then return n end
-  local need, station = 0, 0
+  local need, spent, station = 0, 0, 0
   for _, line in ipairs(batch.lines) do
     for _, b in ipairs(line.buy) do
-      if type(b) == "table" and b.itemID == itemID then need = need + (tonumber(b.per) or 0) * (tonumber(line.crafts) or 0) end
+      if type(b) == "table" and b.itemID == itemID then
+        need = need + (tonumber(b.per) or 0) * Earn.BatchLeft(line)
+        spent = spent + (tonumber(b.per) or 0) * (tonumber(line.done) or 0)
+      end
     end
-    if type(line.station) == "table" and line.station.itemID == itemID then station = 1 end
+    if type(line.station) == "table" and line.station.itemID == itemID and Earn.BatchLeft(line) > 0 then station = 1 end
   end
   need = math.ceil(need - 0.001) + station
   if type(batch.bought) ~= "table" then batch.bought = {} end
-  local had = tonumber(batch.bought[itemID]) or 0
-  local take = math.max(0, math.min(n, need - had))
-  if take > 0 then batch.bought[itemID] = had + take end
+  if type(batch.spent) ~= "table" then batch.spent = {} end
+  local had = math.max(0, (tonumber(batch.bought[itemID]) or 0) - math.max(0, spent - (tonumber(batch.spent[itemID]) or 0)))
+  local take = math.max(0, math.min(n, math.ceil(need - had - 0.001)))
+  if take > 0 then batch.bought[itemID], batch.spent[itemID] = had + take, spent end
   return n - take
 end
 
@@ -1279,6 +1356,12 @@ function Earn.BatchUnitCost(line)
   return math.max(0, cost) / math.max(1, tonumber(line.qty) or 1)
 end
 
+-- El beneficio previsto de cada unidad de una línea del lote, al empezarlo. nil sin saberlo
+function Earn.BatchUnitPlan(line)
+  local profit, units = tonumber(line.profit), (tonumber(line.crafts) or 0) * math.max(1, tonumber(line.qty) or 1)
+  return profit and units > 0 and profit / units or nil
+end
+
 -- Una fabricación con éxito de una receta (UNIT_SPELLCAST_SUCCEEDED del jugador,
 -- ProfessionUI.lua): suma a su línea del lote, hasta sus fabricaciones. true si contó
 function Earn.BatchCrafted(spellID)
@@ -1287,7 +1370,7 @@ function Earn.BatchCrafted(spellID)
   for _, line in ipairs(batch.lines) do
     if line.recipeID == spellID and (line.done or 0) < (line.crafts or 0) then
       line.done = (line.done or 0) + 1
-      Earn.TallyMade(line.itemID, tonumber(line.qty) or 1, nil, Earn.BatchUnitCost(line))
+      Earn.TallyMade(line.itemID, tonumber(line.qty) or 1, nil, Earn.BatchUnitCost(line), Earn.BatchUnitPlan(line), batch.started)
       -- (el producto llega a las bolsas después del hechizo: el fin, con BAG_UPDATE_DELAYED)
       Earn.BatchChanged()
       return true
@@ -1301,10 +1384,15 @@ end
 -- coleccionar»). Solo lo fabricado con un lote (Earn.BatchCrafted) y vendido de verdad (libro de
 -- ventas): cada fabricación del lote suma sus unidades al bote del objeto; cada venta saca del bote
 -- hasta lo que haya y apunta su parte de lo cobrado. Si te dice 5 y haces 20, cuentan 5. Por cuenta:
---   CraftersJournalDB.earnTally = { v = 1, pool = { [itemID] = { { t, n, coste por unidad } } },
---     items = { [itemID] = { u, g, c, nc, last, nm } }, months = { ["AAAA-MM"] = { u, g, c } } }
--- g: lo cobrado; c: lo que costaron los materiales de esas unidades (link-batch-invest); nc: unidades sin
--- coste apuntado (lotes de antes). Lo que se enseña es g - c
+--   CraftersJournalDB.earnTally = { v = 1,
+--     pool = { [itemID] = { { t, n, coste por unidad, p = previsto por unidad, d = depósitos perdidos, k = última
+--       vez que volvió de la AH, r = subasta (ES:RealmKey), l = lote } } },
+--     items = { [itemID] = { u, g, c, nc, last, nm, d, p, pg, np } }, months = { ["AAAA-MM"] = { u, g, c, it } },
+--     lots = { [empezado] = { t, r, n, u, g, c, p, sp, x, w, d, it = { [itemID] = { n, u, ... } } } } }
+-- Una sola definición de beneficio, la de Inversiones (openspec link-earn-gold): g - c. g: lo cobrado menos la
+-- comisión; c: los materiales de esas unidades y los depósitos que perdieron antes de venderse (d, aparte para
+-- decirlo). nc: unidades sin coste apuntado (lotes de antes). p: lo previsto de lo vendido, pg: lo ganado de esas
+-- mismas, np: vendidas sin previsto apuntado
 ---------------------------------------------------------------------------
 Earn.TALLY_POOL_DAYS = 30
 Earn.TALLY_MAX_ITEMS = 5000 -- (más que recetas hay: que no se pierda ninguno, gold-history-forever)
@@ -1321,10 +1409,22 @@ function Earn.Tally()
     t = { v = 1, pool = {}, items = {}, months = {} }
     db.earnTally = t
   end
-  for _, k in ipairs({ "pool", "items", "months" }) do
+  for _, k in ipairs({ "pool", "items", "months", "lots" }) do
     if type(t[k]) ~= "table" then t[k] = {} end
   end
   return t
+end
+
+local function Finite(x) return type(x) == "number" and x > -1e12 and x < 1e12 end
+-- Tu subasta de ahora, o nil si aún no se sabe
+local function Here()
+  local key = ES.RealmKey and ES:RealmKey()
+  if type(key) ~= "string" or key == "" or (ES.Keys and ES.Keys.IsPending and ES.Keys.IsPending(key)) then return nil end
+  return key
+end
+-- ¿Puede ser de estas unidades algo que pasó a la hora `when`? De la misma subasta, y ya fabricadas
+local function FromPool(e, when, here)
+  return (not e.r or not here or e.r == here) and e[1] <= when + Earn.RESERVE_SLACK
 end
 
 -- Quita del bote lo de más de TALLY_POOL_DAYS y lo que no tiene la forma
@@ -1336,8 +1436,10 @@ function Earn.TallyPrune(now)
     local keep = {}
     if type(id) == "number" and type(list) == "table" then
       for _, e in ipairs(list) do
-        if type(e) == "table" and type(e[1]) == "number" and e[1] >= cutoff and Positive(e[2]) then
+        if type(e) == "table" and type(e[1]) == "number" and Positive(e[2]) and math.max(e[1], tonumber(e.k) or 0) >= cutoff then
           if e[3] ~= 0 and not Positive(e[3]) then e[3] = nil end
+          if not Finite(e.p) then e.p = nil end
+          if not Positive(e.d) then e.d = nil end
           keep[#keep + 1] = e
         end
       end
@@ -1352,14 +1454,154 @@ function Earn.TallyPrune(now)
   end
 end
 
--- Una fabricación del lote: `n` unidades de `itemID` al bote (cost: los materiales de cada una, o nil)
-function Earn.TallyMade(itemID, n, when, cost)
+-- El lote que empezó en `started`: el total y lo de un objeto, para apuntar en los dos (new: los crea). Se guardan
+-- completos y no se borran: los lee la app
+local LOT_KEYS = { "n", "u", "g", "c", "p", "sp", "x", "w", "d" }
+local function LotForm(x)
+  for _, k in ipairs(LOT_KEYS) do if not Finite(x[k]) then x[k] = 0 end end
+  return x
+end
+local function Lot(t, started, itemID, new)
+  if type(started) ~= "number" then return nil end
+  local lot = t.lots[started]
+  if type(lot) ~= "table" then
+    if not new then return nil end
+    lot = { t = started, r = Here() }
+    t.lots[started] = lot
+  end
+  LotForm(lot)
+  if type(lot.it) ~= "table" then lot.it = {} end
+  if itemID and type(lot.it[itemID]) ~= "table" then lot.it[itemID] = {} end
+  return lot, itemID and LotForm(lot.it[itemID])
+end
+local function AddLot(t, started, itemID, add, new)
+  local lot, item = Lot(t, started, itemID, new)
+  if not lot then return end
+  for k, v in pairs(add) do lot[k], item[k] = lot[k] + v, item[k] + v end
+end
+-- Cómo va un lote (los campos, en openspec link-earn-gold), o nil
+function Earn.LotResult(started)
+  local t = Earn.Tally()
+  return t and Lot(t, started) or nil
+end
+
+-- Los últimos `n` lotes con algo vendido o por vender, del más viejo al más nuevo (openspec earn-lot-chart): { { t, u,
+-- gain, plan, left, leftPlan } }. gain: lo ganado con las `u` vendidas; plan: lo previsto de esas mismas; left y leftPlan:
+-- las que siguen por vender (en el bote) y lo previsto de ellas. Así un lote a medio vender no parece malo
+function Earn.LotHistory(n, now)
+  local t = Earn.Tally()
+  if not t then return {} end
+  Earn.TallyPrune(now)
+  local left, plan = {}, {}
+  for _, list in pairs(t.pool) do
+    for _, e in ipairs(list) do
+      if e.l then left[e.l], plan[e.l] = (left[e.l] or 0) + e[2], (plan[e.l] or 0) + (e.p or 0) * e[2] end
+    end
+  end
+  local ids, out = {}, {}
+  for id, lot in pairs(t.lots) do
+    if type(id) == "number" and type(lot) == "table" and (Positive(lot.u) or (left[id] or 0) >= 1) then ids[#ids + 1] = id end
+  end
+  table.sort(ids)
+  for k = math.max(1, #ids - n + 1), #ids do
+    local id = ids[k]
+    local lot = Lot(t, id)
+    out[#out + 1] = { t = id, u = lot.u, gain = lot.g - lot.c, plan = lot.sp, left = left[id] or 0, leftPlan = plan[id] or 0 }
+  end
+  return out
+end
+
+-- Una fabricación del lote: `n` unidades de `itemID` al bote (cost: los materiales de cada una, o nil; plan: el
+-- beneficio previsto de cada una, o nil; lot: cuándo empezó el lote)
+function Earn.TallyMade(itemID, n, when, cost, plan, lot)
   if type(itemID) ~= "number" or not Positive(n) then return end
   local t = Earn.Tally()
   if not t then return end
   local list = type(t.pool[itemID]) == "table" and t.pool[itemID] or {}
   t.pool[itemID] = list
-  list[#list + 1] = { math.floor(when or time()), n, cost }
+  list[#list + 1] = { math.floor(when or time()), n, cost, p = plan, r = Here(), l = lot }
+  AddLot(t, lot, itemID, { n = n, p = (plan or 0) * n }, true)
+end
+
+-- De `units` unidades de un objeto que pasan por la AH o el vendedor a la hora `when`, cuántas son de un lote
+function Earn.TallyPeek(itemID, units, when)
+  local t = ES.Sales and ES.Sales.Enabled() and Earn.Tally()
+  local n, here = 0, Here()
+  when = when or time()
+  for _, e in ipairs(t and type(t.pool[itemID]) == "table" and t.pool[itemID] or {}) do
+    if type(e) == "table" and type(e[1]) == "number" and Positive(e[2]) and FromPool(e, when, here) then n = n + e[2] end
+  end
+  return math.min(units or 0, n)
+end
+
+-- Caducadas o retiradas (Sales.Add): las del lote siguen por vender, con el depósito que se perdió. deposit: el de
+-- cada unidad
+function Earn.TallyBack(when, kind, itemID, units, deposit)
+  local t = Earn.Tally()
+  if not t or type(t.pool[itemID]) ~= "table" or not Positive(units) then return 0 end
+  when = math.floor(tonumber(when) or time())
+  Earn.TallyPrune(when)
+  local left, here = units, Here()
+  for _, e in ipairs(t.pool[itemID] or {}) do
+    if left <= 0 then break end
+    if FromPool(e, when, here) then
+      local n = math.min(left, e[2])
+      left = left - n
+      e.k = math.max(tonumber(e.k) or 0, when)
+      local lost = Positive(deposit) and deposit * n or 0
+      if lost > 0 then e.d = (e.d or 0) + lost end
+      AddLot(t, e.l, itemID, { [kind == "expire" and "x" or "w"] = n, d = lost })
+    end
+  end
+  return units - left
+end
+
+-- Lo que apuntas en Inversiones con «Fabricar» se sigue allí: sale del lote, lo último primero (nada dos veces)
+function Earn.TallyRelease(itemID, units)
+  local t = Earn.Tally()
+  local list = t and t.pool[itemID]
+  if type(list) ~= "table" or not Positive(units) then return end
+  for i = #list, 1, -1 do
+    local e = list[i]
+    if units <= 1e-6 then break end
+    if type(e) == "table" and Positive(e[2]) then
+      local n = math.min(units, e[2])
+      AddLot(t, e.l, itemID, { n = -n, p = -(e.p or 0) * n })
+      if e.d then e.d = e.d * (e[2] - n) / e[2] end
+      e[2], units = e[2] - n, units - n
+      if e[2] <= 1e-6 then table.remove(list, i) end
+    end
+  end
+  if not list[1] then t.pool[itemID] = nil end
+end
+
+-- Que se note al recoger del correo ventas de un lote (openspec batch-sold-notice; Bruno 28-12: «no ha sucedido
+-- nada»): una línea por recogida, SOLD_WAIT s después del último correo, con lo ganado y lo previsto
+Earn.SOLD_WAIT = 3
+local sold
+function Earn.SoldNotice()
+  local s = sold
+  sold = nil
+  if not s then return end
+  local id = s.order[1]
+  local what = string.format("%d× %s", math.floor(s.units[id] + 0.5), (ES.UI.ItemLabel(id, (ES:GetItemData(id)) or ("#" .. id))))
+  if #s.order > 1 then what = what .. " " .. string.format(L["y %d más"], #s.order - 1) end
+  local gain = ES.UI.Signed(-math.floor(s.profit + 0.5))
+  local text = s.planned and string.format(L["Vendido de tu lote: %s. Beneficio: %s (previsto %s)."], what, gain, ES.UI.Signed(-math.floor(s.plan + 0.5)))
+    or string.format(L["Vendido de tu lote: %s. Beneficio: %s."], what, gain)
+  if UIErrorsFrame and UIErrorsFrame.AddMessage then UIErrorsFrame:AddMessage(text, 1, 0.82, 0) end
+  ES:Print(text)
+end
+local function AddSold(itemID, units, profit, plan)
+  if not (C_Timer and C_Timer.After) then return end
+  local s = sold or { order = {}, units = {}, profit = 0, plan = 0, planned = true }
+  sold = s
+  if not s.units[itemID] then s.order[#s.order + 1], s.units[itemID] = itemID, 0 end
+  s.units[itemID], s.profit = s.units[itemID] + units, s.profit + profit
+  if plan then s.plan = s.plan + plan else s.planned = false end
+  s.turn = (s.turn or 0) + 1
+  local turn = s.turn
+  C_Timer.After(Earn.SOLD_WAIT, function() if sold == s and s.turn == turn then Earn.SoldNotice() end end)
 end
 
 -- Una venta del libro de ventas (Sales.Add): saca del bote, del más viejo, y apunta lo que da.
@@ -1372,17 +1614,27 @@ function Earn.TallySold(when, kind, itemID, units, unit, fee)
   when = math.floor(tonumber(when) or time())
   Earn.TallyPrune(when)
   list = t.pool[itemID]
-  local want, got, cost, unknown = units, 0, 0, 0
-  while list and list[1] and want > 1e-6 do
-    local e = list[1]
-    local take = math.min(want, e[2])
-    e[2], want, got = e[2] - take, want - take, got + take
-    if e[3] then cost = cost + e[3] * take else unknown = unknown + take end
-    if e[2] <= 1e-6 then table.remove(list, 1) end
+  local want, got, cost, unknown, lost, plan, planned = units, 0, 0, 0, 0, 0, 0
+  local net = math.max(0, units * (tonumber(unit) or 0) - (tonumber(fee) or 0))
+  local here, i = Here(), 1
+  while list and list[i] and want > 1e-6 do
+    local e = list[i]
+    if not FromPool(e, when, here) then
+      i = i + 1
+    else
+      local take = math.min(want, e[2])
+      local dep = e.d and e.d * take / e[2] or 0
+      if e.d then e.d = e.d - dep end
+      e[2], want, got = e[2] - take, want - take, got + take
+      cost, lost = cost + (e[3] or 0) * take + dep, lost + dep
+      if not e[3] then unknown = unknown + take end
+      if e.p then plan, planned = plan + e.p * take, planned + take end
+      AddLot(t, e.l, itemID, { u = take, g = net * take / units, c = (e[3] or 0) * take + dep, sp = (e.p or 0) * take })
+      if e[2] <= 1e-6 then table.remove(list, i) end
+    end
   end
   if list and not list[1] then t.pool[itemID] = nil end
   if got <= 0 then return 0 end
-  local net = math.max(0, units * (tonumber(unit) or 0) - (tonumber(fee) or 0))
   local gold = math.floor(net * got / units + 0.5)
   local item = type(t.items[itemID]) == "table" and t.items[itemID] or { u = 0, g = 0 }
   -- (lo guardado antes de apuntar los materiales: todas sin coste)
@@ -1390,7 +1642,14 @@ function Earn.TallySold(when, kind, itemID, units, unit, fee)
   t.items[itemID] = item
   cost = math.floor(cost + 0.5)
   item.u, item.g, item.last = item.u + got, item.g + gold, when
+  -- (lo de antes de apuntar lo previsto: no se compara)
+  if not Finite(item.np) then item.np, item.p, item.pg = item.u - got, 0, 0 end
+  item.np = item.np + got - planned
+  item.p, item.pg = (tonumber(item.p) or 0) + plan, (tonumber(item.pg) or 0) + (gold - cost) * planned / got
+  item.d = (tonumber(item.d) or 0) + lost
   item.c, item.nc = item.c + cost, (tonumber(item.nc) or 0) + unknown
+  -- (sin el coste apuntado no se sabe el beneficio: no se dice)
+  if kind == "sale" and unknown == 0 then AddSold(itemID, got, gold - cost, planned >= got - 1e-6 and plan or nil) end
   local name = ES.GetItemData and ES:GetItemData(itemID)
   if type(name) == "string" and name ~= "" then item.nm = name:sub(1, 60) end
   local fmt = date or (os and os.date)
@@ -1413,23 +1672,44 @@ function Earn.TallySold(when, kind, itemID, units, unit, fee)
   return got
 end
 
--- Para pintarlo: { total, units, month, monthUnits, noCost, items = { { itemID, u, g, last, nm } } de más a
--- menos }, o nil sin nada vendido. total, month y g: lo cobrado menos los materiales (puede ser negativo);
--- noCost: unidades sin el coste apuntado
+-- Para pintarlo: { total, units, month, monthUnits, noCost, plan, noPlan, left, leftPlan, items = { { itemID, u, g, last,
+-- nm, got, cost, lost, plan, planReal, noPlan, left, leftPlan, leftLost } } de más a menos; lo que aún no ha vendido
+-- ninguna, al final }, o nil sin nada vendido ni por vender. total, month y g: el beneficio (puede ser negativo);
+-- noCost y noPlan: unidades sin el coste o sin lo previsto; left: por vender, y leftPlan lo que se espera de ellas
 function Earn.TallySummary(now)
   local t = Earn.Tally()
   if not t then return nil end
   Earn.TallyPrune(now)
-  local out = { total = 0, units = 0, month = 0, monthUnits = 0, noCost = 0, items = {} }
+  local out = { total = 0, units = 0, month = 0, monthUnits = 0, noCost = 0, plan = 0, noPlan = 0, left = 0, leftPlan = 0, items = {} }
+  local byID = {}
   for id, e in pairs(t.items) do
     local cost = tonumber(e.c)
     local net = e.g - (cost or 0)
-    out.items[#out.items + 1] = { itemID = id, u = e.u, g = net, last = e.last, nm = e.nm }
+    local x = { itemID = id, u = e.u, g = net, last = e.last, nm = e.nm, got = e.g, cost = (cost or 0) - (tonumber(e.d) or 0),
+      lost = tonumber(e.d) or 0, plan = tonumber(e.p) or 0, planReal = tonumber(e.pg) or 0, noPlan = tonumber(e.np) or e.u,
+      left = 0, leftPlan = 0, leftLost = 0 }
+    out.items[#out.items + 1], byID[id] = x, x
+    out.plan, out.noPlan = out.plan + x.plan, out.noPlan + x.noPlan
     out.total, out.units = out.total + net, out.units + e.u
     out.noCost = out.noCost + (cost and (tonumber(e.nc) or 0) or e.u)
   end
+  for id, list in pairs(t.pool) do
+    local x = byID[id]
+    if not x then
+      x = { itemID = id, u = 0, g = 0, got = 0, cost = 0, lost = 0, plan = 0, planReal = 0, noPlan = 0, left = 0, leftPlan = 0, leftLost = 0 }
+      out.items[#out.items + 1] = x
+    end
+    for _, e in ipairs(list) do
+      x.left, x.leftPlan, x.leftLost = x.left + e[2], x.leftPlan + (e.p or 0) * e[2] - (e.d or 0), x.leftLost + (e.d or 0)
+    end
+    out.left, out.leftPlan = out.left + x.left, out.leftPlan + x.leftPlan
+  end
   if not out.items[1] then return nil end
-  table.sort(out.items, function(a, b) if a.g ~= b.g then return a.g > b.g end return a.itemID < b.itemID end)
+  table.sort(out.items, function(a, b)
+    if (a.u > 0) ~= (b.u > 0) then return a.u > 0 end
+    if a.g ~= b.g then return a.g > b.g end
+    return a.itemID < b.itemID
+  end)
   local fmt = date or (os and os.date)
   local m = fmt and t.months[fmt("%Y-%m", now or time())]
   if type(m) == "table" then out.month, out.monthUnits = (m.g or 0) - (tonumber(m.c) or 0), m.u or 0 end
@@ -2257,6 +2537,60 @@ function Earn:Cooldowns()
     if a.unknown ~= b.unknown then return not a.unknown end
     if a.left ~= b.left then return a.left < b.left end
     return (a.recipe.name or "") < (b.recipe.name or "")
+  end)
+  return list
+end
+
+-- Enfriamientos para mirarlos de un vistazo (Mi oro): los que comparten enfriamiento, en una sola fila, y con
+-- `account` también los de tus otros personajes (lo último que se leyó de cada uno). { { id, recipe, ids, left
+-- (segundos; 0: listo; nil: no se sabe), who, class (de otro personaje), key (de qué personaje y qué
+-- enfriamiento: no cambia al aprender otra receta que lo comparte) } }, los listos primero
+function Earn.CooldownBoard(account)
+  local list, now = {}, time()
+  local function Add(rows, id, r, left, guid)
+    local group = ES.Planner.CooldownGroup(r, id) or id
+    local x = rows[group]
+    if not x then
+      x = { id = id, recipe = r, ids = {}, left = left, key = tostring(guid) .. "|" .. tostring(group) }
+      rows[group] = x
+      list[#list + 1] = x
+    end
+    x.ids[#x.ids + 1] = id
+    if left and left > (x.left or -1) then x.left = left end
+    if id < x.id then x.id, x.recipe = id, r end -- (siempre la misma da nombre a la fila: Arcanite)
+  end
+  local mine, me = {}, UnitGUID and UnitGUID("player")
+  for _, p in ipairs(ES.PROFESSIONS or {}) do
+    for id, r in pairs(KnownCooldowns(p.key)) do Add(mine, id, r, Earn.CooldownLeft(id), me) end
+  end
+  if account then
+    local who = {} -- [GUID] = lo apuntado del personaje (nombre y clase) en el diario de oro
+    for key, c in pairs(ES.db.goldBook and ES.db.goldBook.chars or {}) do
+      if type(key) == "string" and type(c) == "table" then who[key:match("^[^-]+%-(.+)$") or key] = c end
+    end
+    for guid, c in pairs(type(ES.db.characters) == "table" and ES.db.characters or {}) do
+      local saved = c ~= ES.charData and type(c) == "table" and type(c.cdReady) == "table" and c.cdReady
+      local info = saved and who[guid]
+      if info and info.name then
+        local rows, first = {}, #list + 1
+        for id, ready in pairs(saved) do
+          for _, p in ipairs(ES.PROFESSIONS or {}) do
+            local r = ES.Data[p.key] and ES.Data[p.key].recipes and ES.Data[p.key].recipes[id]
+            if r and type(ready) == "number" and ready - now <= MAX_COOLDOWN and ES.Planner.Cooldown(r, id) then
+              Add(rows, id, r, math.max(0, ready - now), guid)
+              break
+            end
+          end
+        end
+        for i = first, #list do list[i].who, list[i].class = info.name, info.class end
+      end
+    end
+  end
+  table.sort(list, function(a, b)
+    if (a.left == nil) ~= (b.left == nil) then return a.left ~= nil end
+    if a.left ~= b.left then return a.left < b.left end
+    if (a.who or "") ~= (b.who or "") then return (a.who or "") < (b.who or "") end
+    return a.id < b.id
   end)
   return list
 end

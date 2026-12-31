@@ -411,11 +411,13 @@ function GoldBook.Record(baseline)
       local cat = GoldBook.Category(delta)
       local mail = (cat == "mail" or cat == "ah") and GoldBook.MatchMail(delta) or nil
       if mail then cat = mail.cat end
+      local sales = GoldBook.TakeMailSales(delta)
+      if sales then cat = "ah" end
       local side = delta > 0 and "inc" or "out"
       day[side] = type(day[side]) == "table" and day[side] or {}
       day[side][cat] = (day[side][cat] or 0) + math.abs(delta)
       local person = (mail and mail.p) or (action and action.cat == cat and action.p) or (cat == "trade" and GoldBook.tradeWith) or nil
-      GoldBook.AddMove(c, delta, cat, m, person)
+      GoldBook.AddMove(c, delta, cat, m, person, sales)
       -- (la acción solo vale para el primer cambio que es suyo: lo que entra justo tras reparar no la gasta)
       if action and action.cat == cat then action = nil end
     end
@@ -445,7 +447,8 @@ local function Zone()
 end
 GoldBook.Zone = Zone
 
-function GoldBook.AddMove(c, delta, cat, gold, person)
+-- sales: las ventas del correo que trae (GoldBook.TakeMailSales)
+function GoldBook.AddMove(c, delta, cat, gold, person, sales)
   if type(c.moves) ~= "table" then c.moves = {} end
   local now = time()
   local zone = ZONED[cat] and Zone() or nil
@@ -466,6 +469,13 @@ function GoldBook.AddMove(c, delta, cat, gold, person)
     return m
   end
   if type(person) == "string" and person ~= "" then m.p = person:sub(1, 40) end
+  if sales then
+    if pending and pending.k == "sale" then pending = nil end
+    c.moves[#c.moves + 1] = m
+    SplitItems(c.moves, #c.moves, #c.moves, "sale", sales)
+    if #c.moves > GoldBook.MAX_MOVES + GoldBook.MOVES_SLACK then ES.Archive.Start() end
+    return c.moves[#c.moves]
+  end
   if pending and not pending.list and Now() - pending.t <= GoldBook.ACTION_TTL and Fits(pending, delta, cat) then
     Stamp(m, pending)
     if m.k == "post" and (m.n or 0) > 1 then GoldBook.splitPost = { m = m, left = m.n - 1, t = Now() } end
@@ -486,6 +496,45 @@ local function MyChar()
   local root = key and GoldBook.Root()
   local c = root and root.chars[key]
   return type(c) == "table" and type(c.moves) == "table" and c or nil
+end
+
+-- Una venta de la AH que se está cobrando del correo (Sales.OnTake): cuánto trae su correo, con el depósito. Al
+-- recogerlo todo de golpe el juego junta el dinero de varios (Bruno 28-12: tres túnicas en dos cobros, y una
+-- quedó sin nombre)
+function GoldBook.MailSale(itemID, units, money)
+  local q = GoldBook.mailSales or {}
+  GoldBook.mailSales = q
+  q[#q + 1] = { i = itemID, n = units, money = money, t = Now() }
+  while #q > 60 do table.remove(q, 1) end
+end
+-- Las ventas del correo que suman `delta`, una o varias seguidas (y las quita): { { itemID, unidades, precio } }, un
+-- objeto por fila, o nil
+function GoldBook.TakeMailSales(delta)
+  local q = GoldBook.mailSales
+  if not q or delta <= 0 then return nil end
+  for k = #q, 1, -1 do if Now() - q[k].t > 30 then table.remove(q, k) end end
+  local from, to
+  for size = 1, #q do
+    for k = 1, #q - size + 1 do
+      local sum = 0
+      for j = k, k + size - 1 do sum = sum + q[j].money end
+      if sum == delta then from, to = k, k + size - 1 break end
+    end
+    if from then break end
+  end
+  if not from then return nil end
+  local list, by = {}, {}
+  for _ = from, to do
+    local x = table.remove(q, from)
+    local e = by[x.i]
+    if not e then
+      e = { x.i, 0, 0 }
+      by[x.i], list[#list + 1] = e, e
+    end
+    e[2], e[3] = e[2] + x.n, e[3] + x.money
+  end
+  for _, e in ipairs(list) do e[3] = e[3] / e[2] end
+  return list
 end
 
 -- Varios objetos vendidos al vendedor en un mismo aviso (Sales): list = { { itemID, unidades, precio } }.
@@ -566,6 +615,30 @@ function GoldBook.Note(kind, itemID, units, unit)
     return
   end
   pending = note
+end
+
+-- El depósito que pagaste por unidad en el último anuncio tuyo de un objeto antes de `when` (una subasta dura 48 h
+-- como mucho), o nil. Para lo caducado de un lote (Earn.TallyBack)
+function GoldBook.DepositOf(itemID, when)
+  local root = GoldBook.Root()
+  local c = root and root.chars[ES.CharKey and ES:CharKey() or ""]
+  local moves = type(c) == "table" and type(c.moves) == "table" and c.moves or {}
+  for k = #moves, 1, -1 do
+    local m = moves[k]
+    if type(m) == "table" and type(m.t) == "number" and m.t <= when + 600 then
+      if m.t < when - 3 * 86400 then return nil end
+      if m.k == "post" and m.i == itemID and type(m.d) == "number" and m.d < 0 and type(m.n) == "number" and m.n > 0 then
+        -- (de antes de splitPost: los demás depósitos del anuncio, sueltos detrás)
+        local times = 1
+        for j = k + 1, math.min(#moves, k + m.n - 1) do
+          local x = moves[j]
+          if type(x) ~= "table" or x.d ~= m.d or x.c ~= "ah" or x.i or x.t - m.t > GoldBook.SPLIT_POST * m.n then break end
+          times = times + 1
+        end
+        return -m.d * times / m.n
+      end
+    end
+  end
 end
 
 -- Una acción con su categoría (el siguiente cambio de dinero es de ella)
@@ -701,9 +774,22 @@ function GoldBook.Scoped(chars)
   return out
 end
 
--- El informe de `from` a `to` (los dos incluidos):--   { start, finish, change, days = { { day, total, inc, out, incBy = {cat=}, outBy = {cat=} } } }
+-- Una pintada de Mi oro pide el mismo informe muchas veces: dentro de Memo(fn), cada uno se calcula una
+local memo
+function GoldBook.Memo(fn)
+  if memo then return fn() end
+  memo = {}
+  local ok, err = pcall(fn)
+  memo = nil
+  if not ok then error(err, 0) end
+end
+
+-- El informe de `from` a `to` (los dos incluidos):
+--   { start, finish, change, added, days = { { day, total, inc, out, incBy = {cat=}, outBy = {cat=} } } }
 -- start: el oro al final del día anterior a `from` (personajes que ya existían)
-function GoldBook.Report(from, to)
+-- added: el oro que ya tenían los que se apuntan por primera vez en esos días (como `added` en la web): no
+-- es un cambio, y sin restarlo todo tu oro salía como ganado con menos historial que el periodo
+local function BuildReport(from, to)
   local root = GoldBook.Root()
   local nFrom, nTo = DayNumber(from), DayNumber(to)
   if not (root and nFrom and nTo) or nFrom > nTo then return nil end
@@ -727,7 +813,7 @@ function GoldBook.Report(from, to)
     local line = { day = DayString(k), total = 0, inc = 0, out = 0, incBy = {}, outBy = {} }
     days[#days + 1], index[line.day] = line, line
   end
-  local start = 0
+  local start, added = 0, 0
   for _, list in pairs(byChar) do
     -- (el mismo día con dos nombres: antes la del nombre que se dejó, como la web)
     table.sort(list, function(a, b)
@@ -744,7 +830,13 @@ function GoldBook.Report(from, to)
         for cat, v in pairs(r.out) do line.outBy[cat] = (line.outBy[cat] or 0) + v end
       end
     end
-    if before then start = start + before end
+    if before then
+      start = start + before
+    elseif list[1] then
+      local had = list[1].gold - Sum(list[1].inc) + Sum(list[1].out)
+      added = added + had
+      index[list[1].day].added = (index[list[1].day].added or 0) + had
+    end
     local i, bal = 1, before
     for _, line in ipairs(days) do
       while list[i] and list[i].day <= line.day do bal = list[i].gold i = i + 1 end
@@ -762,7 +854,13 @@ function GoldBook.Report(from, to)
     line.inc, line.out = Sum(line.incBy), Sum(line.outBy)
   end
   local finish = days[#days].total
-  return { from = from, to = to, start = start, finish = finish, change = finish - start, days = days }
+  return { from = from, to = to, start = start, finish = finish, change = finish - start - added, added = added, days = days }
+end
+function GoldBook.Report(from, to)
+  if not memo then return BuildReport(from, to) end
+  local key = tostring(from) .. "|" .. tostring(to)
+  if memo[key] == nil then memo[key] = BuildReport(from, to) or false end
+  return memo[key] or nil
 end
 
 -- Lo de la pestaña: el oro ahora, lo de hoy, lo de 7 días y los 7 días (el último, hoy)
@@ -772,7 +870,7 @@ function GoldBook.Summary(today)
   if not week then return nil end
   local prev = week.start
   for _, line in ipairs(week.days) do
-    line.change = line.total - prev
+    line.change = line.total - prev - (line.added or 0)
     prev = line.total
   end
   local any = false
@@ -921,8 +1019,10 @@ function GoldBook.Totals(today, days)
   today = today or GoldBook.Day()
   local r = today and GoldBook.Report(GoldBook.AddDays(today, -(days - 1)), today)
   if not r then return nil end
-  local t = { inc = 0, out = 0, incBy = {}, outBy = {}, change = r.change, moves = 0 }
-  for _, d in ipairs(r.days) do
+  local t = { inc = 0, out = 0, incBy = {}, outBy = {}, change = r.change, moves = 0, span = 1 }
+  for i, d in ipairs(r.days) do
+    -- (span: los días desde el primero con algo apuntado; con menos historial que el periodo, menos)
+    if t.span == 1 and (d.total > 0 or d.inc + d.out > 0) then t.span = #r.days - i + 1 end
     t.inc, t.out = t.inc + d.inc, t.out + d.out
     for cat, v in pairs(d.incBy) do t.incBy[cat] = (t.incBy[cat] or 0) + v end
     for cat, v in pairs(d.outBy) do t.outBy[cat] = (t.outBy[cat] or 0) + v end
@@ -990,7 +1090,7 @@ end
 function GoldBook.Reset()
   for k in pairs(windows) do windows[k] = nil end
   action, last, pending, playAt = nil, nil, nil, nil
-  GoldBook.tradeWith, GoldBook.mailQueue = nil, nil
+  GoldBook.tradeWith, GoldBook.mailQueue, GoldBook.mailSales = nil, nil, nil
   GoldBook.prunedFor = nil
 end
 

@@ -1551,7 +1551,7 @@ step("portada: tarjetas de profesiones", function()
   -- Pestañas laterales: cada una abre su página y queda marcada
   local mf = ES:GetMainFrame()
   -- (con Farmeo: en desarrollo, encendido en esta copia, que carga DevTools.lua; sin la app, sin «Mi oro»)
-  assert(#mf.tabs == 9, "pestañas: " .. #mf.tabs) -- (Mi oro lleva Inversiones dentro)
+  assert(#mf.tabs == 10, "pestañas: " .. #mf.tabs)
   for _, tab in ipairs(mf.tabs) do
     tab._scripts.OnClick(tab)
     assert(ES.db.lastPage == tab.key, "la pestaña " .. tab.key .. " no abre su página")
@@ -4766,7 +4766,7 @@ step("sin modo desarrollo: ni Subastas, ni Flipping, ni Pesca, ni buscador", fun
   -- portada, lista de compra, ganar dinero, farmeo, inventario, inversiones, Merchant's Favor,
   -- calculadora y colección. (Farmeo, en desarrollo, sale porque esta copia carga DevTools.lua;
   -- en lo publicado no: categoría farm de tools/run_tests.py)
-  assert(#f.tabs == 9, "pestañas: " .. #f.tabs) -- (Mi oro lleva Inversiones dentro)
+  assert(#f.tabs == 10, "pestañas: " .. #f.tabs)
   assert(f.pages.farm and ES.FarmEnabled(), "la copia de desarrollo (con DevTools.lua) sin Farmeo")
   assert(not f.globalSearch, "queda el buscador de la cabecera")
   assert(not ES.optionsPanel, "queda el panel de Opciones (con el interruptor de vista de jugador)")

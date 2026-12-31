@@ -45,6 +45,15 @@ ES.APP_HINT = { icon = "Interface\\Icons\\INV_Misc_Spyglass_03", top = true, tit
   image = { file = SHOTS .. "App", w = 1531, h = 1024 } }
 ES.WHATS_NEW = {
   {
+    -- (release-gold-tab, Bruno 28-12) Una sola idea, y cómo quitarla: hay quien se queja de tanta novedad
+    version = "0.81.0", solo = true,
+    items = {
+      { icon = "Interface\\Icons\\INV_Box_02", title = "Nueva pestaña: Mi oro",
+        text = "Mira de dónde viene tu oro y en qué se va, con todos tus personajes.\n¿No la quieres? Ocúltala en /cj opciones, Pestañas.",
+        image = { file = SHOTS .. "MyGold", w = 1531, h = 1024 } }, -- (Bruno 31-12: a toda ventana, como la 0.79.0)
+    },
+  },
+  {
     version = "0.80.10", solo = true,
     items = {
       { icon = "Interface\\Icons\\INV_Misc_Note_01", title = "Añade cualquier objeto a la lista de compra",

@@ -82,7 +82,9 @@ Al entrar al juego solo se apunta `gold`: la diferencia con la sesión anterior 
 
 `CraftersJournalDB.earnTally = { v = 1, pool = { [itemID] = { { t, n, coste por unidad } } }, items = { [itemID] = { u, g, c, nc, last, nm } }, months = { ["AAAA-MM"] = { u, g, c, it = { [itemID] = unidades } } } }`
 
-- `c`: lo que costaron los materiales de lo vendido, en cobre (sin él, 0); `nc`: unidades vendidas sin el coste apuntado. Lo que se enseña es `g - c` (link-batch-invest).
-- `pool`: unidades fabricadas con un lote de Ganar dinero aún sin vender; caduca a los 30 días.
+- `c`: lo que costaron los materiales de lo vendido y, desde el 27-12 (link-earn-gold), los depósitos de la AH que perdieron esas unidades antes de venderse, en cobre (sin él, 0); `nc`: unidades vendidas sin el coste apuntado. Lo que se enseña es `g - c` (link-batch-invest).
+- `pool`: unidades fabricadas con un lote de Ganar dinero aún sin vender; caduca a los 30 días de fabricarlas o de volver de la AH. Además del coste: `p` previsto por unidad, `d` depósitos perdidos, `k` cuándo volvió, `r` subasta (`ES:RealmKey`), `l` lote.
+- `items` lleva también `d` (los depósitos, ya dentro de `c`), `p` (lo previsto de lo vendido), `pg` (lo ganado de esas mismas) y `np` (vendidas sin previsto apuntado).
+- `lots = { [segundo en que empezó] = { t, r, n, u, g, c, p, sp, x, w, d, it = { [itemID] = { n, u, g, c, p, sp, x, w, d } } } }`: cada lote, completo y sin borrarse. `n` fabricadas, `u` vendidas, `g` cobrado sin la comisión, `c` materiales y depósitos de lo vendido, `p` beneficio previsto de todas, `sp` el de las vendidas, `x` caducadas, `w` retiradas, `d` depósitos perdidos (también de lo que sigue sin vender). Beneficio real: `g - c`. Una unidad puede caducar varias veces.
 - Cada venta (sale, vsale) saca del bote hasta lo que haya; `g` es la parte de lo cobrado (después de la comisión) de esas unidades.
 - La app lo lee en el PC para «Tu oro, al detalle» y sube los 3 últimos meses (`u`, `g` y los objetos de `it`) con el oro, para el marcador del mes de la web (Services unify-earn-marker).

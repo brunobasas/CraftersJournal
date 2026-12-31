@@ -13,6 +13,8 @@ local GREEN, GREY, ORANGE = "|cff40ff40", "|cff999999", "|cffff9933"
 local MORE_IDEAS = 40 -- por sección, además del lote (Bruno 25-12: «todo lo que dé profit»)
 local MAX_AVOIDED = 40
 local MAX_LEARNABLE = 10
+local STREAK_RIGHT = 266 -- (lo que hay a su derecha: calendario, asistente y botón)
+local STREAK_W, STREAK_MIN = 200, 110 -- (la barra de la racha)
 -- Franja de cifras bajo la cabecera, la línea de estado y la lista
 -- La franja, en dos pisos (Bruno 16-12: «no cabe todo»): a la izquierda las dos cifras y
 -- debajo la línea de estado; a la derecha, uno encima de otro, «Invertir como mucho» y
@@ -60,6 +62,14 @@ function ES.UI.EarnReturn(idea)
   return string.format("%d%%", math.floor(idea.profit / idea.invest * 100 + 0.5))
 end
 
+-- El sitio fijo donde se hace una receta con enfriamiento (Mooncloth, la única): dónde, para la fila
+local MOONWELL = 883
+local function PlaceTag(id)
+  local list = ES.Data and ES.Data.StationRecipes
+  return list and list[id] == MOONWELL and L[" · en un Moonwell"] or ""
+end
+ES.UI.EarnPlaceTag = PlaceTag
+
 local function IdeaTooltip(idea)
   return function(row)
     local e = idea.e
@@ -67,7 +77,9 @@ local function IdeaTooltip(idea)
     GameTooltip:AddLine((ItemLabel(e.itemID, e.recipe.name)))
     GameTooltip:AddLine(ES:ProfLabel(idea.profKey) .. ES.SEP .. e.recipe.name, 0.8, 0.8, 0.8)
     -- Azul o épica sabida que pide estación (Earn.KeepStation): qué estación
-    if ES.Planner.NeedsStation(e.recipe, e.id) then
+    if PlaceTag(e.id) ~= "" then
+      GameTooltip:AddLine(L["Se fabrica junto a un Moonwell."], 1, 0.6, 0.2, true)
+    elseif ES.Planner.NeedsStation(e.recipe, e.id) then
       local station = ES.Earn.StationName(e.recipe, e.id)
       GameTooltip:AddLine(station and string.format(L["Pide la estación %s."], station) or L["Pide una estación de fabricación."], 1, 0.6, 0.2, true)
       -- (de campamento: lo que cuesta una ya va en el lote, Earn.ChargeStation)
@@ -395,6 +407,7 @@ local function IdeaLineBase(idea, dim)
   -- encima de lo recomendado, se dice en naranja
   local onStep
   if idea.cooldown then
+    extra = extra .. PlaceTag(e.id)
     -- (lista: lo dice el reloj del nombre, AlertTag; sin saber aún, se avisa)
     if idea.cdUnknown then extra = extra .. ORANGE .. L[" · enfriamiento: ¿listo?"] .. "|r" end
   elseif idea.inBatch and idea.sellWhere == "ah" then
@@ -462,7 +475,7 @@ local function BatchLine(line)
     or string.format(L["AH %s/u"], ES.Money(price))
   local progress = string.format("%d/%d", line.done, line.crafts)
   local sub = (finished and GREEN or ORANGE) .. string.format(L["%s hechas"], progress) .. "|r" .. ES.SEP
-    .. (line.profKey and ES.Data[line.profKey] and (ES:ProfLabel(line.profKey) .. ES.SEP) or "") .. where
+    .. (line.profKey and ES.Data[line.profKey] and (ES:ProfLabel(line.profKey) .. ES.SEP) or "") .. where .. PlaceTag(line.recipeID)
   local title = string.format("%d× %s", line.crafts, name)
   if qty > 1 then title = title .. GREY .. string.format(L[" (%d uds)"], line.crafts * qty) .. "|r" end
   return {
@@ -493,6 +506,78 @@ local function BatchLine(line)
       GameTooltip:Show()
     end,
   }
+end
+
+-- La barra de la racha (Earn.Streak): una sola barra con marco y cinco tramos; encima, los días y el total de lotes.
+-- small: más baja, con los días a su izquierda
+function ES.UI.StreakBar(parent, small)
+  local b = CreateFrame("Button", nil, parent)
+  b.days = ES.UI.Label(b, "", small and "GameFontHighlightSmall" or "GameFontNormal")
+  b.days:SetJustifyH("LEFT")
+  b.days:SetWordWrap(false)
+  b.total = ES.UI.Label(b, "", "GameFontHighlightSmall")
+  b.total:SetTextColor(0.75, 0.7, 0.62)
+  b.total:SetWordWrap(false)
+  b.frame = b:CreateTexture(nil, "BACKGROUND")
+  b.frame:SetColorTexture(0.62, 0.47, 0.2, 1)
+  b.segs = {}
+  for i = 1, ES.Earn.STREAK do
+    local s = { back = b:CreateTexture(nil, "BORDER"), fill = b:CreateTexture(nil, "ARTWORK") }
+    s.fill:SetAllPoints(s.back)
+    s.fill:SetTexture("Interface\\TargetingFrame\\UI-StatusBar")
+    s.fill:SetVertexColor(1, 0.76, 0.15)
+    b.segs[i] = s
+  end
+  -- (el marco asoma un punto alrededor y entre los tramos)
+  function b:Place(width)
+    local n = #self.segs
+    local barW, barH = small and 85 or width, small and 10 or 14
+    local segW = (barW - 1 - n) / n
+    self:SetSize(width, small and 14 or 34)
+    self.frame:ClearAllPoints()
+    self.frame:SetSize(barW, barH)
+    self.frame:SetPoint(small and "RIGHT" or "BOTTOMRIGHT")
+    for i, s in ipairs(self.segs) do
+      s.back:ClearAllPoints()
+      s.back:SetSize(segW, barH - 2)
+      s.back:SetPoint("TOPLEFT", self.frame, "TOPLEFT", 1 + (i - 1) * (segW + 1), -1)
+    end
+    self.days:ClearAllPoints()
+    if small then
+      self.days:SetPoint("RIGHT", self.frame, "LEFT", -7, 0)
+      self.total:Hide()
+    else
+      self.days:SetPoint("BOTTOMLEFT", self.frame, "TOPLEFT", 1, 5)
+      self.total:SetPoint("BOTTOMRIGHT", self.frame, "TOPRIGHT", -1, 5)
+      self.days:SetPoint("RIGHT", self.total, "LEFT", -6, 0)
+    end
+  end
+  function b:Render()
+    local s = ES.Earn.Streak()
+    self.streak = s
+    self.days:SetText(string.format(L["Racha: %d"], s.days))
+    self.days:SetTextColor(s.days > 0 and 1 or 0.6, s.days > 0 and 0.82 or 0.6, s.days > 0 and 0.25 or 0.6)
+    self.total:SetText(string.format(L["Total: %d"], s.total))
+    for i, seg in ipairs(self.segs) do
+      -- (el de hoy, si falta, más claro)
+      local next_ = not s.today and i == s.filled % #self.segs + 1
+      seg.back:SetColorTexture(next_ and 0.36 or 0.1, next_ and 0.27 or 0.075, next_ and 0.1 or 0.05, 1)
+      seg.fill:SetShown(i <= s.filled)
+    end
+  end
+  b:SetScript("OnEnter", function(self)
+    local s = self.streak
+    if not s then return end
+    GameTooltip:SetOwner(self, "ANCHOR_BOTTOM")
+    GameTooltip:AddLine(string.format(L["Racha: %d"], s.days), 1, 0.82, 0)
+    GameTooltip:AddLine(string.format(L["Total: %d"], s.total), 1, 1, 1)
+    GameTooltip:AddLine(L["Termina un lote cada día, con cualquier personaje. Un día sin nada rentable que fabricar no la rompe."], 0.8, 0.8, 0.8, true)
+    if s.today then GameTooltip:AddLine(L["Hoy: lote terminado"], 0.25, 1, 0.25)
+    elseif s.days > 0 then GameTooltip:AddLine(L["Te falta el lote de hoy."], 1, 0.6, 0.2) end
+    GameTooltip:Show()
+  end)
+  b:SetScript("OnLeave", function() GameTooltip:Hide() end)
+  return b
 end
 
 function ES:CreateEarnPage(page)
@@ -608,7 +693,8 @@ function ES:CreateEarnPage(page)
   end)
   calButton:SetScript("OnLeave", function() GameTooltip:Hide() end)
   page.calButton = calButton
-
+  page.streak = ES.UI.StreakBar(head)
+  page.streak:SetPoint("RIGHT", calButton, "LEFT", -18, 0)
 
   local strip = CreateFrame("Frame", nil, page)
   page.strip = strip
@@ -864,10 +950,15 @@ function ES:CreateEarnPage(page)
       end)
     end
   end)
+  -- (al abrir la ventana aquí llegan dos OnShow seguidos, el de elegir la página y el de la ventana: se pinta una vez)
+  local painted
   page:SetScript("OnShow", function()
+    if painted then return end
+    painted = true
     ES.db.lastProf = "money" -- la lista de compra de la AH empieza por el lote
     ES:RenderEarn()
   end)
+  page:SetScript("OnHide", function() painted = nil end)
   self.earnPage = page
 end
 
@@ -896,6 +987,205 @@ local function Section(lines, key, title, n)
     end,
   }
   return not collapsed
+end
+
+---------------------------------------------------------------------------
+-- Cómo te ha ido (openspec link-earn-gold): lo ganado de verdad con tus lotes frente a lo previsto, y lo que queda por
+-- vender, receta a receta (Earn.TallySummary). Se ve en Mi oro, al pulsar la tarjeta «Con Ganar dinero»: Ganar dinero dice
+-- qué fabricar, y lo que te queda por vender no se propone aquí
+---------------------------------------------------------------------------
+local MAX_RESULTS = 30
+local function Units(x) return math.floor(x + 1e-6) end
+-- El tooltip de lo que se cuenta, también en la tarjeta de Mi oro
+function ES.UI.EarnResultTip(t)
+  GameTooltip:AddLine(L["Con Ganar dinero"], 1, 0.82, 0)
+  GameTooltip:AddLine(L["Lo que fabricas con un lote y vendes: lo cobrado, menos la comisión de la AH, los depósitos perdidos y los materiales. Las del lote cuentan primero: si hizo 5 y vendes 20, cuentan 5."], 0.8, 0.8, 0.8, true)
+  if t and t.noCost >= 1 then GameTooltip:AddLine(string.format(L["%d de las vendidas son de lotes sin el coste de los materiales apuntado: ahí no se resta nada."], Units(t.noCost)), 0.6, 0.6, 0.6, true) end
+end
+
+function ES.UI.EarnResultLines(lines)
+  local t = ES.Earn.TallySummary()
+  if not t then return end
+  local Signed = ES.UI.Signed
+  lines[#lines + 1] = { section = L["Con Ganar dinero"] }
+  local sub = {}
+  if t.units > 0 then sub[1] = string.format(L["este mes %s"], ES.Money(t.month)) end
+  if t.left >= 1 then sub[#sub + 1] = string.format(L["quedan %d por vender"], Units(t.left)) end
+  lines[#lines + 1] = { icon = "Interface\\Icons\\INV_Misc_Coin_17", results = t,
+    title = t.units > 0 and string.format(t.total < 0 and L["Te ha costado %s"] or L["Te ha dado %s"], ES.Money(math.abs(t.total))) or L["Aún sin vender"],
+    sub = GREY .. table.concat(sub, ES.SEP) .. "|r", value = t.units > 0 and Signed(-t.total) or "",
+    onClick = function() GameTooltip:Hide() ES:ShowMainFrame("money") end,
+    tooltip = function(row)
+      GameTooltip:SetOwner(row, "ANCHOR_RIGHT")
+      ES.UI.EarnResultTip(t)
+      GameTooltip:AddLine(L["Clic: ir a Ganar dinero"], 0.5, 0.8, 1)
+      GameTooltip:Show()
+    end }
+  for i = 1, math.min(MAX_RESULTS, #t.items) do
+    local x = t.items[i]
+    local name, texture = ItemLabel(x.itemID, x.nm or ES:DataItemName(x.itemID) or (L["Objeto "] .. x.itemID))
+    local s = {}
+    if x.u > 0 then s[1] = string.format(L["%d vendidas"], Units(x.u)) end
+    if x.u > 0 and x.noPlan < 1 then s[#s + 1] = string.format(L["previsto %s"], Signed(-x.plan) .. GREY) end
+    if x.left >= 1 then s[#s + 1] = string.format(L["quedan %d por vender"], Units(x.left)) end
+    lines[#lines + 1] = { icon = texture or 134400, title = name, item = x.itemID, result = x,
+      sub = GREY .. table.concat(s, ES.SEP) .. "|r", value = x.u > 0 and Signed(-x.g) or "",
+      tooltip = function(row)
+        local W = { 1, 0.82, 0, 1, 1, 1 }
+        GameTooltip:SetOwner(row, "ANCHOR_RIGHT")
+        GameTooltip:AddLine(name)
+        if x.u > 0 then
+          GameTooltip:AddDoubleLine(L["Cobrado, ya sin la comisión"], ES.Money(x.got), unpack(W))
+          GameTooltip:AddDoubleLine(L["Materiales"], "-" .. ES.Money(x.cost), unpack(W))
+          if x.lost >= 1 then GameTooltip:AddDoubleLine(L["Depósitos perdidos"], "-" .. ES.Money(x.lost), unpack(W)) end
+          GameTooltip:AddDoubleLine(L["Beneficio"], Signed(-x.g), unpack(W))
+          if x.noPlan < 1 then GameTooltip:AddDoubleLine(L["Previsto"], Signed(-x.plan), unpack(W)) end
+        end
+        if x.left >= 1 then
+          GameTooltip:AddDoubleLine(string.format(L["quedan %d por vender"], Units(x.left)), Signed(-x.leftPlan), unpack(W))
+          if x.leftLost >= 1 then GameTooltip:AddLine(string.format(L["Ya restados %s de depósitos de lo que caducó o retiraste."], ES.Money(x.leftLost)), 0.8, 0.8, 0.8, true) end
+        end
+        GameTooltip:Show()
+      end }
+  end
+  if #t.items > MAX_RESULTS then
+    lines[#lines + 1] = { icon = 134400, title = GREY .. string.format(L["y %d más"], #t.items - MAX_RESULTS) .. "|r", sub = "" }
+  end
+end
+
+---------------------------------------------------------------------------
+-- Tus lotes, uno al lado de otro (openspec earn-lot-chart; Bruno 28-12: «¿cómo veo que ha mejorado?»): dos barras por
+-- lote, lo previsto y lo ganado. Lo previsto de lo que queda por vender, encima y en claro
+---------------------------------------------------------------------------
+local CHART_H, CHART_TOP, CHART_BOTTOM = 210, 58, 46 -- (el título y la leyenda; la fecha y lo que queda)
+local GROUP_W, GROUP_MAX, MAX_LOTS, COL_W = 95, 150, 12, 26
+local PLAN, WON, LOST = { 0.62, 0.56, 0.46 }, { 0.25, 0.85, 0.25 }, { 0.95, 0.32, 0.25 }
+
+local function LotTip(self)
+  local x = self.lot
+  if not x then return end
+  local W = { 1, 0.82, 0, 1, 1, 1 }
+  GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+  GameTooltip:AddLine(self.dayText)
+  if x.u > 0 then
+    GameTooltip:AddDoubleLine(string.format(L["%d vendidas"], Units(x.u)), "", unpack(W))
+    GameTooltip:AddDoubleLine(L["Previsto"], ES.UI.Signed(-x.plan), unpack(W))
+    GameTooltip:AddDoubleLine(L["Beneficio"], ES.UI.Signed(-x.gain), unpack(W))
+  end
+  if x.left >= 1 then GameTooltip:AddDoubleLine(string.format(L["quedan %d por vender"], Units(x.left)), ES.UI.Signed(-x.leftPlan), unpack(W)) end
+  GameTooltip:Show()
+end
+
+local function CreateLotChart(page)
+  local Label = ES.UI.Label
+  local c = CreateFrame("Frame", nil, page.content, "BackdropTemplate")
+  c:SetPoint("TOPLEFT", 0, 0)
+  c:SetHeight(CHART_H)
+  ES.UI.RowStyle(c)
+  c.title = Label(c, L["Tus lotes, del más viejo al más nuevo"], "GameFontNormal")
+  c.title:SetPoint("TOPLEFT", 16, -14)
+  -- La leyenda, a la derecha
+  local function Key(color, text, before)
+    local label = Label(c, text, "GameFontHighlightSmall")
+    if before then label:SetPoint("RIGHT", before, "LEFT", -14, 0) else label:SetPoint("TOPRIGHT", -16, -16) end
+    local dot = c:CreateTexture(nil, "ARTWORK")
+    dot:SetSize(10, 10)
+    dot:SetPoint("RIGHT", label, "LEFT", -5, 0)
+    dot:SetColorTexture(color[1], color[2], color[3], 0.9)
+    return dot
+  end
+  Key(PLAN, L["Previsto"], Key(WON, L["Ganado"]))
+  c.zero = c:CreateTexture(nil, "ARTWORK")
+  c.zero:SetHeight(1)
+  c.zero:SetColorTexture(0.6, 0.5, 0.35, 0.6)
+  c.groups = {}
+  return c
+end
+
+local function LotGroup(c, i)
+  local g = c.groups[i]
+  if g then return g end
+  local Label = ES.UI.Label
+  g = CreateFrame("Frame", nil, c)
+  g:EnableMouse(true)
+  g.hl = g:CreateTexture(nil, "HIGHLIGHT")
+  g.hl:SetAllPoints()
+  g.hl:SetColorTexture(1, 0.82, 0.3, 0.06)
+  g.plan, g.wait, g.won = g:CreateTexture(nil, "ARTWORK"), g:CreateTexture(nil, "ARTWORK"), g:CreateTexture(nil, "ARTWORK")
+  g.plan:SetColorTexture(PLAN[1], PLAN[2], PLAN[3], 0.9)
+  g.wait:SetColorTexture(PLAN[1], PLAN[2], PLAN[3], 0.28)
+  local function Text(font)
+    local fs = Label(g, "", font)
+    fs:SetJustifyH("CENTER")
+    fs:SetWordWrap(false)
+    return fs
+  end
+  g.value, g.day, g.left = Text("GameFontHighlightSmall"), Text("GameFontHighlightSmall"), Text("GameFontDisableSmall")
+  g.day:SetPoint("BOTTOM", 0, 24)
+  g.left:SetPoint("BOTTOM", 0, 10)
+  g:SetScript("OnEnter", LotTip)
+  g:SetScript("OnLeave", function() GameTooltip:Hide() end)
+  c.groups[i] = g
+  return g
+end
+
+-- Pinta el gráfico encima de la lista, en `width`. Devuelve lo que ocupa (0 sin ningún lote: no sale)
+function ES.UI.EarnLotChart(page, width)
+  local room = math.max(1, math.min(MAX_LOTS, math.floor((width - 32) / GROUP_W)))
+  local lots = ES.Earn.LotHistory(room)
+  if #lots == 0 then
+    if page.lotChart then page.lotChart:Hide() end
+    return 0
+  end
+  page.lotChart = page.lotChart or CreateLotChart(page)
+  local c = page.lotChart
+  c:SetWidth(width)
+  c:Show()
+  c.lots = lots
+  -- La escala: de la mayor pérdida (o 0) a lo más alto
+  local top, low = 1, 0
+  for _, x in ipairs(lots) do
+    top = math.max(top, x.gain, math.max(0, x.plan) + math.max(0, x.leftPlan))
+    low = math.min(low, x.gain, x.plan)
+  end
+  local scale = (CHART_H - CHART_TOP - CHART_BOTTOM) / (top - low)
+  local zero = CHART_BOTTOM - low * scale -- (desde abajo)
+  c.zero:ClearAllPoints()
+  c.zero:SetPoint("BOTTOMLEFT", 16, zero)
+  c.zero:SetPoint("BOTTOMRIGHT", -16, zero)
+  local w = math.min(GROUP_MAX, (width - 32) / #lots)
+  local function Bar(tex, x, from, to)
+    local a, b = math.min(from, to), math.max(from, to)
+    tex:SetShown(b - a > 0)
+    tex:ClearAllPoints()
+    tex:SetPoint("BOTTOMLEFT", x, zero + a * scale)
+    tex:SetSize(COL_W, math.max(1, (b - a) * scale))
+  end
+  local fmt = date or (os and os.date)
+  for i, x in ipairs(lots) do
+    local g = LotGroup(c, i)
+    g:ClearAllPoints()
+    g:SetPoint("BOTTOMLEFT", 16 + (i - 1) * w, 0)
+    g:SetSize(w, CHART_H - CHART_TOP + 18)
+    g.lot, g.dayText = x, fmt and fmt("%d/%m", x.t) or ""
+    local mid = w / 2
+    Bar(g.plan, mid - COL_W - 2, 0, x.plan)
+    Bar(g.wait, mid - COL_W - 2, math.max(0, x.plan), math.max(0, x.plan) + math.max(0, x.leftPlan))
+    Bar(g.won, mid + 2, 0, x.gain)
+    local color = x.gain < 0 and LOST or WON
+    g.won:SetColorTexture(color[1], color[2], color[3], 0.9)
+    for _, fs in ipairs({ g.value, g.day, g.left }) do fs:SetWidth(w - 4) end
+    -- (la cifra, encima de la barra más alta del lote)
+    local high = math.max(0, x.gain, math.max(0, x.plan) + math.max(0, x.leftPlan))
+    g.value:ClearAllPoints()
+    g.value:SetPoint("BOTTOM", 0, zero + high * scale + 3)
+    g.value:SetText(x.u > 0 and ES.UI.Signed(-x.gain) or "")
+    g.day:SetText(g.dayText)
+    g.left:SetText(x.left >= 1 and string.format(L["quedan %d por vender"], Units(x.left)) or "")
+    g:Show()
+  end
+  for i = #lots + 1, #c.groups do c.groups[i].lot = nil c.groups[i]:Hide() end
+  return CHART_H + 8
 end
 
 ---------------------------------------------------------------------------
@@ -928,7 +1218,13 @@ local function CreateCalendar(page)
     return b
   end
   cal.prev, cal.next = Arrow(-1), Arrow(1)
-  cal.prev:SetPoint("TOPLEFT", 8, -2)
+  -- (Bruno 27-12: de un detalle se vuelve arriba a la izquierda, como en Mi oro)
+  cal.back = CreateFrame("Button", nil, cal, "UIPanelButtonTemplate")
+  cal.back:SetSize(90, 22)
+  cal.back:SetPoint("TOPLEFT", 8, -2)
+  cal.back:SetText(L["Volver"])
+  cal.back:SetScript("OnClick", function() page.showCalendar = nil ES:RenderEarn() end)
+  cal.prev:SetPoint("LEFT", cal.back, "RIGHT", 12, 0)
   cal.title = Label(cal, "", "GameFontNormalLarge")
   cal.title:SetPoint("LEFT", cal.prev, "RIGHT", 10, 0)
   cal.next:SetPoint("LEFT", cal.title, "RIGHT", 10, 0)
@@ -1215,13 +1511,15 @@ local function RenderProfIcons(page, res)
   else
     page.subtitle:SetPoint("TOPLEFT", page.titleLabel, "BOTTOMLEFT", 0, -3)
   end
-  page.subtitle:SetPoint("RIGHT", page.head, "RIGHT", -400, 0)
+  page.subtitle:SetPoint("RIGHT", page.head, "RIGHT", -(page.subRight or 400), 0)
   if #all == 0 then
     page.subtitle:SetText(L["Este personaje no tiene profesiones de fabricación."])
   elseif #res.profs == 0 then
     page.subtitle:SetText(ORANGE .. L["Todas apagadas: clic en un icono."] .. "|r")
   else
-    page.subtitle:SetText(string.format(L["%d recetas que sabes"], res.known))
+    -- (con la app que lo enciende, a cuántas ventas tuyas se ajusta; las recetas de cada profesión están en su icono)
+    local tuned, on = ES.Earn.TunedText()
+    page.subtitle:SetText(on and (ES.UI.EARN_STAR .. "|cffffd13f" .. tuned .. "|r") or string.format(L["%d recetas que sabes"], res.known))
   end
 end
 ES.UI.EarnProfIcons = RenderProfIcons -- (pruebas)
@@ -1239,6 +1537,12 @@ function ES:RenderEarn()
   local today = (date or os.date)("*t", time())
   page.calButton.day:SetText(tostring(today and today.day or ""))
   page.calButton.done:SetShown(ES.Earn.LastBatch(true) ~= nil)
+  -- La racha, entre el título y el calendario: con la ventana estrecha, más corta; si no cabe, fuera
+  local free = (tonumber(page.head:GetWidth()) or 0) - STREAK_RIGHT - 68 - (tonumber(page.titleLabel:GetStringWidth()) or 0) - 14
+  local room = (tonumber(page.head:GetWidth()) or 0) <= 0 and STREAK_W or math.min(STREAK_W, free)
+  page.streak:SetShown(room >= STREAK_MIN)
+  if room >= STREAK_MIN then page.streak:Place(room) end
+  page.subRight = STREAK_RIGHT + (room >= STREAK_MIN and room or 0) + 14
   local res = ES.Earn:Ideas()
   local Signed = ES.UI.Signed
 
@@ -1278,8 +1582,10 @@ function ES:RenderEarn()
     for _, idea in ipairs(res.batch) do if (idea.crafts or 0) > 0 then canStart = true break end end
     page.addButton:SetText(L["Empezar lote"])
     page.addButton:SetEnabled(canStart)
+    ES.Earn.StreakNote(res, canStart)
     page.assistButton:Hide()
   end
+  page.streak:Render()
   if batch then page.investLabel:Show() end
   -- (el tope, solo antes de empezar: el lote empezado ya está fijado)
   page.budgetCap:SetShown(not batch)
@@ -1341,6 +1647,18 @@ function ES:RenderEarn()
     lines[#lines + 1] = { total = true, title = L["Beneficio si se vende todo"],
       sub = string.format(L["Terminado a las %s: %d recetas fabricadas y anunciadas o vendidas."], (date or os.date)("%H:%M", last.finished), last.lines or 0),
       value = Signed(-(last.profit or 0)) }
+    -- (y lo que llevas cobrado de él, al lado de lo que esperabas)
+    local lot = ES.Earn.LotResult(last.started)
+    if lot and lot.n > 0 then
+      local link = ES.AppCard("earn") and not ES.Tabs.IsHidden("gold")
+      lines[#lines + 1] = { total = true, title = string.format(L["Vendidas %d de %d"], Units(lot.u), Units(lot.n)), lot = lot,
+        sub = link and (GREY .. L["Clic: cómo te ha ido, en Mi oro"] .. "|r") or nil,
+        onClick = link and function()
+          ES:ShowMainFrame("gold")
+          ES.GoldGo("earn", nil, "money") -- (Volver trae aquí)
+        end or nil,
+        value = lot.u > 0 and Signed(-(lot.g - lot.c)) or (GREY .. "—|r") }
+    end
   end
   if not batch and #res.batch > 0 and Section(lines, "batch", L["Lote de hoy"], #res.batch) then
     for _, idea in ipairs(res.batch) do
@@ -1386,6 +1704,7 @@ function ES:RenderEarn()
       local learn = (LEARN_LABEL[e.learnSource] or "?") .. ((e.learnCost or 0) > 0 and (" " .. ES.Money(e.learnCost)) or "")
       local req = idea.canLearn and (GREEN .. L["ya puedes"] .. "|r")
         or (ORANGE .. string.format(L["pide %d"], idea.need) .. "|r")
+      req = req .. PlaceTag(e.id) -- (aquí, que lo del final es lo que se corta)
       -- (en la AH, cuántos hay a la venta y la alerta, como en el lote: se ve si hay mercado)
       local where = idea.sellWhere == "ah"
         and string.format(L["AH %s/u (%d a la venta) · %s"], ES.Money(e.ahPrice or e.ahMin), e.quantity or 0,
@@ -1419,6 +1738,7 @@ function ES:RenderEarn()
       else
         sub = GREEN .. L["Listo: fabrícalo hoy"] .. "|r"
       end
+      if c.ready and not c.sharedWith then sub = sub .. PlaceTag(c.id) end
       local id = c.id
       lines[#lines + 1] = { icon = texture or 134400, title = name or c.recipe.name, sub = sub,
         value = c.profit and (c.profit > 0 and Signed(-c.profit) or (GREY .. L["sin beneficio ahora|r"])) or "",

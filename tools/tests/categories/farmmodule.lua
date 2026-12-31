@@ -115,6 +115,25 @@ test("los nombres de criaturas en español llegan al cargarlo aunque el idioma y
   expect_eq(after and after.npcs and after.npcs[38], "Matón Defias", "nombre de la criatura 38 tras cargarlo")
 end)
 
+-- (farm-module-language, Bruno 31-12) Las actividades salían en español en todos los idiomas: el módulo registra sus
+-- textos al cargarse, ya traducido lo demás. Al abrir la pestaña y al cargarse solo al entrar
+-- (un arranque por prueba: el segundo encontraría el módulo ya cargado)
+for _, lang in ipairs({ "en", "de", "fr", "ru" }) do
+  for _, how in ipairs({ "al abrir la pestaña", "al entrar" }) do
+    test("Farmeo recién cargado sale en tu idioma (" .. lang .. "): " .. how, function()
+      Boot({ lang = lang, farmPanel = how == "al entrar" and { shown = true } or nil })
+      expect_eq(Loads(), how == "al entrar" and 1 or 0, "veces que se cargó al entrar")
+      OpenPage("farm")
+      for act, text in pairs({ mobs = "Bichos", skinning = "Desuello", pickpocket = "Robar", mining = "Minería",
+        herbalism = "Herboristería", fishing = "Pesca", chests = "Cofres" }) do
+        expect_eq(ES.FarmUI.ActivityName(act), ES.Locales[lang][text], act)
+      end
+      LOCALIZED_CLASS_NAMES_MALE = nil -- (los nombres de clase de reserva)
+      expect_eq(ES.FarmUI.ClassName("WARRIOR"), ES.Locales[lang]["Guerrero"], "clase")
+    end, { boot = false })
+  end
+end
+
 local function WithoutModule()
   OpenMain()
   expect(not HasTab("farm"), "sale la pestaña Farmeo")

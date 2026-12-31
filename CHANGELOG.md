@@ -1,5 +1,16 @@
 # Crafter's Journal
 
+## 0.81.0
+
+- **New tab: My gold.** See where your gold comes from and where it goes, across all your characters: what you have, what you earned and spent, and the items that made you the most. Click any card for its detail. It starts with what the addon has recorded since 0.80.9. Edit lets you choose and arrange the cards, and you can hide the whole tab in the options, under Tabs. It's the first tab; if you had arranged yours, they keep their order and the addon still opens on the one you chose.
+- **Make money: see how your batches really did.** From now on, each batch you start keeps track of what it really makes, after materials, the Auction House cut and lost deposits. When you collect its sales from the mail, one line tells you your profit.
+- **Make money: your batch streak.** A bar at the top fills up with each day you finish a batch, and starts over after five. Next to it, your days in a row and all the batches you've done. A day with nothing profitable to craft doesn't break it, as long as you scanned and opened Make money that day. You'll also see it in My gold, on the Today card.
+- **Make money: Mooncloth is suggested again.** It was left out because it's crafted at a Moonwell. It now goes into the batch, one per cooldown, and the row says where. It also shows up in the recipes you could learn.
+- **Investments: no more questions about batch sales.** What you craft with a batch is counted in Make money, so collecting its sales no longer asks you to record them in Investments.
+- **Investments: more of your purchases are recorded by themselves.** Buying again something you had sold out of now reopens it, and a started Make money batch no longer keeps materials it doesn't need anymore. The chat tells you what was added. (Discord)
+- **Farming: names in your language.** Activities like Herbalism or Mining showed up in Spanish until you changed the addon's language.
+- **Gold history: old duplicate sales are cleaned up.** Sales that earlier versions saved twice are removed, only where your gold history shows the money came in once. Several sales collected from the mail together now keep the right item and quantity.
+
 ## 0.80.11
 
 - **Investments: fixed the empty tab.** Since 0.80.10, the tab could come up blank if you play more than one character. Your investments were still saved and show again. (Discord)

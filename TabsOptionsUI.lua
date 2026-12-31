@@ -39,6 +39,18 @@ local function ArrowButton(row, name)
   return b
 end
 
+-- Una capa oscura y un texto grande encima de lo oculto: el mismo aspecto en las pestañas y en las tarjetas
+-- de Mi oro y sus ajustes (GoldWidgets.lua). bottom: lo que deja libre abajo
+function ES.UI.HiddenLook(frame, bottom)
+  frame.shade = frame:CreateTexture(nil, "ARTWORK", nil, 7)
+  frame.shade:SetPoint("TOPLEFT", 2, -2)
+  frame.shade:SetPoint("BOTTOMRIGHT", -2, (bottom or 0) + 2)
+  frame.shade:SetColorTexture(0, 0, 0, 0.5)
+  frame.hiddenText = frame:CreateFontString(nil, "OVERLAY", "GameFontHighlightLarge")
+  frame.hiddenText:SetPoint("CENTER", 0, (bottom or 0) / 2)
+  frame.hiddenText:SetTextColor(1, 1, 1)
+end
+
 local function CreateRow(page, i)
   local row = CreateFrame("Button", nil, page, "BackdropTemplate")
   row:SetHeight(ROW_H)
@@ -59,13 +71,7 @@ local function CreateRow(page, i)
   row.down = ArrowButton(row, "ScrollDown")
   row.down:SetPoint("RIGHT", -6, 0)
   -- Oculta: icono en gris, textos apagados, una capa oscura y «OCULTA» grande encima
-  row.shade = row:CreateTexture(nil, "ARTWORK", nil, 7)
-  row.shade:SetPoint("TOPLEFT", 2, -2)
-  row.shade:SetPoint("BOTTOMRIGHT", -2, 2)
-  row.shade:SetColorTexture(0, 0, 0, 0.5)
-  row.hiddenText = row:CreateFontString(nil, "OVERLAY", "GameFontHighlightLarge")
-  row.hiddenText:SetPoint("CENTER")
-  row.hiddenText:SetTextColor(1, 1, 1)
+  ES.UI.HiddenLook(row)
 
   local function ShowArrows(on)
     on = on and not page.hideMode and not page.dragRow

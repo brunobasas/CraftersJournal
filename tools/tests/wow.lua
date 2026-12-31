@@ -7,6 +7,23 @@
 NOW = 2000000 -- hora fija: las pruebas dan lo mismo cada vez
 time = function() return math.floor(NOW) end
 GetTime = function() return NOW end
+
+-- El juego da error con %d y %x a partir de 2^31; este Lua no. En todas las pruebas (0.80.10: Inversiones en
+-- blanco por sumar dos fechas; openspec fix-invest-blank-tab y gold-details)
+do
+  local format = string.format
+  string.format = function(f, ...)
+    local i, args = 0, { ... }
+    for spec in tostring(f):gsub("%%%%", ""):gmatch("%%[%-%+ #0-9%.]*(%a)") do
+      i = i + 1
+      local v = (spec == "d" or spec == "i" or spec == "x" or spec == "X" or spec == "c") and tonumber(args[i])
+      if v and not (v <= 2147483647 and v >= -2147483648) then
+        error("integer overflow attempting to store " .. format("%.0f", v), 2)
+      end
+    end
+    return format(f, ...)
+  end
+end
 debugprofilestop = function() return 0 end
 -- Los fps del juego (GetFramerate): una prueba puede cambiarlos, o quitar la función
 FRAMERATE = 60
@@ -177,8 +194,7 @@ local function Mock(name)
     -- Como en el juego: anclarse a algo que ya depende de uno mismo, aunque sea por otro lado, es
     -- un error (26-12: la ventana de vender no salía, con la fila a medio crear)
     if k == "SetPoint" then return function(self, point, rel, relPoint, x, y)
-      -- (midiendo instrucciones, perf.lua, no: contaría como trabajo del addon)
-      if type(rel) == "table" and not debug.gethook() and DependsOn(rel, self, {}) then
+      if type(rel) == "table" and not debug.gethook() and DependsOn(rel, self, {}) then -- (contando instrucciones, no: no son del addon)
         error("Action[SetPoint] failed because[Cannot anchor to a region dependent on it]", 2)
       end
       self._anchors = (self._anchors or 0) + 1

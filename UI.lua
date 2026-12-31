@@ -428,6 +428,7 @@ local function CreateMainFrame()
   ES:CreateInventoryPage(AddPage("inventory", ""))
   ES:CreateInvestPage(AddPage("invest", ""))
   ES:CreateInvestItemPage(AddPage("investItem", ""))
+  ES:CreateGoldPage(AddPage("gold", ""))
   ES:CreateFavorPage(AddPage("favor", ""))
   ES:CreateCalculatorPage(AddPage("calc", ""))
   ES:CreateShoppingPage(AddPage("shopping", ""))
@@ -479,6 +480,9 @@ end
 -- martillo). Es un icono propio de Forever, sin nombre de archivo: su número
 ES.SKILLS_ICON = 8197101
 local TABS = ES.Localize({
+  -- La portada (Bruno 24-12), para todos: con la app de Windows y sin ella (27-12)
+  { key = "gold",     label = "Mi oro",               icon = "Interface\\Icons\\INV_Box_02", -- (sin monedas: se confundía con Ganar dinero, Bruno 29-12)
+    desc = "El oro de todos tus personajes: cuánto tienes, en qué lo ganas y en qué lo gastas." },
   { key = "home",     label = "Subir profesiones",    icon = "skills",
     desc = "Cómo subir cada profesión: la ruta más barata paso a paso." },
   -- (justo debajo de Subir profesiones: es lo que se usa al seguir una ruta)
@@ -542,7 +546,7 @@ end
 
 -- Claves en el orden efectivo: el guardado, sin las que ya no existen y con las que
 -- falten (pestañas nuevas de una versión posterior) tras la que las precede en el de
--- siempre (o la primera, si no las precede ninguna)
+-- siempre (o la primera, si no las precede ninguna: Mi oro, Bruno 31-12)
 function Tabs.Order()
   local saved = ES.db and ES.db.tabOrder
   if type(saved) ~= "table" then return DefaultOrder() end
@@ -581,8 +585,14 @@ function Tabs.IsHidden(key)
 end
 
 -- La pestaña en la que se abre el addon (la primera visible)
+-- (sin la app, si Mi oro es la primera se abre en la siguiente, la de siempre: quien viene a subir
+-- profesiones no nota el cambio. Tampoco quien ordenó sus pestañas antes de que existiera Mi oro: en la que eligió)
 function Tabs.StartKey()
-  return Tabs.Visible()[1]
+  local list = Tabs.Visible()
+  local saved = ES.db and ES.db.tabOrder
+  local unplaced = type(saved) == "table" and not IndexOf(saved, "gold")
+  if list[1] == "gold" and list[2] and (unplaced or not ES.HasApp()) then return list[2] end
+  return list[1]
 end
 
 -- Aplica lo elegido: las pestañas de la ventana principal, si ya existe
@@ -622,6 +632,7 @@ function Tabs.SetHidden(key, on)
     if #Tabs.Visible() <= 1 then return false, "last" end
     if type(db.hiddenTabs) ~= "table" then db.hiddenTabs = {} end
     db.hiddenTabs[key] = true
+    ES:LeaveTab(key)
   elseif type(db.hiddenTabs) == "table" then
     db.hiddenTabs[key] = nil
     if next(db.hiddenTabs) == nil then db.hiddenTabs = nil end
@@ -748,16 +759,22 @@ function ES:FlashTab(key, sound)
 end
 
 ---------------------------------------------------------------------------
--- Farmeo es nuevo (farm-tab-new-badge): hasta abrir Farmeo una vez, su pestaña lleva
--- la etiqueta «NUEVO» y, con la ventana abierta, un globo a su lado la señala. Abrir
--- Farmeo (pestaña, globo, /cj farm...) quita las dos cosas para siempre
--- (ES.db.farmTabSeen, de la cuenta); la X del globo, solo el globo (ES.db.farmTipClosed).
--- Nada con Farmeo apagado (ES.FarmEnabled) u oculto en Opciones > Pestañas
+-- Pestañas nuevas: Mi oro (gold-tab-first) y Farmeo (farm-tab-new-badge). Hasta abrirla una
+-- vez, la pestaña lleva la etiqueta «NUEVO» y, con la ventana abierta, un globo a su lado la
+-- señala (uno a la vez, en el orden de NEW_TABS). Abrirla (pestaña, globo, /cj farm...) quita
+-- las dos cosas para siempre (ES.db.goldTabSeen y farmTabSeen, de la cuenta); la X del globo,
+-- solo el globo (goldTipClosed, farmTipClosed). Nada con Farmeo apagado (ES.FarmEnabled) ni con
+-- la pestaña oculta en Opciones > Pestañas
 ---------------------------------------------------------------------------
 local TIP_W, TIP_PAD = 230, 10
 
-local function FarmTabOf(f)
-  for _, tab in ipairs(f and f.tabs or {}) do if tab.key == "farm" then return tab end end
+local NEW_TABS = {
+  { key = "gold", title = "Mi oro", text = "De dónde viene tu oro y en qué se va, con todos tus personajes. Haz clic para verlo." },
+  { key = "farm", title = "Farmeo", text = "Dónde farmear oro y cuánto da cada sitio por hora. Haz clic para verlo." },
+}
+
+local function SideTab(f, key)
+  for _, tab in ipairs(f and f.tabs or {}) do if tab.key == key then return tab end end
 end
 
 -- La cinta roja con borde dorado: en la esquina de arriba a la derecha del icono de la
@@ -850,12 +867,11 @@ local function CreateTip(f, o)
   return tip
 end
 
--- El de Farmeo: clic = abre Farmeo; X = no volver a enseñarlo
-local function CreateFarmTip(f)
-  return CreateTip(f, { title = L["Farmeo"], badge = true,
-    text = L["Dónde farmear oro y cuánto da cada sitio por hora. Haz clic para verlo."],
-    onClick = function() ES:SelectPage("farm") end,
-    onClose = function(tip) ES.db.farmTipClosed = true tip:Hide() end })
+-- El de una pestaña nueva: clic = la abre; X = no volver a enseñarlo
+local function CreateNewTabTip(f, n)
+  return CreateTip(f, { title = L[n.title], badge = true, text = L[n.text],
+    onClick = function() ES:SelectPage(n.key) end,
+    onClose = function(tip) ES.db[n.key .. "TipClosed"] = true tip:Hide() end })
 end
 
 ---------------------------------------------------------------------------
@@ -923,7 +939,7 @@ function ES:RefreshStretchTip()
 end
 
 -- Coloca el globo a la derecha de la pestaña (a la izquierda si ahí no cabe en pantalla)
-local function PlaceFarmTip(tip, tab)
+local function PlaceNewTabTip(tip, tab)
   tip:ClearAllPoints()
   tip.arrow:ClearAllPoints()
   local right = tab:GetRight()
@@ -940,29 +956,36 @@ local function PlaceFarmTip(tip, tab)
   end
 end
 
-function ES:FarmTabIsNew()
-  return ES.FarmAvailable() and not (self.db and self.db.farmTabSeen) and not Tabs.IsHidden("farm")
+-- (Tabs.Info: sin el módulo de Farmeo, su pestaña no existe)
+function ES:TabIsNew(key)
+  return Tabs.Info(key) ~= nil and not (self.db and self.db[key .. "TabSeen"]) and not Tabs.IsHidden(key)
 end
 
 -- Pone o quita la etiqueta y el globo (al crear y colocar las pestañas y al cambiar de página)
-function ES:RefreshFarmTabNew(f)
+function ES:RefreshNewTabs(f)
   f = f or main
-  local tab = FarmTabOf(f)
-  if not tab then return end
-  local on = self:FarmTabIsNew()
-  if on and not tab.newBadge then
-    tab.newBadge = CreateNewBadge(tab)
-    tab.newBadge:SetPoint("TOPRIGHT", tab.icon, "TOPRIGHT", 5, 5)
-  end
-  if tab.newBadge then
-    tab.newBadge:SetShown(on)
-    if on then tab.newBadge.pulse:Play() else tab.newBadge.pulse:Stop() end
-  end
-  local tipOn = on and not self.db.farmTipClosed
-  if tipOn and not f.farmTip then f.farmTip = CreateFarmTip(f) end
-  if f.farmTip then
-    if tipOn then PlaceFarmTip(f.farmTip, tab) end
-    f.farmTip:SetShown(tipOn)
+  local busy = false -- (ya hay un globo)
+  for _, n in ipairs(NEW_TABS) do
+    local tab = SideTab(f, n.key)
+    if tab then
+      local on = self:TabIsNew(n.key)
+      if on and not tab.newBadge then
+        tab.newBadge = CreateNewBadge(tab)
+        tab.newBadge:SetPoint("TOPRIGHT", tab.icon, "TOPRIGHT", 5, 5)
+      end
+      if tab.newBadge then
+        tab.newBadge:SetShown(on)
+        if on then tab.newBadge.pulse:Play() else tab.newBadge.pulse:Stop() end
+      end
+      local field = n.key .. "Tip" -- (f.goldTip, f.farmTip)
+      local tipOn = on and not busy and not self.db[n.key .. "TipClosed"]
+      if tipOn and not f[field] then f[field] = CreateNewTabTip(f, n) end
+      if f[field] then
+        if tipOn then PlaceNewTabTip(f[field], tab) end
+        f[field]:SetShown(tipOn)
+      end
+      busy = busy or tipOn
+    end
   end
 end
 
@@ -1023,7 +1046,15 @@ function ES:LayoutTabs(f)
     end
   end
   for _, tab in ipairs(f.tabs) do tab:SetShown(shown[tab] or false) end
-  ES:RefreshFarmTabNew(f) -- (Farmeo nuevo: oculta, nada que señalar)
+  ES:RefreshNewTabs(f) -- (una nueva oculta: nada que señalar)
+end
+
+-- Al ocultar una pestaña, la ventana no vuelve a abrirse en ella (la página que estás viendo sigue hasta que la cierras). Con la app el addon
+-- se abre en Mi oro, y quien la ocultaba la seguía viendo hasta el próximo /reload (openspec hide-tab-leaves-page)
+function ES:LeaveTab(key)
+  self.tabLastPage[key] = nil
+  if not self.sessionPage or TabOf(self.sessionPage) ~= key then return end
+  self.sessionPage = nil
 end
 
 -- Por si acaso (escala, resolución que cambia, marco colocado antes de ajustarse):
@@ -1057,8 +1088,10 @@ function ES:SelectPage(key)
   for k, page in pairs(main.pages) do page:SetShown(k == key) end
   local tab, back = TabOf(key)
   self.tabLastPage[tab] = key -- (la pestaña vuelve aquí al pulsarla otra vez)
-  if tab == "farm" and not self.db.farmTabSeen then self.db.farmTabSeen = true end -- (ya no es nueva)
-  self:RefreshFarmTabNew()
+  for _, n in ipairs(NEW_TABS) do -- (ya no es nueva)
+    if tab == n.key and not self.db[n.key .. "TabSeen"] then self.db[n.key .. "TabSeen"] = true end
+  end
+  self:RefreshNewTabs()
   for _, t in ipairs(main.tabs or {}) do t:SetChecked(t.key == tab) end
   -- "Volver" solo dentro de una pestaña (una profesión, la colección de una profesión)
   local inner = key ~= tab

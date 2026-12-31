@@ -7,6 +7,7 @@ local _, ES = ...
 --
 --   /cj whatsnew            todas las novedades (como mucho 3), sin contar como vistas
 --   /cj whatsnew 0.55.0     solo las de esa versión
+--   /cj hoy                 «Tus ventas», «Con Ganar dinero» y Enfriamientos en Mi oro, con tus datos, hasta /reload; otra vez, los quita
 --   /cj esquina             el globo que enseña a agrandar la ventana, otra vez
 --   /cj mem                 en qué se va la memoria del addon (estimado, por partes) y
 --                           cuánto había en cada momento de la entrada
@@ -553,6 +554,19 @@ ES.FarmSwitchCommand = FarmSwitchCommand -- (pruebas)
 function ES.DevCommand(msg)
   -- (con Farmeo encendido, /cj farmeo a secas abre el panel, como /cj farm)
   local farmArg = msg:match("^farmeo%s+(%S+)%s*$")
+  if msg == "hoy" then
+    local g = _G.CraftersJournalCommunity
+    if type(g) ~= "table" then g = { v = 1, farms = {} } _G.CraftersJournalCommunity = g end
+    if type(g.cards) == "table" and g.cards.sample then g.cards = nil
+    elseif ES.AppCard("cooldowns") and ES.AppCard("sales") and ES.AppCard("earn") then
+      ES:Print("La app ya trae tus tarjetas de miembro: no hace falta encenderlas.")
+      return true
+    else g.cards = { sample = true, cooldowns = time() + 86400, sales = time() + 86400, earn = time() + 86400 } end
+    ES:Print(g.cards and "«Tus ventas», «Con Ganar dinero» y Enfriamientos: encendidas para probarlas. Otra vez /cj hoy, o /reload, las quita." or "Tarjetas de miembro: apagadas.")
+    ES:ShowMainFrame("gold")
+    ES:RenderGold()
+    return true
+  end
   if farmArg or (msg == "farmeo" and not ES.FarmAvailable()) then FarmSwitchCommand(farmArg or "") return true end
   local mailArg = msg:match("^sonda%s+correo%s*(%S*)%s*$") or msg:match("^probe%s+mail%s*(%S*)%s*$")
   if mailArg then MailProbeCommand(mailArg) return true end
