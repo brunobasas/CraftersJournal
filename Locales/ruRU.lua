@@ -1668,6 +1668,7 @@ ES.Locales.ru = {
   ["Escribe el precio de los materiales de fuera: por ejemplo 2.5 (2s 50c) o 1g 20s."] = "Введите цену материалов со стороны: например, 2.5 (2с 50м) или 1g 20s.",
   ["Fabricado apuntado: %d x %s por %s."] = "Создание записано: %d × %s за %s.",
   ["Otra receta"] = "Другой рецепт",
+  ["Incluir la estación: %s"] = "Учесть ремесленную станцию: %s",
   ["Veces"] = "Раз",
   ["Obtenidos"] = "Получено",
   ["Coste total"] = "Общая стоимость",

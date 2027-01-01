@@ -1668,6 +1668,7 @@ ES.Locales.en = {
   ["Escribe el precio de los materiales de fuera: por ejemplo 2.5 (2s 50c) o 1g 20s."] = "Type the price of the materials from elsewhere: for example 2.5 (2s 50c) or 1g 20s.",
   ["Fabricado apuntado: %d x %s por %s."] = "Craft recorded: %d x %s for %s.",
   ["Otra receta"] = "Other recipe",
+  ["Incluir la estación: %s"] = "Include crafting station: %s",
   ["Veces"] = "Times",
   ["Obtenidos"] = "Obtained",
   ["Coste total"] = "Total cost",

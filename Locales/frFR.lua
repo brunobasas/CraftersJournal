@@ -1667,6 +1667,7 @@ ES.Locales.fr = {
   ["Escribe el precio de los materiales de fuera: por ejemplo 2.5 (2s 50c) o 1g 20s."] = "Saisis le prix des matériaux d'ailleurs : par exemple 2.5 (2s 50c) ou 1g 20s.",
   ["Fabricado apuntado: %d x %s por %s."] = "Fabrication notée : %d x %s pour %s.",
   ["Otra receta"] = "Autre recette",
+  ["Incluir la estación: %s"] = "Inclure la station d’artisanat : %s",
   ["Veces"] = "Fois",
   ["Obtenidos"] = "Obtenus",
   ["Coste total"] = "Coût total",

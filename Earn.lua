@@ -714,6 +714,7 @@ Earn.STATION_ITEMS = {
   [2249] = 279941, -- Tanning Rack
   [2250] = 279943, -- Spinning Wheel
   [2257] = 279982, -- Iron Oven
+  [2259] = 279952, -- Molten Foundry (smelting only: Smelt Heavy Thorium)
   [2261] = 279955, -- Master Forge
   [2264] = 279945, -- Sewing Machine
   [2265] = 279959, -- Loom

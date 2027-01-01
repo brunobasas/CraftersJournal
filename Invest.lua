@@ -29,6 +29,8 @@ local _, ES = ...
 --   en el producto: { t, kind = "craft", n, unit, total, craft, from = { { item, n, unit,
 --     src } } }: una compra con lo que costaron los materiales, fijado al fabricar.
 --     src: "book" (de la cartera, a su media), "vendor", "paid" (lo que pagaste en la AH), "ah", "zero" o "manual"
+--   A camp station, when it was ticked, is saved like any other material (1 unit, in
+--   `from` and, if taken from the portfolio, with its "use"): readers don't tell it apart
 -- (Una versión anterior del addon lee "use" como una compra: sin errores, con unidades
 -- de más en el material hasta que se actualice)
 ---------------------------------------------------------------------------
@@ -343,6 +345,12 @@ function Invest.ProposedPrice(itemID)
   return 0, "zero"
 end
 
+-- The item of the camp station the recipe needs (Master Forge...), or nil: no station, a
+-- fixed place (Black Anvil) or no known item (Earn.STATION_ITEMS)
+function Invest.Station(spell, recipe)
+  return ES.Earn and ES.Earn.StationItem(recipe, spell) or nil
+end
+
 -- Lo que sale de fabricar `times` veces la receta `spell` de itemID, sin guardar nada:
 --   { spell, recipe, times, obtained, cost, unit, parts = { { item, need, book, bookUnit,
 --     out, outUnit, src } } }
@@ -350,7 +358,9 @@ end
 -- fuera, al precio de `prices[item]` (cobre por unidad) o al propuesto. obtained: el que
 -- se escriba, o lo que da la receta por las veces. nil y por qué: "recipe", "times",
 -- "obtained", "price"
-function Invest.CraftPlan(itemID, spell, times, obtained, prices)
+-- With `withStation`, one unit (not one per craft) of the station the recipe needs
+-- (Invest.Station) is added and priced like a material
+function Invest.CraftPlan(itemID, spell, times, obtained, prices, withStation)
   local pick
   for _, p in ipairs(Invest.Recipes(itemID)) do
     if spell == nil or p.spell == spell then pick = p break end
@@ -367,8 +377,12 @@ function Invest.CraftPlan(itemID, spell, times, obtained, prices)
   end
   local book = Invest.Book()
   local plan = { spell = pick.spell, recipe = r, times = times, obtained = obtained, parts = {}, cost = 0 }
-  for _, rq in ipairs(r.r) do
-    local item, need = rq[1], rq[2] * times
+  local needs = {} -- { { item, units } }
+  for _, rq in ipairs(r.r) do needs[#needs + 1] = { rq[1], rq[2] * times } end
+  local station = withStation and Invest.Station(pick.spell, r)
+  if station then needs[#needs + 1] = { station, 1 } end
+  for _, nd in ipairs(needs) do
+    local item, need = nd[1], nd[2]
     local have = book[item] and Invest.Compute(book[item].moves)
     local fromBook = (have and not have.broken and have.units > 0) and math.min(need, have.units) or 0
     local part = { item = item, need = need, book = fromBook, bookUnit = fromBook > 0 and have.avg or nil,
@@ -407,9 +421,9 @@ end
 -- Apunta una fabricación (Invest.CraftPlan con los mismos datos): la entrada en el
 -- producto y una salida en cada material de la cartera que se gasta. true y el plan, o
 -- false y por qué (los de CraftPlan, o "item")
-function Invest:Craft(itemID, spell, times, obtained, prices)
+function Invest:Craft(itemID, spell, times, obtained, prices, withStation)
   if type(itemID) ~= "number" then return false, "item" end
-  local plan, why = Invest.CraftPlan(itemID, spell, times, obtained, prices)
+  local plan, why = Invest.CraftPlan(itemID, spell, times, obtained, prices, withStation)
   if not plan then return false, why end
   local book = Invest.Book()
   local t = time()

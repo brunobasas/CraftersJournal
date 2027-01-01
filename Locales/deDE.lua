@@ -1667,6 +1667,7 @@ ES.Locales.de = {
   ["Escribe el precio de los materiales de fuera: por ejemplo 2.5 (2s 50c) o 1g 20s."] = "Gib den Preis der Materialien von außerhalb ein: zum Beispiel 2.5 (2s 50c) oder 1g 20s.",
   ["Fabricado apuntado: %d x %s por %s."] = "Herstellung eingetragen: %d x %s für %s.",
   ["Otra receta"] = "Anderes Rezept",
+  ["Incluir la estación: %s"] = "Handwerksstation mitrechnen: %s",
   ["Veces"] = "Anzahl",
   ["Obtenidos"] = "Erhalten",
   ["Coste total"] = "Gesamtkosten",

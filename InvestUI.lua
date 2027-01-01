@@ -541,9 +541,9 @@ local function CraftRefresh(f)
   f.refreshing = true
   f.err:SetText("")
   f.values = {} -- (pruebas)
-  local plan, why = Invest.CraftPlan(f.itemID, f.spell, f.times:GetText(), f.obtained:GetText(), CraftPrices(f))
+  local plan, why = Invest.CraftPlan(f.itemID, f.spell, f.times:GetText(), f.obtained:GetText(), CraftPrices(f), f.withStation)
   -- (sin plan, las filas con una vez: se ven los materiales igual)
-  local shown = plan or Invest.CraftPlan(f.itemID, f.spell, 1, nil, {})
+  local shown = plan or Invest.CraftPlan(f.itemID, f.spell, 1, nil, {}, f.withStation)
   f.plan = plan
   local parts = shown and shown.parts or {}
   for i, row in ipairs(f.rows) do
@@ -590,7 +590,7 @@ local function CraftRefresh(f)
 end
 
 local function SaveCraft(f)
-  local ok, plan = Invest:Craft(f.itemID, f.spell, f.times:GetText(), f.obtained:GetText(), CraftPrices(f))
+  local ok, plan = Invest:Craft(f.itemID, f.spell, f.times:GetText(), f.obtained:GetText(), CraftPrices(f), f.withStation)
   if not ok then
     CraftRefresh(f)
     return false
@@ -600,6 +600,46 @@ local function SaveCraft(f)
   ES:RenderInvest()
   ES:RenderInvestItem()
   return true
+end
+
+-- Window height: the rows for the recipe's materials, plus the station row
+local function CraftLayout(f)
+  local n = 0
+  for _, p in ipairs(Invest.Recipes(f.itemID)) do n = math.max(n, #p.recipe.r) end
+  if f.withStation then n = n + 1 end
+  n = math.min(n, #f.rows)
+  f.box:ClearAllPoints()
+  f.box:SetPoint("TOPLEFT", 18, -CRAFT_TOP - n * CRAFT_ROW_H - 8)
+  f.box:SetPoint("TOPRIGHT", -18, -CRAFT_TOP - n * CRAFT_ROW_H - 8)
+  f:SetHeight(CRAFT_TOP + n * CRAFT_ROW_H + 8 + 54 + 92)
+end
+
+-- Before a resize with the window open: anchor it by its top left corner where it is now,
+-- so only the bottom edge moves (anchored by its centre it grows both ways)
+local function CraftPinTop(f)
+  local left, top = f:GetLeft(), f:GetTop()
+  if not (left and top) then return end
+  f:ClearAllPoints()
+  f:SetPoint("TOPLEFT", UIParent, "BOTTOMLEFT", left, top)
+end
+
+-- The "include crafting station" checkbox, labelled with the station's name: only when the
+-- chosen recipe needs one that is an item. Unticked each time the window opens or the recipe changes
+local function CraftStation(f)
+  f.withStation = false
+  f.station = nil
+  for _, p in ipairs(Invest.Recipes(f.itemID)) do
+    if p.spell == f.spell then
+      f.station = Invest.Station(p.spell, p.recipe)
+      if f.station then
+        local name = ES.UI.ItemLabel(f.station, ES.Earn.StationName(p.recipe, p.spell) or L["Objeto "] .. f.station)
+        f.stationLabel:SetText(string.format(L["Incluir la estación: %s"], name))
+      end
+    end
+  end
+  f.stationCheck:SetChecked(false)
+  f.stationCheck:SetShown(f.station ~= nil)
+  f.stationLabel:SetShown(f.station ~= nil)
 end
 
 local function CraftFrame()
@@ -654,7 +694,10 @@ local function CraftFrame()
     f.refreshing = true
     for _, row in ipairs(f.rows) do row.price:SetText("") end
     f.refreshing = false
+    CraftStation(f)
     CraftRefresh(f)
+    CraftPinTop(f)
+    CraftLayout(f)
   end)
 
   local function Box(label, x, y, width)
@@ -677,9 +720,34 @@ local function CraftFrame()
   local mats = ES.UI.Label(f, L["Materiales"], "GameFontNormal")
   mats:SetPoint("TOPLEFT", 24, -124)
 
+  -- Include the camp station too (CraftStation), at the right of the materials heading
+  f.stationLabel = ES.UI.Label(f, "", "GameFontHighlightSmall")
+  f.stationLabel:SetPoint("TOPRIGHT", -24, -125)
+  f.stationLabel:SetJustifyH("RIGHT")
+  f.stationCheck = CreateFrame("CheckButton", nil, f, "UICheckButtonTemplate")
+  f.stationCheck:SetSize(24, 24)
+  f.stationCheck:SetPoint("RIGHT", f.stationLabel, "LEFT", -2, 0)
+  f.stationCheck:SetScript("OnClick", function(self)
+    f.withStation = self:GetChecked() and true or false
+    -- (its row starts clean, so the price is proposed again)
+    for _, p in ipairs(Invest.Recipes(f.itemID)) do
+      local row = p.spell == f.spell and f.rows[#p.recipe.r + 1]
+      if row then
+        f.proposed[f.station] = nil
+        f.refreshing = true
+        row.price:SetText("")
+        f.refreshing = false
+      end
+    end
+    CraftRefresh(f)
+    CraftPinTop(f)
+    CraftLayout(f)
+  end)
+
   -- Una fila por material: icono, "30 x Gromsblood", de dónde sale y, si es de fuera, su
   -- precio por unidad
-  for i = 1, 8 do
+  -- (9 rows: at most 8 materials, plus the station)
+  for i = 1, 9 do
     local row = CreateFrame("Frame", nil, f)
     row:SetHeight(CRAFT_ROW_H)
     row:SetPoint("TOPLEFT", 20, -CRAFT_TOP - (i - 1) * CRAFT_ROW_H)
@@ -763,15 +831,9 @@ function OpenCraft(itemID)
   f.times:SetText("1")
   f.obtained:SetText("")
   f.refreshing = false
+  CraftStation(f)
   CraftRefresh(f)
-  -- Alto: lo que piden los materiales de la receta
-  local n = #list[1].recipe.r
-  for _, p in ipairs(list) do n = math.max(n, #p.recipe.r) end
-  n = math.min(n, #f.rows)
-  f.box:ClearAllPoints()
-  f.box:SetPoint("TOPLEFT", 18, -CRAFT_TOP - n * CRAFT_ROW_H - 8)
-  f.box:SetPoint("TOPRIGHT", -18, -CRAFT_TOP - n * CRAFT_ROW_H - 8)
-  f:SetHeight(CRAFT_TOP + n * CRAFT_ROW_H + 8 + 54 + 92)
+  CraftLayout(f)
   f:Show()
   f.times:SetFocus()
 end

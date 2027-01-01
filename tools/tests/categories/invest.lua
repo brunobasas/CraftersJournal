@@ -1866,6 +1866,275 @@ test("fabricar: el detalle compara con vender hoy los materiales", function()
   ES:RenderInvestItem()
   expect_eq(page.materialsValue, nil, "con un material sin precio sale la línea")
 end)
+
+---------------------------------------------------------------------------
+-- The camp station in a craft ("include crafting station" checkbox): Lionheart Helm needs
+-- a Master Forge. One per entry, priced like a material
+---------------------------------------------------------------------------
+local HELM, HELM_SPELL, FORGE, LOOM = 12640, 16729, 279955, 279959
+local PULVERIZER, LINEN_BOLT = 11608, 2996 -- (Black Anvil, a fixed place; no station)
+local CLAW, ARCANITE = 8146, 12360 -- (two of the helm's materials)
+
+local function FromOf(move, item)
+  for _, f in ipairs(move.from) do if f.item == item then return f end end
+end
+
+local function TickStation(f, on)
+  f.stationCheck:SetChecked(on)
+  f.stationCheck:GetScript("OnClick")(f.stationCheck)
+end
+
+test("station: which recipes offer it, and every camp station has its item", function()
+  local function StationOf(itemID)
+    local p = expect(ES.Invest.Recipes(itemID)[1], "no recipe for %d", itemID)
+    return ES.Invest.Station(p.spell, p.recipe), p.spell
+  end
+  local station, spell = StationOf(HELM)
+  expect_eq(spell, HELM_SPELL, "Lionheart Helm recipe")
+  expect_eq(station, FORGE, "Lionheart Helm station")
+  expect_eq(StationOf(PULVERIZER), nil, "Black Anvil is a fixed place: no checkbox")
+  expect_eq(StationOf(LINEN_BOLT), nil, "recipe without a station")
+  -- A new camp focus without an item (after a patch) would silently get no checkbox
+  for focus, f in pairs(ES.Data.StationFoci) do
+    local item = ES.Earn.STATION_ITEMS[focus]
+    if f[1] == "camp" then
+      expect(item, "focus %d (%s): no item", focus, f[2])
+      local name = ES.Data.ItemNames[item]
+      if name then expect_eq(name, (f[2]:gsub("%?", "")), "item of focus " .. focus) end
+    else
+      expect_eq(item, nil, "fixed focus with an item: " .. f[2])
+    end
+  end
+  -- No recipe in the data produces the Molten Foundry: scans still have to follow its price
+  expect_eq(ES.Invest.Station(1306126, ES.Data.Mining.recipes[1306126]), 279952, "Smelt Heavy Thorium")
+  expect(ES.History:IsTracked(279952), "scans don't follow the Molten Foundry")
+end)
+
+test("station: unticked, the cost and the saved data are as before", function()
+  Buy(FORGE, 1, 3 * G) -- (holding one doesn't add it by itself)
+  local plan = ES.Invest.CraftPlan(HELM, nil, 1)
+  expect_eq(#plan.parts, 5, "materials")
+  expect(not PartOf(plan, FORGE), "unticked, the station is listed")
+  expect_eq(ES.Invest.CraftPlan(HELM, nil, 1, nil, nil, false).cost, plan.cost, "with false")
+  expect(ES.Invest:Craft(HELM, nil, 1), "the craft is not saved")
+  local m = ES.Invest:Item(HELM).moves[1]
+  expect_eq(#m.from, 5, "saved materials")
+  expect(not FromOf(m, FORGE), "unticked, the station is saved")
+  expect_eq(m.total, plan.cost, "saved cost")
+  local forge = ES.Invest:Item(FORGE)
+  expect(forge.units == 1 and #forge.moves == 1, "unticked, it uses the portfolio's station")
+end)
+
+test("station: ticked, one per entry, priced in the same order as a material", function()
+  local vendor = ES.Data.VendorPrices[FORGE]
+  ES.Data.VendorPrices[FORGE] = nil
+  InstallAuctionator()
+  local function Check(src, unit, manual)
+    local prices = manual and { [FORGE] = manual } or nil
+    local base = ES.Invest.CraftPlan(HELM, nil, 3).cost
+    local plan = ES.Invest.CraftPlan(HELM, nil, 3, nil, prices, true)
+    local part = expect(PartOf(plan, FORGE), "%s: no station", src)
+    expect(part.need == 1 and part.out == 1 and part.book == 0, "%s: %d, not one per entry", src, part.need)
+    expect_eq(part.src, src, "price source")
+    expect_eq(part.outUnit, unit, src .. ": price")
+    expect_eq(plan.cost, base + unit, src .. ": total cost")
+    expect_near(plan.unit, plan.cost / 3, 1e-9, src .. ": cost per unit")
+  end
+  Check("zero", 0)
+  Days(FORGE, { [0] = 5 * G })
+  Check("ah", 5 * G)
+  ES.Sales.Add(NOW - 3600, "buy", FORGE, 1, 4 * G)
+  Check("paid", 4 * G)
+  ES.Data.VendorPrices[FORGE] = 6 * G
+  Check("vendor", 6 * G)
+  Check("manual", 2 * G, 2 * G)
+  ES.Data.VendorPrices[FORGE] = vendor
+  expect_eq(select(2, ES.Invest.CraftPlan(HELM, nil, 1, nil, { [FORGE] = -1 }, true)), "price", "negative price")
+  expect_eq(select(2, ES.Invest.CraftPlan(HELM, nil, 1, nil, { [FORGE] = false }, true)), "price", "unreadable price")
+  -- Saved as bought outside: in the breakdown, and deleting leaves nothing of it
+  local base = ES.Invest.CraftPlan(HELM, nil, 1).cost
+  expect(ES.Invest:Craft(HELM, nil, 1, nil, { [FORGE] = 2 * G }, true), "the craft is not saved")
+  local m = ES.Invest:Item(HELM).moves[1]
+  local f = expect(FromOf(m, FORGE), "the station is not in the breakdown")
+  expect(f.n == 1 and f.unit == 2 * G and f.src == "manual", "breakdown: %s %s %s", tostring(f.n), tostring(f.unit), tostring(f.src))
+  expect_eq(m.total, base + 2 * G, "saved cost")
+  expect_eq(ES.Invest.Book()[FORGE], nil, "bought outside, it enters the portfolio")
+  ES.Invest:Remove(HELM, 1)
+  expect_eq(ES.Invest.Book()[HELM], nil, "not deleted")
+end)
+
+test("station: from the portfolio at its average; deleting gives it back, from either side", function()
+  Buy(FORGE, 2, 3 * G)
+  local base = ES.Invest.CraftPlan(HELM, nil, 1).cost
+  local plan = ES.Invest.CraftPlan(HELM, nil, 1, nil, { [FORGE] = 9 * G }, true)
+  local part = PartOf(plan, FORGE)
+  expect(part.book == 1 and part.out == 0, "not from the portfolio: %d and %d", part.book, part.out)
+  expect_eq(plan.cost, base + 3 * G, "at its average, not at the typed price")
+  local function Craft()
+    expect(ES.Invest:Craft(HELM, nil, 1, nil, nil, true), "the craft is not saved")
+    return ES.Invest:Item(HELM).moves[1]
+  end
+  local m = Craft()
+  local f = expect(FromOf(m, FORGE), "the station is not in the breakdown")
+  expect(f.n == 1 and f.unit == 3 * G and f.src == "book", "breakdown: %s %s %s", tostring(f.n), tostring(f.unit), tostring(f.src))
+  local forge = ES.Invest:Item(FORGE)
+  expect(forge.units == 1 and forge.used == 1 and forge.into == HELM, "not taken from the portfolio")
+  expect_eq(forge.realized, 0, "using it realizes a profit or loss")
+  local use = forge.moves[2]
+  expect(use.kind == "use" and use.craft == m.craft, "its use is not linked to the craft")
+  -- What an older version reads: the same fields and the same kinds of move
+  for _, x in ipairs(m.from) do
+    for k in pairs(x) do expect(k == "item" or k == "n" or k == "unit" or k == "src", "new field in from: %s", k) end
+  end
+  expect_eq(table.concat(ES.Invest.CraftItems(m.craft, HELM), ","), tostring(FORGE), "other items that change")
+  ES.Invest:Remove(HELM, 1)
+  forge = ES.Invest:Item(FORGE)
+  expect(forge.units == 2 and #forge.moves == 1 and ES.Invest.Book()[HELM] == nil, "deleting from the product")
+  expect_near(forge.cost, 6 * G, 1e-6, "cost given back")
+  Craft()
+  ES.Invest:Remove(FORGE, 2)
+  expect(ES.Invest:Item(FORGE).units == 2 and ES.Invest.Book()[HELM] == nil, "deleting from the station")
+end)
+
+test("station: the window's checkbox, unticked every time it opens", function()
+  local vendor = ES.Data.VendorPrices[FORGE]
+  ES.Data.VendorPrices[FORGE] = nil
+  OpenPage("invest")
+  ES.OpenInvestCraft(HELM)
+  local f = ES.InvestCraft()
+  expect(f.stationCheck:IsShown() and not f.stationCheck:GetChecked(), "the checkbox is not shown unticked")
+  expect(f.stationLabel:GetText():find("Master Forge", 1, true), "it doesn't name the station: %s", f.stationLabel:GetText())
+  expect(not ShownRows(f)[FORGE], "unticked, its row is shown")
+  local total, height = f.values.total, f._height
+  local base = ES.Invest.CraftPlan(HELM, nil, 1).cost
+  TickStation(f, true)
+  local row = expect(ShownRows(f)[FORGE], "ticked, its row is not shown")
+  expect(row.name:GetText():find("1 x ", 1, true), "one: %s", row.name:GetText())
+  expect(row.price:IsShown(), "no price to change")
+  -- (the same "where this price came from" text as a material with no price)
+  expect_eq(row.origin:GetText(), ShownRows(f)[CLAW].origin:GetText(), "price source text")
+  expect_eq(f._height, height + 30, "the window doesn't grow by one row")
+  Type(row.price, "5g")
+  expect_eq(f.values.total, ES.Money(base + 5 * G), "cost with the station")
+  Type(f.times, "3")
+  row = ShownRows(f)[FORGE]
+  expect(row.name:GetText():find("1 x ", 1, true), "one per entry: %s", row.name:GetText())
+  expect_eq(row.price:GetText(), "5g", "the typed price is lost")
+  Type(f.times, "1")
+  Type(row.price, "x")
+  expect(f.err:GetText() ~= "", "an invalid price gives no warning")
+  TickStation(f, false)
+  expect(not ShownRows(f)[FORGE], "unticked, its row stays")
+  expect_eq(f.values.total, total, "unticked, the usual cost")
+  expect_eq(f._height, height, "the window doesn't go back to its height")
+  -- Ticked again, the proposed price and the cost shown agree
+  TickStation(f, true)
+  expect_eq(ShownRows(f)[FORGE].price:GetText(), ES.Calc.FormatMoney(0), "price proposed again")
+  expect_eq(f.values.total, total, "cost with the station at 0")
+  -- Opened again: unticked
+  f:Hide()
+  ES.OpenInvestCraft(HELM)
+  expect(not f.stationCheck:GetChecked() and not ShownRows(f)[FORGE], "it opens ticked")
+  -- Ticked and saved: the move's breakdown shows it
+  TickStation(f, true)
+  Type(ShownRows(f)[FORGE].price, "5g")
+  f.ok:GetScript("OnClick")(f.ok)
+  expect(not f:IsShown(), "not saved")
+  expect_eq(ES.Invest:Item(HELM).moves[1].total, base + 5 * G, "saved cost")
+  ES:ShowInvestItem(HELM)
+  RunTimers()
+  TOOLTIP = {}
+  local moveRow = ItemPage().movesList.rows[1]
+  moveRow.tooltip(moveRow)
+  local text = Plain(table.concat(TOOLTIP, "\n"))
+  expect(text:find("1 x " .. Plain(ES.UI.ItemLabel(FORGE, "")), 1, true), "the breakdown doesn't name the station:\n%s", text)
+  ES.Data.VendorPrices[FORGE] = vendor
+end)
+
+test("station: ticking only moves the window's bottom edge", function()
+  OpenPage("invest")
+  ES.OpenInvestCraft(HELM)
+  local f = ES.InvestCraft()
+  -- Where the top edge is, from the last anchor and the height asked for
+  local SCREEN_MIDDLE = 600
+  local function Top()
+    local p = f._points[#f._points]
+    if p[1] == "TOPLEFT" then return p[5] end
+    expect_eq(p[1], "CENTER", "unexpected anchor")
+    return SCREEN_MIDDLE + p[5] + f._height / 2
+  end
+  f.GetTop = function() return Top() end
+  f.GetLeft = function() return 300 end
+  local top, height = Top(), f._height
+  TickStation(f, true)
+  expect(f._height > height, "the window did not grow")
+  expect_eq(Top(), top, "ticked, the top edge moved")
+  TickStation(f, false)
+  expect_eq(Top(), top, "unticked, the top edge moved")
+  -- Dragged somewhere else, it stays where it was left
+  f:ClearAllPoints()
+  f:SetPoint("TOPLEFT", UIParent, "BOTTOMLEFT", 20, 900)
+  TickStation(f, true)
+  expect_eq(Top(), 900, "after dragging, the top edge moved")
+end)
+
+test("station: from the portfolio, shown in the window like a material", function()
+  Buy(FORGE, 1, 3 * G)
+  Buy(ARCANITE, 12, 3 * G) -- (a material at the same average, to compare the text)
+  OpenPage("invest")
+  ES.OpenInvestCraft(HELM)
+  local f = ES.InvestCraft()
+  TickStation(f, true)
+  local row = expect(ShownRows(f)[FORGE], "no row")
+  expect(not row.price:IsShown(), "from the portfolio, yet with a price to change")
+  expect_eq(row.origin:GetText(), ShownRows(f)[ARCANITE].origin:GetText(), "price source text")
+end)
+
+test("station: no checkbox for recipes without a station or with a fixed one", function()
+  OpenPage("invest")
+  ES.OpenInvestCraft(HELM)
+  local f = ES.InvestCraft()
+  TickStation(f, true)
+  for _, item in ipairs({ LINEN_BOLT, PULVERIZER }) do
+    ES.OpenInvestCraft(item)
+    expect(not f.stationCheck:IsShown() and not f.stationLabel:IsShown(), "%d: offers the checkbox", item)
+    expect(not f.withStation, "%d: still ticked from the previous recipe", item)
+    local p = ES.Invest.Recipes(item)[1]
+    expect_eq(#ES.Invest.CraftPlan(item, nil, 1, nil, nil, true).parts, #p.recipe.r, "asking for it adds a row")
+  end
+end)
+
+test("station: with a recipe's 8 materials, all 9 rows fit", function()
+  local out = ES.Data.Tailoring.recipes[18454].out[1] -- (Gloves of Spell Mastery: Loom)
+  OpenPage("invest")
+  ES.OpenInvestCraft(out)
+  local f = ES.InvestCraft()
+  TickStation(f, true)
+  local n = 0
+  for _ in pairs(ShownRows(f)) do n = n + 1 end
+  expect_eq(n, 9, "rows")
+  expect(ShownRows(f)[LOOM], "no Loom row")
+end)
+
+test("station: old saved data reads and deletes the same", function()
+  Boot({ invest = { account = { ["Realm-Alliance"] = {
+    [8846] = { moves = { { t = NOW - 200, kind = "buy", n = 20, unit = 50 * S },
+      { t = NOW - 100, kind = "use", n = 20, unit = 50 * S, craft = "1.1", into = TITANS } } },
+    [TITANS] = { moves = { { t = NOW - 100, kind = "craft", n = 1, total = 10 * G, unit = 10 * G, craft = "1.1",
+      from = { { item = 8846, n = 20, unit = 50 * S, src = "book" } } } } },
+  } } } })
+  expect_near(ES.Invest:Item(TITANS).cost, 10 * G, 0.5, "cost of the old craft")
+  OpenPage("invest")
+  ES:ShowInvestItem(TITANS)
+  RunTimers()
+  local row = ItemPage().movesList.rows[1]
+  TOOLTIP = {}
+  row.tooltip(row)
+  expect(#TOOLTIP > 0, "no breakdown")
+  ES.Invest:Remove(TITANS, 1)
+  expect_eq(ES.Invest:Item(8846).units, 20, "not undone")
+end, { boot = false })
+
 ---------------------------------------------------------------------------
 -- Historial de 7 días de la comunidad (free-community-prices 3.4, la app lo escribe en
 -- CraftersJournalPrices.houses[clave].history)

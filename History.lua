@@ -55,6 +55,8 @@ function History:IsTracked(itemID)
         end
       end
     end
+    -- (stations Investments can price: no recipe in the data produces the Molten Foundry)
+    for _, item in pairs(ES.Earn and ES.Earn.STATION_ITEMS or {}) do tracked[item] = true end
   end
   return tracked[itemID]
 end
