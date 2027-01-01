@@ -71,9 +71,18 @@ local function DependsOn(region, target, seen)
   return false
 end
 
+local RECT = { GetLeft = 1, GetRight = 2, GetBottom = 3, GetTop = 4 }
 local function Mock(name)
   local m = { _scripts = {}, _events = {}, _name = name, _shown = false }
   return setmetatable(m, { __index = function(t, k)
+    local rect = rawget(t, "_rect")
+    if rect and RECT[k] then return function() return rect[RECT[k]] end end
+    if k == "GetEffectiveScale" and (rect or rawget(t, "_effective")) then
+      return function() return rawget(t, "_effective") or 1 end
+    end
+    -- (as in the game, a new owner drops the tooltip's anchors)
+    if k == "SetOwner" then return function(self, owner) self._owner, self._anchors, self._anchorTo, self._points = owner, 0, nil, nil end end
+    if k == "GetOwner" then return function(self) return self._owner end end
     if k == "SetScript" then return function(self, n, f) self._scripts[n] = f end end
     if k == "GetScript" then return function(self, n) return self._scripts[n] end end
     if k == "HookScript" then return function(self, n, f)
@@ -102,7 +111,7 @@ local function Mock(name)
     if k == "UnregisterAllEvents" then return function(self) self._events, self._units = {}, nil end end
     if k == "IsEventRegistered" then return function(self, e) return self._events[e] or false end end
     if k == "GetWidth" or k == "GetHeight" or k == "GetEffectiveScale" or k == "GetStringWidth" or k == "GetUnboundedStringWidth"
-      or k == "GetFrameLevel" or k == "GetLeft" or k == "GetTop" or k == "GetRight" or k == "GetBottom" then
+      or k == "GetLeft" or k == "GetTop" or k == "GetRight" or k == "GetBottom" then
       return function() return 100 end
     end
     -- Ancho del texto de un botón (fit-ui-texts): una estimación, 6 px por letra sin los
@@ -112,6 +121,27 @@ local function Mock(name)
       local n = select(2, t:gsub("[^\128-\191]", ""))
       return n * 6
     end end
+    -- Stacking: strata (its own or the parent's), frame level (100 until set), toplevel and
+    -- Raise, which puts the frame above everything raised before it. As seen in the game, Raise
+    -- does not change GetFrameLevel: the new place is in GetRaisedFrameLevel
+    if k == "SetFrameStrata" then return function(self, v) self._strata = v end end
+    if k == "GetFrameStrata" then return function(self)
+      local f = self
+      while f and not rawget(f, "_strata") do f = rawget(f, "_parent") end
+      return f and f._strata or "MEDIUM"
+    end end
+    if k == "SetFrameLevel" then return function(self, v) self._level = v end end
+    if k == "GetFrameLevel" then return function(self) return self._level or 100 end end
+    if k == "SetToplevel" then return function(self, v) self._toplevel = v and true or false end end
+    if k == "IsToplevel" then return function(self) return self._toplevel == true end end
+    if k == "Raise" then return function(self)
+      RAISES = (RAISES or 0) + 1
+      self._raised = 1000 + 100 * RAISES
+    end end
+    if k == "GetRaisedFrameLevel" then return function(self) return self._raised or self:GetFrameLevel() end end
+    if k == "EnableMouse" then return function(self, v) self._mouse = v ~= false end end
+    if k == "IsMouseEnabled" then return function(self) return self._mouse == true end end
+    if k == "IsForbidden" then return function() return false end end
     if k == "GetScale" then return function(self) return self._scale or 1 end end
     if k == "SetScale" then return function(self, v) self._scale = v end end
     if k == "GetText" then return function(self) return self._text or "" end end
@@ -606,7 +636,7 @@ function AuctionatorUpdated() for _, cb in ipairs(AUCTIONATOR_CALLBACKS) do cb()
 -- el addon llame y no esté aquí es casi seguro un error (sale como fallo)
 WIDGET_API = {}
 for name in ([[
-  AddDoubleLine AddLine ClearAllPoints ClearFocus CreateAnimation CreateAnimationGroup
+  AddDoubleLine AddLine GetOwner SetAnchorType ClearAllPoints ClearFocus CreateAnimation CreateAnimationGroup
   CreateFontString CreateTexture EnableMouse EnableMouseWheel GetFontString GetFrameStrata
   GetNormalTexture GetParent GetPushedTexture GetStringHeight GetVerticalScroll
   GetVerticalScrollRange HasFocus HighlightText HookScript IsMouseOver LockHighlight Play

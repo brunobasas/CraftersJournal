@@ -531,7 +531,8 @@ local function CreateWindow()
     insets = { left = 6, right = 6, top = 6, bottom = 6 },
   })
   f:SetBackdropColor(0.045, 0.042, 0.037, 0.99)
-  f:SetFrameStrata("DIALOG")
+  f:SetFrameStrata("MEDIUM") -- (other windows can go in front: ES.RaiseWindow)
+  f:SetToplevel(true)
   f:SetMovable(true)
   f:EnableMouse(true)
   f:SetClampedToScreen(true)
@@ -750,6 +751,11 @@ function ES.WhatsNewTurn(dir)
   if i >= 1 and i <= #f.pages then ShowPage(f, i) end
 end
 
+local function OpenWindow(f)
+  f:Show()
+  ES.RaiseWindow(f)
+end
+
 -- Rellena la ventana con `notes` (de ES:WhatsNewSince) y la enseña. `dev`: vista de
 -- desarrollo (lo dice abajo y no cuenta como vista). `welcome`: la bienvenida de una
 -- instalación nueva (app-hint-first-install), con su propia cabecera
@@ -789,7 +795,7 @@ function ES:ShowWhatsNew(notes, dev, welcome)
     f.devTag:SetPoint("TOPLEFT", 16, -12)
     f.choiceView:Fill(items[1])
     f.choiceView:Show()
-    f:Show()
+    OpenWindow(f)
     return
   end
 
@@ -805,7 +811,7 @@ function ES:ShowWhatsNew(notes, dev, welcome)
     f.pages = items
     ShowPage(f, 1)
     f.page:Show()
-    f:Show()
+    OpenWindow(f)
     return
   end
 
@@ -832,7 +838,7 @@ function ES:ShowWhatsNew(notes, dev, welcome)
   -- sección por versión, una tras otra: salía muy larga), las destacadas primero
   FillRows(f, items, S.content)
   if solo then f:SetHeight(math.min(S.h, S.h - S.visible + f.content:GetHeight())) end
-  f:Show()
+  OpenWindow(f)
 end
 
 -- Al entrar: si hay versión nueva con notas, la ventana (una vez por versión)

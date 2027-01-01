@@ -1824,6 +1824,7 @@ local function CreateRow(parent)
     -- Botón seguro encima: estrella o usar el objeto de la fila (Waypoints.lua, HoverRow)
     if WantsHover(self) then ES.Waypoints.HoverRow(self) end
     if self.tooltip then self.tooltip(self) end
+    ES.Waypoints.TooltipBesideRow(self)
     -- Fila que publica en la AH: su precio, al día antes del clic (Sell.CheckNow)
     if self.sale and ES:IsAuctionHouseOpen() then ES.AuctionSell.CheckNow(self.sale.itemID) end
   end)

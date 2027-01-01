@@ -963,7 +963,7 @@ local function CreateUI()
     insets = { left = 5, right = 5, top = 5, bottom = 5 },
   })
   frame:SetBackdropColor(0.045, 0.042, 0.037, 0.99)
-  -- Siempre por encima de las ventanas (la del addon va en HIGH, como la mayoría): si
+  -- Siempre por encima de las ventanas (la del addon va en MEDIUM, como las del juego): si
   -- no, al abrirlo con su botón podía quedar debajo de la ventana y no verse
   frame:SetFrameStrata("DIALOG")
   frame:SetMovable(true)

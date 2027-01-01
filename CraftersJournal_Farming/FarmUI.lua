@@ -4034,6 +4034,7 @@ local function Window(title)
     pcall(SetPortraitToTexture, portrait, BAG_ICON)
   end
   f:SetFrameStrata("MEDIUM")
+  f:SetToplevel(true)
   f:SetClampedToScreen(true)
   f:SetMovable(true)
   f:EnableMouse(true)
@@ -4380,6 +4381,7 @@ local function CreateMini()
     })
   end
   m:SetFrameStrata("MEDIUM")
+  m:SetToplevel(true)
   m:SetClampedToScreen(true)
   m:SetMovable(true)
   m:EnableMouse(true)
@@ -4629,6 +4631,7 @@ function FarmUI.ShowPanel()
     PlacePanel()
     panel:Show()
   end
+  ES.RaiseWindow(db.collapsed and mini or panel)
   FarmUI.RenderPanel()
   FarmUI.UpdatePanelButton()
 end
@@ -4682,6 +4685,7 @@ function FarmUI.SetCollapsed(on)
     if x and y then SavePanelPosition() end
     panel:Show()
   end
+  ES.RaiseWindow(on and mini or panel)
   FarmUI.RenderPanel()
 end
 

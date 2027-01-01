@@ -762,7 +762,9 @@ local function CreateWindow()
   f:RegisterForDrag("LeftButton")
   f:SetScript("OnDragStart", f.StartMoving)
   f:SetScript("OnDragStop", f.StopMovingOrSizing)
-  f:SetFrameStrata("DIALOG") -- (encima de la ventana principal, que va en HIGH)
+  -- The main window's strata, so other windows can go in front; it opens above (ES:OpenOptions)
+  f:SetFrameStrata("MEDIUM")
+  f:SetToplevel(true)
   f:Hide()
   tinsert(UISpecialFrames, "CraftersJournalOptionsFrame") -- cerrar con Escape
 
@@ -953,10 +955,17 @@ function ES:OpenOptions(category)
   local w = self:OptionsWindow()
   if category then w.selected = category end
   if w:IsShown() then w:Refresh() else w:Show() end
+  ES.RaiseWindow(w)
+end
+
+-- Are the options open but behind `frame`?
+function ES:OptionsCovered(frame)
+  return window ~= nil and window:IsShown() and ES.StackLevel(window) < ES.StackLevel(frame)
 end
 
 -- Engranaje de la cabecera: abre o cierra la ventana
-function ES:ToggleOptions()
-  if window and window:IsShown() then window:Hide() return end
+-- `covered`: open but behind the main window, so bring them to the front instead of closing
+function ES:ToggleOptions(covered)
+  if window and window:IsShown() and not covered then window:Hide() return end
   self:OpenOptions()
 end

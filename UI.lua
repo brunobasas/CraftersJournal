@@ -308,6 +308,72 @@ end
 -- Cuánto se ha ensanchado la ventana principal (ES.UI.WideWidth, ProfessionUI.lua)
 function ES.ExtraWidth() return main and main.extraWidth() or 0 end
 
+-- Window stacking: a toplevel window comes to the front of its strata when it (or a child of
+-- it) is clicked, and goes behind when another one is, like the game's windows and other
+-- addons'. This also brings it to the front when it is opened. A protected frame cannot be
+-- raised in combat (none of ours is one, GitHub #11: the check is in case that changes)
+function ES.RaiseWindow(f)
+  if InCombatLockdown and InCombatLockdown() and f.IsProtected and f:IsProtected() then return end
+  f:Raise()
+end
+
+-- Where a window is in its strata: raising it does not change GetFrameLevel
+function ES.StackLevel(f)
+  return f.GetRaisedFrameLevel and f:GetRaisedFrameLevel() or f:GetFrameLevel()
+end
+
+-- A frame's left, right, bottom and top on screen, or nil
+local function ScreenRect(f)
+  local s = tonumber(f:GetEffectiveScale())
+  local l, r = tonumber(f:GetLeft()), tonumber(f:GetRight())
+  local b, t = tonumber(f:GetBottom()), tonumber(f:GetTop())
+  if s and l and r and b and t then return l * s, r * s, b * s, t * s end
+end
+
+local function TakesMouse(f)
+  return not (f.IsForbidden and f:IsForbidden()) and f:IsShown() and (f:IsMouseEnabled() or f:IsToplevel())
+end
+
+-- Is `f` drawn in front of `window`, up to HIGH (where the secure button over a row is)?
+-- What is in a higher strata is above that button too
+local function InFrontOf(f, window)
+  if f == window or not TakesMouse(f) then return false end
+  local strata = f:GetFrameStrata()
+  if strata == "HIGH" then return true end
+  return strata == window:GetFrameStrata() and ES.StackLevel(f) > ES.StackLevel(window)
+end
+
+-- The secure button over a row is not part of its window, so it must not reach where another
+-- window covers the row. Returns how much is covered at each end of the stretch around the
+-- cursor (in the row's units), or nil if the cursor is on a covered part. `skip`: the button
+function ES.CoveredEnds(row, window, skip)
+  local left, right, bottom, top = ScreenRect(row)
+  if not left then return 0, 0 end
+  local x = GetCursorPosition()
+  local from, to, under = left, right, false
+  local function Block(f)
+    local l, r, b, t = ScreenRect(f)
+    if not l or t <= bottom or b >= top or r <= from or l >= to then return end
+    if r <= x then from = r elseif l > x then to = l else under = true end
+  end
+  local function Check(f)
+    if f == skip or not InFrontOf(f, window) then return end
+    Block(f)
+    -- (and what it has docked outside itself, like a panel beside the Auction House)
+    for _, child in ipairs({ f:GetChildren() }) do
+      if TakesMouse(child) then Block(child) end
+    end
+  end
+  -- (pcall: other addons' and the game's frames, some of which refuse to be measured)
+  for _, f in ipairs({ UIParent:GetChildren() }) do pcall(Check, f) end
+  -- (the window's own first-time tips lie over the rows too)
+  if window.stretchTip and window.stretchTip:IsShown() then Block(window.stretchTip) end
+  if window.farmTip and window.farmTip:IsShown() then Block(window.farmTip) end
+  if under then return nil end
+  local s = tonumber(row:GetEffectiveScale())
+  return (from - left) / s, (right - to) / s
+end
+
 local MAIN_W, MAIN_H = 840, 612 -- el tamaño normal
 local function CreateMainFrame()
   local f = CreateFrame("Frame", "CraftersJournalMainFrame", UIParent, "BackdropTemplate")
@@ -327,7 +393,9 @@ local function CreateMainFrame()
   f:RegisterForDrag("LeftButton")
   f:SetScript("OnDragStart", f.StartMoving)
   f:SetScript("OnDragStop", f.StopMovingOrSizing)
-  f:SetFrameStrata("HIGH")
+  -- MEDIUM, like the game's windows: in HIGH it stayed above them and above TradeSkillMaster
+  f:SetFrameStrata("MEDIUM")
+  f:SetToplevel(true) -- (other windows can go in front of it: ES.RaiseWindow)
   f:Hide()
   tinsert(UISpecialFrames, "CraftersJournalMainFrame") -- cerrar con Escape
 
@@ -455,6 +523,7 @@ local function CreateMainFrame()
     self.openPage = nil
     ES:KeepTabsOnScreen() -- (sin pestañas a la vista no se puede cambiar de página)
     ES:RefreshStretchTip()
+    ES.RaiseWindow(self)
   end)
   -- (el globo de la esquina, solo la primera vez que se abre)
   f:HookScript("OnHide", function(self)
@@ -1216,6 +1285,7 @@ function ES:ShowMainFrame(page)
   local f = self:GetMainFrame()
   if f:IsShown() then
     if page then self:SelectPage(page) end
+    ES.RaiseWindow(f) -- (it may be behind another window)
   else
     f.openPage = page
     f:Show()
@@ -1267,7 +1337,8 @@ end
 -- tarda cada una al registro de escaneos (/cj, Informar de un error)
 -- (los precios del día de Inversiones ya se apuntaron al guardar: Scanner:WriteScan)
 function ES:OnScanComplete(scan, followed)
-  if not followed then self:ShowMainFrame() end
+  -- (already open, it stays where it is: the scan ending is not a reason to cover another window)
+  if not followed and not (main and main:IsShown()) then self:ShowMainFrame() end
   local function Timed(label, f)
     local t = debugprofilestop and debugprofilestop()
     f()
